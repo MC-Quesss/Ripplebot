@@ -119,6 +119,20 @@ function init ({ logFn } = {}) {
 // there) must obey the SAME rules and sanitization, so the rules live once, in
 // this module, and claude.js supplies only its transport. Requiring llm.js has
 // no side effects — the health loop starts only when init() is called.
+// Names players have asked to be called, by in-game name. Shared by both voice
+// backends and by bot.js for its fixed lines.
+const PLAYER_ALIASES = { ABBYO: 'Lil Cube' }
+function addressName (username) {
+  return PLAYER_ALIASES[username] || username
+}
+function playerAliasRule () {
+  const pairs = Object.entries(PLAYER_ALIASES)
+  if (!pairs.length) return null
+  return 'Names players have asked to be called: ' +
+    pairs.map(([u, a]) => `${u} goes by "${a}"`).join('; ') +
+    '. Call them by that name, never by the account name.'
+}
+
 function buildSystemPrompt (personaPrompt, exemplars, maxChars) {
   const parts = [personaPrompt]
   if (exemplars && exemplars.length) {
@@ -134,6 +148,8 @@ function buildSystemPrompt (personaPrompt, exemplars, maxChars) {
     'The crew: Private (in-game name Rainbot6032) is female — always she/her. ' +
     'If you do not know somebody\'s pronouns, use they/them; never guess them from a name.'
   )
+  const aliases = playerAliasRule()
+  if (aliases) parts.push(aliases)
   parts.push(
     `Rules: Reply with exactly ONE line of in-game Minecraft chat, under ${maxChars} characters. ` +
     'Plain text only — no quotation marks around the line, no narration, no emoji, ' +
@@ -328,4 +344,5 @@ module.exports = {
   init, generateLine, generateStory, classify, status, checkHealth,
   // shared persona-voice helpers (used by claude.js — keep the backends in lockstep)
   buildSystemPrompt, buildStorySystem, sanitize, cleanStoryLines,
+  PLAYER_ALIASES, addressName, playerAliasRule,
 }

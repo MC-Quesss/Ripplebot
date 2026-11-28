@@ -738,6 +738,84 @@ let autoSleepBusy = false
 let autoSleepAwayLogged = false
 let wasSleeping = false
 
+// Night watch: sleeping through the night is the default, but a player can ask
+// the bot to stay up for one night. At bedtime it then goes to its bed as usual
+// and stands beside it instead of lying down, turning its head to keep a
+// lookout. The hostile watchdog clears anything within 16 blocks as always.
+// The watch covers the night of nightWatch.day and ends at sunrise, or sooner
+// when someone sends the bot to bed.
+const nightWatch = { day: null, by: null, posted: false, kills: 0, scan: 0 }
+const NIGHT_WATCH_YAWS = [0, -Math.PI / 2, Math.PI, Math.PI / 2] // N, E, S, W
+function nightWatchOn () {
+  return nightWatch.day != null && bot.time?.day === nightWatch.day
+}
+function startNightWatch (by = null) {
+  const day = bot.time?.day
+  if (typeof day !== 'number') return { ok: false, error: 'time unknown' }
+  Object.assign(nightWatch, { day, by, posted: false, kills: 0, scan: 0 })
+  if (bot.isSleeping) bot.wake().catch(e => logEvent('night-watch', `wake failed: ${e.message}`))
+  logEvent('night-watch', `staying up the night of day ${day}${by ? ` (asked by ${by})` : ''}`)
+  return { ok: true, day }
+}
+function endNightWatch (why) {
+  if (nightWatch.day == null) return false
+  logEvent('night-watch', `ended: ${why} (${nightWatch.kills} hostiles cleared)`)
+  nightWatch.day = null
+  nightWatch.by = null
+  nightWatch.posted = false
+  return true
+}
+function nightWatchStatus () {
+  return { ok: true, on: nightWatchOn(), day: nightWatch.day, by: nightWatch.by, posted: nightWatch.posted, kills: nightWatch.kills }
+}
+// Called every auto-sleep tick: once the watched night is over, stand down and
+// say how it went.
+function tryEndNightWatch () {
+  if (nightWatch.day == null || nightWatchOn()) return
+  const kills = nightWatch.kills
+  const posted = nightWatch.posted
+  endNightWatch('sunrise')
+  if (posted) say(kills ? `Morning. I kept watch all night and cleared ${kills} hostile ${kills === 1 ? 'mob' : 'mobs'}.` : 'Morning. I kept watch all night. It was quiet.')
+}
+// At bedtime with a watch on: walk to the bed once, then keep a lookout.
+async function keepNightWatch (place) {
+  if (!nightWatch.posted) {
+    const reached = await goToBedside(place)
+    if (reached === null) return // not free to walk yet; try on the next tick
+    nightWatch.posted = true
+    logEvent('night-watch', `${reached ? 'on watch by the bed' : 'could not reach the bed — on watch here'} at ${posStr(bot.entity.position)}${place ? ` (${place.name})` : ''}`)
+  }
+  const near = hostilesNearby(24)
+  if (near.length) {
+    const p = near[0].position
+    await bot.lookAt(p.offset(0, (near[0].height || 1.6) * 0.8, 0), false).catch(() => {})
+    return
+  }
+  nightWatch.scan = (nightWatch.scan + 1) % NIGHT_WATCH_YAWS.length
+  await bot.look(NIGHT_WATCH_YAWS[nightWatch.scan], 0, false).catch(() => {})
+}
+// Walks to the bed of a known sleep place without lying down. Returns true at
+// the bed, false when the walk failed, null when it should be tried later.
+async function goToBedside (place) {
+  if (!place) return false
+  if (place.name === 'bee-cabin') return beeCabinToBedside()
+  if (place.name === 'cabin') {
+    if (!insideCabinBedroom()) await cabinDockToBedroom()
+    return insideCabinBedroom()
+  }
+  if (place.name === 'farm') {
+    if (!insideHouse()) {
+      try { await runGoInside({ stillWanted: isBedtime }) } catch (e) {
+        logEvent('night-watch', `couldn't get inside: ${e.message}`)
+        return false
+      }
+      if (!insideHouse()) return false
+    }
+    return await pathTo(BED_APPROACH, 1, 10000).then(r => r !== false).catch(() => false)
+  }
+  return false
+}
+
 // Story time: a bot requests a story before bed; auto-sleep suppressed until it ends.
 let storyTimeActive = false
 let storyTimeStartedAt = 0
@@ -953,6 +1031,7 @@ function isBedtime () {
   return typeof t === 'number' && t >= 12500 && t <= 23500
 }
 async function tryAutoSleep () {
+  tryEndNightWatch()
   if (!autoSleepEnabled || autoSleepBusy) return
   if (bot.isSleeping) return
   if (storyTimeActive) return
@@ -981,6 +1060,18 @@ async function tryAutoSleep () {
     if (!autoSleepAwayLogged) {
       autoSleepAwayLogged = true
       logEvent('auto-sleep', 'helm: bedtime but not near a known sleep place — operator decides')
+    }
+    return
+  }
+  // Asked to stay up tonight: to the bed, but stand watch beside it.
+  if (nightWatchOn()) {
+    autoSleepBusy = true
+    try {
+      await keepNightWatch(place)
+    } catch (e) {
+      logEvent('night-watch', `error: ${e.message}`)
+    } finally {
+      autoSleepBusy = false
     }
     return
   }
@@ -1209,11 +1300,13 @@ async function beeCabinExit () {
   await bot.look(Math.PI, 0, true)
   await walkUntilAxis({ axis: 'z', target: BEE_CABIN_OUTSIDE_DOOR.z, direction: 'gte', maxMs: 4000, maintainYaw: Math.PI })
 }
-async function beeCabinSleep ({ asked = false } = {}) {
+// Into the bee cabin and over to the beds. Returns true at the bedside, false
+// when she could not get there, null when the keeper is mid-hive (try later).
+async function beeCabinToBedside ({ asked = false } = {}) {
   if (!insideBeeCabin()) {
     // Mid-hive the keeper owns the pathfinder; it breaks off at bedtime and
     // the next 5s auto-sleep poll lands here with it free.
-    if (beeState.inRound) return
+    if (beeState.inRound) return null
     // Keeping the bees, she is out at the cross at dusk: walk to the front
     // door herself rather than just stopping at night.
     // The same when she is asked to go to bed, and in every brain mode but
@@ -1225,12 +1318,16 @@ async function beeCabinSleep ({ asked = false } = {}) {
     }
     if (!nearBeeCabinDoor()) {
       logEvent('bee-cabin', 'not inside and not at the front door — operator decides')
-      return
+      return false
     }
     await beeCabinEnter()
-    if (!insideBeeCabin()) { logEvent('bee-cabin', `entry failed at ${posStr(bot.entity.position)}`); return }
+    if (!insideBeeCabin()) { logEvent('bee-cabin', `entry failed at ${posStr(bot.entity.position)}`); return false }
   }
   await pathTo(BEE_CABIN_BEDSIDE, 1, 6000).catch(() => false)
+  return insideBeeCabin()
+}
+async function beeCabinSleep ({ asked = false } = {}) {
+  if (!await beeCabinToBedside({ asked })) return
   let found = false
   for (const b of BEE_CABIN_BEDS) {
     const bed = bot.blockAt(new Vec3(b.x, b.y, b.z))
@@ -13232,7 +13329,7 @@ function skipperSlip (username, commandName) {
   const now = Date.now()
   if (now - lastSkipperSlipAt < SKIPPER_SLIP_COOLDOWN_MS) return false
   lastSkipperSlipAt = now
-  const line = pickAvoidingRecentPhrase(SKIPPER_SLIP_LINES.map(f => f(username)))
+  const line = pickAvoidingRecentPhrase(SKIPPER_SLIP_LINES.map(f => f(llm.addressName(username))))
   if (!line) return false
   say(line)
   // The facepalm lands right as the correction hits chat.
@@ -13248,6 +13345,19 @@ function skipperSlip (username, commandName) {
 // commands (stop, stand down) live here so they can never be hostage to
 // inference latency or a downed local LLM.
 const CHAT_HANDLERS = [
+  {
+    // "Roz, stay up tonight" / "don't go to sleep" / "keep watch tonight".
+    // Ahead of farewell and stop, whose patterns catch "night" and "stay".
+    name: 'night_watch',
+    pattern: /\b(?:stay\s+(?:up|awake)|keep\s+(?:a\s+)?(?:watch|look\s*out)|stand\s+(?:guard|watch)|night\s*watch|(?:don'?t|do\s+not)\s+(?:go\s+to\s+)?(?:sleep|bed))\b/i,
+    handler: (user) => {
+      const r = startNightWatch(user)
+      if (!r.ok) { say('I cannot tell the time just now.'); return }
+      say(isBedtime()
+        ? 'I will stay up tonight. I will be by the bed, keeping watch.'
+        : 'I will stay up tonight. When night comes I will be by the bed, keeping watch.')
+    },
+  },
   {
     name: 'follow',
     pattern: /\bfollow me\b/i,
@@ -13906,6 +14016,7 @@ const CHAT_INTENTS = {
   sleep: {
     hint: 'go to bed now (at the farm: the farmhouse bed; at the bee cove: the bee cabin bed)',
     run: () => {
+      endNightWatch('sent to bed')
       if (atBeeCove()) { say('Heading to bed in the bee cabin.'); return runGoToBeeCabin({ toBed: true }) }
       say('Heading to bed.')
       return tryAutoSleep()
@@ -13954,7 +14065,7 @@ const CHAT_INTENTS = {
     run: (user, args) => {
       if (user !== 'ABBYO') {
         logEvent('story-time', `tell_story rejected — only ABBYO can request stories (got ${user})`)
-        say("Sorry, not unless Abbyo says it's ok.")
+        say(`Sorry, not unless ${llm.addressName('ABBYO')} says it's ok.`)
         return Promise.resolve()
       }
       const t = bot.time?.timeOfDay
@@ -14308,6 +14419,7 @@ function buildClaudeBrainSystemPrompt () {
 
     `You are a Minecraft farm robot named ${myNames.join(' (also known as ')}${myNames.length > 1 ? ')' : ''} on a modded 1.12.2 Forge server.`,
     others.length ? `Other robots on this server: ${others.join(', ')}. Anyone else speaking is a human player.` : null,
+    llm.playerAliasRule(),
 
     'You can perform these actions when asked (use exactly these intent keys):\n' + catalog,
     `You can perform emotes: ${emoteList}.`,
@@ -14620,7 +14732,7 @@ async function executeClaudeResponse (username, message, result, { namedMe, from
       }
       if (cmd.action === 'tell_story' && username !== 'ABBYO') {
         logEvent('claude-brain', `rejected tell_story — only ABBYO can request stories (got ${username})`)
-        say("Sorry, not unless Abbyo says it's ok.")
+        say(`Sorry, not unless ${llm.addressName('ABBYO')} says it's ok.`)
         continue
       }
       if (cmd.action === 'keep_fire' && !namedMe) {
@@ -14716,7 +14828,7 @@ bot.on('chat', (username, message) => {
   // Story-time coordination: bot story request — only honored from ABBYO
   if (fromBot && /would you tell us a story/i.test(message) && !storyTimeActive && PERSONA === 'roz') {
     logEvent('story-time', `${username} requested a story — declined (only ABBYO can request)`)
-    say("Sorry, not unless Abbyo says it's ok.")
+    say(`Sorry, not unless ${llm.addressName('ABBYO')} says it's ok.`)
     return
   }
 
@@ -15488,6 +15600,7 @@ setInterval(async () => {
   const killed = hostiles.length - remaining.length
   if (killed > 0) {
     logEvent('hostile-watchdog', `eliminated ${killed}/${hostiles.length}`)
+    if (nightWatchOn()) nightWatch.kills += killed
     const victoryStyle = personaSpec.combatStyle || 'A small moment of triumph.'
     impulseExpressive('victory',
       `You just protected the area: ${killed} hostile ${killed === 1 ? 'mob' : 'mobs'} dispatched using your powers. ${victoryStyle}`
@@ -15533,7 +15646,7 @@ function pickLineEntry (pool, vars = {}) {
   // would read "The the pond" / "The a short walk" — collapse it; and capitalize a line that opens
   // with a placeholder ("{activity}. Right." → "The pond. Right.").
   const render = (text) => {
-    let s = String(text).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '').replace(/\b(the) (the|a|an)\b/gi, (_, t, a) => t[0] === 'T' ? a.charAt(0).toUpperCase() + a.slice(1) : a)
+    let s = String(text).replace(/\{(\w+)\}/g, (_, k) => (k === 'user' && vars.user ? llm.addressName(vars.user) : vars[k]) ?? '').replace(/\b(the) (the|a|an)\b/gi, (_, t, a) => t[0] === 'T' ? a.charAt(0).toUpperCase() + a.slice(1) : a)
     if (/^\{\w+\}/.test(String(text))) s = s.charAt(0).toUpperCase() + s.slice(1)
     return s
   }
@@ -16807,7 +16920,18 @@ registerCommand('auto_sleep', (args, cmd) => {
   if (typeof args.enabled === 'boolean') autoSleepEnabled = args.enabled
   return { ok: true, enabled: autoSleepEnabled, busy: autoSleepBusy, bedtime: isBedtime(), inside: insideHouse(), sleeping: !!bot.isSleeping }
 })
+registerCommand('night_watch', (args, cmd) => {
+  if (args.enabled === true) return { ...startNightWatch(args.by || null), ...nightWatchStatus() }
+  if (args.enabled === false) endNightWatch('called off (ctl)')
+  return nightWatchStatus()
+})
 registerCommand('sleep', (args, cmd) => {
+  // A routine bedtime call must not undo a player's request to stay up:
+  // with a watch on, sleep needs end_watch:true.
+  if (nightWatchOn()) {
+    if (args.end_watch !== true) return { ok: false, error: 'night watch on — pass end_watch:true to sleep anyway', ...nightWatchStatus() }
+    endNightWatch('sent to bed (ctl)')
+  }
   if (bot.isSleeping) return { ok: true, already: true }
   if (taskBusy()) return { ok: false, error: 'busy', ...taskStatus() }
   if (sleepPlaceHere()?.name === 'igloo') {
