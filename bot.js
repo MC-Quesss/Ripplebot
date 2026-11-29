@@ -1038,9 +1038,6 @@ async function tryAutoSleep () {
   // Never run to bed mid-RPS-match — matches are bounded by timeout ladders
   // and the 10-round cap, so sleep resumes minutes later at worst.
   if (rpsCurrentRival) return
-  // The DJ stays up while the record is playing — bedtime music belongs at
-  // night, not in the morning. Other bots sleep normally.
-  if (nowPlayingMine && nowPlayingEndsAt && Date.now() < nowPlayingEndsAt) return
   if (!isBedtime()) return
   if (followTarget) {
     impulseExpressive('bedtime_suggest',
@@ -2419,8 +2416,6 @@ function waitForMorning () {
 }
 
 async function yieldToBedtime (myGen) {
-  // DJ stays up while the record is playing — skip the yield entirely.
-  if (nowPlayingMine && nowPlayingEndsAt && Date.now() < nowPlayingEndsAt) return
   // Wait for story time to finish before heading to bed
   if (storyTimeActive) {
     logEvent('task', `${activeTask.name} bedtime yield deferred — story in progress`)
@@ -13073,11 +13068,35 @@ let nowPlayingEndsAt = 0      // epoch ms when the track finishes
 let nowPlayingEndNoticed = false
 let nowPlayingMine = false    // true only on the bot that put the disc on (the DJ)
 
+// The DJ's disc survives a restart: the bot goes to sleep with the music on and
+// puts the disc away in the morning, so whose disc is in the jukebox is saved
+// per bot (gitignored data/now-playing.json).
+const NOW_PLAYING_FILE = path.join(__dirname, 'data', 'now-playing.json')
+function saveNowPlaying () {
+  try {
+    const state = (nowPlayingRecord && nowPlayingMine) ? { record: nowPlayingRecord, endsAt: nowPlayingEndsAt } : {}
+    fs.writeFileSync(NOW_PLAYING_FILE, JSON.stringify(state))
+  } catch (e) { logEvent('jukebox', `now-playing save failed: ${e.message}`) }
+}
+function loadNowPlaying () {
+  try {
+    const state = JSON.parse(fs.readFileSync(NOW_PLAYING_FILE, 'utf8'))
+    if (state && state.record) {
+      nowPlayingRecord = state.record
+      nowPlayingEndsAt = Number(state.endsAt) || Date.now()
+      nowPlayingEndNoticed = true
+      nowPlayingMine = true
+      logEvent('jukebox', `my disc ${state.record} is still in the jukebox — putting it away when I am free in daytime`)
+    }
+  } catch (_) {}
+}
+
 function startNowPlaying (recordName, { mine = false } = {}) {
   nowPlayingRecord = recordName
   nowPlayingEndsAt = Date.now() + (recordInfo(recordName).durationSec || 180) * 1000
   nowPlayingEndNoticed = false
   nowPlayingMine = mine
+  saveNowPlaying()
 }
 
 function clearNowPlaying () {
@@ -13085,7 +13104,9 @@ function clearNowPlaying () {
   nowPlayingEndsAt = 0
   nowPlayingEndNoticed = false
   nowPlayingMine = false
+  saveNowPlaying()
 }
+loadNowPlaying()
 
 // Runs on the 5s timer: notice when the track runs out, once per play.
 function tryMusicEnded () {
@@ -13116,6 +13137,7 @@ let recordReturnLastTryAt = 0
 function tryReturnRecord () {
   if (!nowPlayingRecord || !nowPlayingMine) return
   if (!nowPlayingEndsAt || Date.now() < nowPlayingEndsAt + RECORD_RETURN_GRACE_MS) return
+  if (bot.isSleeping || isBedtime()) return // the disc plays on through the night
   if (taskBusy()) return
   if (Date.now() - recordReturnLastTryAt < RECORD_RETURN_RETRY_MS) return
   recordReturnLastTryAt = Date.now()
@@ -13133,12 +13155,14 @@ function tryReturnRecord () {
 // Some nights, a bot puts a record on as the crew heads in. Mutually exclusive
 // with story time: story rolls first (window 9500–10500) and any story signal
 // marks storyNightDay, standing the DJ down. One DJ per night, rotating by day,
-// so bots never race each other to the chest. The DJ stays up while the record
-// plays (auto-sleep suppressed via nowPlayingMine), collects the disc after the
-// song + grace, then goes to bed. Other bots and players sleep normally.
+// so bots never race each other to the chest. The DJ goes to sleep with the
+// music on like everyone else and puts the disc away in the morning (the lazy
+// auto-return). Tezeta is the favourite to fall asleep to.
 const BEDTIME_RECORD_START = 10600 // after the story-request window closes
 const BEDTIME_RECORD_END = 11800   // leaves time to reach the jukebox pre-bedtime
 const BEDTIME_RECORD_CHANCE = 0.25
+const BEDTIME_RECORD_FAVORITE = 'record_mall' // Tezeta
+const BEDTIME_RECORD_FAVORITE_CHANCE = 0.5
 const BEDTIME_DJ_ROTATION = ['roz', 'unikitty', 'private']
 let lastBedtimeRecordDay = -1
 
@@ -13157,7 +13181,9 @@ function tryBedtimeRecord () {
   lastBedtimeRecordDay = day
   if (Math.random() > BEDTIME_RECORD_CHANCE) return
   const names = Object.keys(RECORD_INFO)
-  const pick = recordInfo(names[Math.floor(Math.random() * names.length)])
+  const pick = recordInfo(Math.random() < BEDTIME_RECORD_FAVORITE_CHANCE
+    ? BEDTIME_RECORD_FAVORITE
+    : names[Math.floor(Math.random() * names.length)])
   const task = beginTask('bedtime_record')
   if (!task.allowed) return
   logEvent('music', `bedtime record: putting on "${pick.title}" before bed`)
@@ -13228,10 +13254,6 @@ async function festiveHarvestMusicStart (myGen) {
   if (!christmasSeason() || myGen !== abortGen) return null
   if (!jukeboxFree() || distanceFromHome() > HOME_RADIUS) return null
   const pick = festiveMood()
-  // The DJ skips its bedtime yield while its song plays, so the song must end
-  // before bedtime (20 ticks per second).
-  const t = bot.time?.timeOfDay
-  if (typeof t !== 'number' || t + pick.info.durationSec * 20 >= 12500) return null
   logEvent('music', `festive harvest music: "${pick.info.title}" (${pick.mood})`)
   try {
     await runPlayRecord({ title: pick.info.title })
@@ -13243,11 +13265,16 @@ async function festiveHarvestMusicStart (myGen) {
 }
 
 // Called when the harvest is done: the disc goes back to its place in the
-// chest, even if the song is still playing. A stopped or failed harvest leaves
-// it for the lazy auto-return.
+// chest, even if the song is still playing. At bedtime it stays on through the
+// night instead, and a stopped or failed harvest leaves it too: the lazy
+// auto-return puts it away by day.
 async function festiveHarvestMusicEnd (recordName, myGen) {
   if (!recordName || myGen !== abortGen) return
   if (!nowPlayingMine || nowPlayingRecord !== recordName) return
+  if (isBedtime()) {
+    logEvent('music', `harvest ended at bedtime — leaving "${recordInfo(recordName).title}" on for the night`)
+    return
+  }
   try {
     await runStopRecord()
   } catch (e) {
@@ -13269,8 +13296,7 @@ async function tryChristmasTreeMoment () {
   logEvent('christmas_tree', `tree moment at ${dist} blocks, mood ${pick.mood}`)
   await impulseExpressive('christmas_tree',
     `You look over at the Christmas tree: the tall fir in the meadow bee cross, ${dist} blocks to the ${compassFrom(CHRISTMAS_TREE.x - p.x, CHRISTMAS_TREE.z - p.z)}, strung with lights and an angel on top. It is the Christmas tree for all of Oceanside. You feel ${feel}. Say ONE short exclamation of holiday spirit, out loud, in your own voice.`)
-  const t = bot.time?.timeOfDay
-  const canPlay = typeof t === 'number' && t + pick.info.durationSec * 20 < 12500 &&
+  const canPlay = !isBedtime() &&
     Date.now() - lastFestiveTreeRecordAt >= FESTIVE_TREE_RECORD_COOLDOWN_MS &&
     jukeboxFree() && distanceFromHome() <= HOME_RADIUS &&
     !taskBusy() && !goInsideBusy && !penTraversalBusy && !followTarget && !rpsCurrentRival &&
@@ -13383,8 +13409,8 @@ async function runPlayRecord ({ title, color } = {}) {
     say(`I don't know that disc. Our collection: ${Object.values(RECORD_INFO).map(r => r.title).join(', ')}.`)
     return
   }
-  // Suppress auto-sleep immediately — the DJ is on duty from the moment the
-  // request comes in, not just when the disc hits the jukebox.
+  // This bot is the DJ from the moment the request comes in, not just when
+  // the disc hits the jukebox.
   nowPlayingMine = true
   nowPlayingEndsAt = Date.now() + 300_000 // provisional; overwritten by startNowPlaying
   const matches = (item) => { const k = recordKey(item); return !!k && (!wanted || k === wanted) }
