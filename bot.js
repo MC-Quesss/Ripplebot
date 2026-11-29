@@ -1541,6 +1541,13 @@ bot.on('spawn', () => {
   const p = bot.entity.position
   logEvent('spawn', `${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}`)
   bot.unequip('hand').catch(() => {})
+  // A suit still on at login belongs to a bee round cut off by a restart:
+  // take it off unless a round has started since. The delay lets the
+  // inventory arrive first.
+  setTimeout(() => {
+    if (!bot.entity || bot.isSleeping || beeState.inRound || reinasState.inRound) return
+    takeOffApiaristSuit().catch(e => logEvent('bees', `apiarist suit at login: ${e.message}`))
+  }, 10000)
   // Nudge off the modded charge pad in the SE corner of the house — the server
   // sometimes places the bot there on reconnect and it gets stuck.
   if (Math.abs(p.x - (-266)) < 1.5 && Math.abs(p.z - 574) < 1.5 && p.y < 66) {
@@ -1706,7 +1713,7 @@ function expressiveStory (opts, { reactive = false } = {}) {
 // timer/scan-driven impulses (idle ambient, wildlife)
 // NEVER call the API, and event-driven impulses muse only when a human player
 // is around to hear it. Local modes are unaffected — qwen musings stay chatty.
-const AMBIENT_EVENT_KINDS = new Set(['music', 'craft', 'victory', 'bedtime_suggest', 'rps', 'bot_chat', 'boat_ride'])
+const AMBIENT_EVENT_KINDS = new Set(['music', 'craft', 'victory', 'bedtime_suggest', 'rps', 'bot_chat', 'boat_ride', 'christmas_tree'])
 function humanNearby (radius = 16) {
   return nearbyPlayers(radius).some(p => !looksLikeBot(p.username))
 }
@@ -1761,6 +1768,25 @@ function loadWorldContext () {
   }
 }
 loadWorldContext()
+
+// The Christmas tree in the meadow bee cross and the festive season it marks.
+// The season ends after Christmas Day (local time); every festive behavior
+// (the seasonal fact, the tree moment, harvest music) checks christmasSeason().
+const CHRISTMAS_TREE = { x: -308, y: 63, z: 545, until: new Date(2026, 11, 26) }
+function christmasSeason () { return Date.now() < CHRISTMAS_TREE.until.getTime() }
+
+// Seasonal world facts: each joins the shared world facts in the voice context
+// until its end (local time), then drops out by itself.
+const SEASONAL_FACTS = [
+  {
+    until: CHRISTMAS_TREE.until,
+    text: 'CHRISTMAS TREE\n- The tall fir at the south-west corner of the meadow bee cross by the farm, at (-308, 63, 545), is the Christmas tree for all of Oceanside until Christmas. It is a regular fir, not a silver fir, and the only tree in the meadow bee cross. It is decorated with lights and has an angel block on top. Its trunk is 23 blocks tall.',
+  },
+]
+function seasonalWorldFacts () {
+  const now = Date.now()
+  return SEASONAL_FACTS.filter(f => now < f.until.getTime()).map(f => f.text).join('\n\n')
+}
 
 // ── Bot diary ────────────────────────────────────────────────────────────────
 // Each persona keeps its own first-person diary at journal/bots/<persona>.md,
@@ -3738,8 +3764,9 @@ function resyncPackFromHiveWindow (win) {
 
 // Open one hive and replace a dead queen / missing drones. Works on apiaries
 // (48-slot window) and bee houses (45); tells them apart by window size.
-// opts.combs: also lift every comb stack out of the outputs into empty pack
-// slots, for dump_combs to throw behind the cabin.
+// opts.combs: also lift comb stacks out of the outputs into empty pack slots,
+// to be thrown behind the cabin. true takes every comb stack; 'full' takes only
+// full stacks, which is what each keeper round does.
 async function tendApiary (x, y, z, dryRun = false, opts = {}) {
   const b = bot.blockAt(new Vec3(x, y, z))
   if (!b) return { ok: false, error: 'no block' }
@@ -3858,6 +3885,7 @@ async function tendApiary (x, y, z, dryRun = false, opts = {}) {
         for (const s of outputs) {
           const it = snap[s]
           if (used.has(s) || !it || it.type !== BEE_COMB_TYPE) continue
+          if (opts.combs === 'full' && it.count < 64) continue // combs stack to 64
           const to = free.shift()
           if (to == null) { actions.push({ note: 'pack full; combs left in place' }); break }
           actions.push({ move: `${it.count} combs -> pack`, from: s - base, to })
@@ -3908,6 +3936,12 @@ async function dumpDronesBehindCabin () {
     if (!it || it.type !== BEE_DRONE_TYPE) throw new Error('drone stack gone from its slot')
     return [it]
   })
+}
+// Combs in the pack came out of crowded hive outputs; throw them all out.
+async function dumpCombsBehindCabin () {
+  const combs = () => bot.inventory.items().filter(i => i.type === BEE_COMB_TYPE)
+  if (!combs().length) return { ok: true, skipped: 'no combs' }
+  return throwBehindCabin('combs', combs)
 }
 // Poison potatoes from the cabin patch go the same way as the drones
 // rather than staying in the pack after the patch harvest.
@@ -4270,7 +4304,7 @@ async function runBeeRoundBody (gen) {
       if (e instanceof AbortError) { stopKeepBees('stop command'); return }
       throw e
     }
-    const r = await tendApiary(h.x, h.y, h.z)
+    const r = await tendApiary(h.x, h.y, h.z, false, { combs: 'full' })
     if (!r.ok) { logEvent('bees', `${h.name}: ${r.error}`); continue }
     read++
     const did = (r.actions || []).filter(a => a.move || a.reset)
@@ -4284,7 +4318,12 @@ async function runBeeRoundBody (gen) {
   const unread = BEE_HIVES.length - read
   const unreadNote = unread ? ` (${unread} of ${BEE_HIVES.length} hives not read)` : ''
   logEvent('bees', `round ${beeState.rounds} done${moves.length ? ': ' + moves.join('; ') : unread ? ': no moves' : ' (all queens alive)'}${unreadNote}`)
+  // The hives are done: the suit comes off before the dumps and the cabin
+  // chores (birch, potatoes, furnaces). The round's finally is the backstop.
+  await takeOffApiaristSuit().catch(e => logEvent('bees', `apiarist suit: ${e.message}`))
   if (beeState.active && beeState.gen === gen && !isBedtime() && (bot.health ?? 0) >= BEE_MIN_HP) await dumpDronesBehindCabin()
+  // Full comb stacks lifted from the outputs this round go the same way.
+  if (beeState.active && beeState.gen === gen && !isBedtime() && (bot.health ?? 0) >= BEE_MIN_HP) await dumpCombsBehindCabin()
   // Forestry saplings never stay in the pack: a few stacks and out they go.
   if (beeState.active && beeState.gen === gen && !isBedtime() && (bot.health ?? 0) >= BEE_MIN_HP) await discardForestrySaplings({ minStacks: BEE_FORESTRY_SAPLING_DUMP_STACKS })
   // Auto-eat stays quiet while hive windows cycle, and the first click after a
@@ -4684,6 +4723,48 @@ async function storeGold () {
   return notes.join(', ')
 }
 
+// Sugar cane lives down the chest column left of the gold (column 7),
+// compressed like the gold: nine cane make a sugar cane block (a modded item,
+// type 7966; each craft re-reads it from the table's output). Blocks on top,
+// loose cane under them. Crafting only happens once there are nine.
+const CANE_BLOCK_TYPE = 7966
+let caneBlockType = CANE_BLOCK_TYPE
+async function storeSugarCane () {
+  const notes = []
+  let chestCane = 0
+  await withCabinChest(async win => { chestCane = chestCount(win, 'reeds') })
+  if (chestCane + countItem('reeds') >= 9) {
+    if (chestCane > 0) {
+      await withCabinChest(async win => {
+        await chestMove('withdraw', () => win.withdraw(bot.registry.itemsByName.reeds.id, null, chestCane))
+      })
+      await sleep(400)
+    }
+    try {
+      const { made, outType } = await craftNine('reeds', null, 'sugar cane')
+      if (made) {
+        caneBlockType = outType
+        logEvent('bee-chores', `crafted ${made} sugar cane block${made === 1 ? '' : 's'} (type ${outType})`)
+        notes.push(`${made} sugar cane block${made === 1 ? '' : 's'} crafted`)
+      }
+    } catch (e) {
+      logEvent('bee-chores', `sugar cane crafting: ${e.message}`)
+      notes.push(`sugar cane crafting failed: ${e.message}`)
+    }
+    await sleep(400)
+  }
+  let moved = [0, 0]
+  await withCabinChest(async win => {
+    moved = await stowColumn(win, 6, [
+      it => !!it && caneBlockType != null && it.type === caneBlockType,
+      it => !!it && it.name === 'reeds',
+    ])
+  })
+  const [b, c] = moved
+  notes.push(`stowed ${[b && `${b} cane block`, c && `${c} cane`].filter(Boolean).join(', ') || 'nothing'} in column 7`)
+  return notes.join(', ')
+}
+
 // Forestry saplings are discarded; only birch saplings get stored.
 // The corner trees drop them: one item id, a
 // genome each, so they never stack. On 2026-11-16 they filled 27 of her 36
@@ -4972,6 +5053,72 @@ async function potatoPatchChores () {
   return `potato patch: ${picked} harvested (+${countItem('potato') - before} raw), ${sown} sown`
 }
 
+// ── Sugar cane field by the bee cabin ────────────────────
+// Southwest of the cabin, beside the birches: rows of cane on the ground at
+// y 66 with water between them. A harvest breaks the SECOND block of each cane
+// that has grown to two or more; the canes above it drop with it. The bottom
+// block is never touched, so every cane grows back.
+const BEE_CANE_FIELD = { xMin: -428, xMax: -419, zMin: 251, zMax: 262, yMin: 64, yMax: 68 }
+const CANE_MAX_HEIGHT = 3
+const BEE_CANE_TALL_SHARE = 0.25 // harvest once this share of the canes is 2+ tall
+function caneColumns () {
+  const cols = []
+  const f = BEE_CANE_FIELD
+  for (let x = f.xMin; x <= f.xMax; x++) {
+    for (let z = f.zMin; z <= f.zMax; z++) {
+      for (let y = f.yMin; y <= f.yMax; y++) {
+        const b = bot.blockAt(new Vec3(x, y, z))
+        if (b?.name !== 'reeds') continue
+        if (bot.blockAt(new Vec3(x, y - 1, z))?.name === 'reeds') continue // not the bottom block
+        let h = 1
+        while (h < 8 && bot.blockAt(new Vec3(x, y + h, z))?.name === 'reeds') h++
+        cols.push({ x, y, z, height: h })
+        break
+      }
+    }
+  }
+  return cols
+}
+function caneStatus () {
+  const cols = caneColumns()
+  const tall = cols.filter(c => c.height >= 2).length
+  return { canes: cols.length, tall, maxed: cols.filter(c => c.height >= CANE_MAX_HEIGHT).length, packCane: countItem('reeds') }
+}
+async function sugarCaneChores () {
+  const cols = caneColumns()
+  const tall = cols.filter(c => c.height >= 2)
+  if (!tall.length) return null
+  const due = tall.some(c => c.height >= CANE_MAX_HEIGHT) || tall.length >= Math.ceil(cols.length * BEE_CANE_TALL_SHARE)
+  if (!due) return null
+  const before = countItem('reeds')
+  await clearHand().catch(() => {})
+  let cut = 0
+  for (const c of tall) {
+    if (isBedtime()) break
+    const second = bot.blockAt(new Vec3(c.x, c.y + 1, c.z))
+    if (second?.name !== 'reeds') continue
+    await pathTo({ x: c.x, y: c.y, z: c.z }, 2, 6000).catch(() => false)
+    try { await bot.dig(second); cut++ } catch (e) { logEvent('bee-chores', `cane at ${posStr(c)} not cut: ${e.message}`) }
+  }
+  if (cut) {
+    await sleep(800)
+    // The drops fall inside the bottom blocks, which have no collision.
+    for (const c of tall) await pathTo({ x: c.x, y: c.y, z: c.z }, 0, 4000).catch(() => false)
+    for (let pass = 0; pass < 2; pass++) {
+      const f = BEE_CANE_FIELD
+      const items = Object.values(bot.entities).filter(e => e.name === 'item' && e.position && e.isValid !== false &&
+        e.position.x >= f.xMin - 2 && e.position.x <= f.xMax + 3 && e.position.z >= f.zMin - 2 && e.position.z <= f.zMax + 3 &&
+        e.position.y >= f.yMin - 1 && e.position.y <= f.yMax + 1)
+      if (!items.length) break
+      for (const e of items) {
+        await pathTo({ x: Math.floor(e.position.x), y: Math.floor(e.position.y), z: Math.floor(e.position.z) }, 0, 5000).catch(() => false)
+      }
+    }
+    beeChores.caneHarvests = (beeChores.caneHarvests || 0) + 1
+  }
+  return `sugar cane: ${cut} of ${cols.length} cut (+${countItem('reeds') - before} cane, ${countItem('reeds')} in the pack)`
+}
+
 async function ensureInsideBeeCabin () {
   if (insideBeeCabin()) return true
   if (!nearBeeCabinDoor()) await pathToSure(BEE_CABIN_DOORSTEP, 0, 1.5, 3, 10000).catch(() => false)
@@ -5218,15 +5365,19 @@ async function runBeeCabinChores ({ force = false } = {}) {
       if (insideBeeCabin()) await beeCabinExit()
       if (!insideBeeCabin()) {
         const b = await birchChores(); if (b) notes.push(b)
+        if (!isBedtime()) { const c = await sugarCaneChores(); if (c) notes.push(c) }
         if (!isBedtime()) { const p = await potatoPatchChores(); if (p) notes.push(p) }
       }
     }
-    const due = force || countItem('log', BIRCH_META) > 0 || countItem('sapling', BIRCH_META) >= 64 || fullFurStack() ||
+    const due = force || countItem('log', BIRCH_META) > 0 || countItem('sapling', BIRCH_META) >= 64 || fullFurStack() || countItem('reeds') > 0 ||
       Date.now() - beeChores.lastFurnaceAt >= BEE_FURNACE_VISIT_MS
     if (due && !isBedtime()) {
       if (await ensureInsideBeeCabin()) {
         await pathTo(BEE_FURNACE_STAND, 0, 6000)
         notes.push(await furnaceChores())
+        if (countItem('reeds') > 0 && !isBedtime()) {
+          try { notes.push(await storeSugarCane()) } catch (e) { notes.push(`sugar cane not stored: ${e.message}`) }
+        }
       } else notes.push(`furnaces skipped: could not get into the cabin (${posStr(bot.entity.position)})`)
     }
     // A replant-only pass (nothing cut, furnaces not due) once left her at the
@@ -5252,7 +5403,7 @@ async function runBeeCabinChores ({ force = false } = {}) {
 }
 function beeChoresStatus () {
   const { busy, ...rest } = beeChores
-  return { busy, ...rest, birch: birchStatus(), patch: patchStatus(), pack: {
+  return { busy, ...rest, birch: birchStatus(), patch: patchStatus(), cane: caneStatus(), pack: {
     baked: countItem('baked_potato'), raw: countItem('potato'), charcoal: countItem('coal', CHARCOAL_META),
     saplings: countItem('sapling', BIRCH_META), birchLogs: countItem('log', BIRCH_META) } }
 }
@@ -6335,7 +6486,8 @@ function buildExpressiveContext (situation) {
   if (atBeeCove()) {
     parts.push('You are at the bee cove, your second home: you sleep in the bee cabin here, not at the farm. If asked to go to bed or sleep, use the sleep action (it walks you into the bee cabin bed). If asked to go to the bee cabin, use go_to_bee_cabin. Never say you have no bed here.')
   }
-  if (worldContext) parts.push(`Shared world facts for grounding. Use these facts naturally when relevant; do not recite them as a list. Avoid inventing conflicting details.\n${worldContext}`)
+  const worldFacts = [worldContext, seasonalWorldFacts()].filter(Boolean).join('\n\n')
+  if (worldFacts) parts.push(`Shared world facts for grounding. Use these facts naturally when relevant; do not recite them as a list. Avoid inventing conflicting details.\n${worldFacts}`)
   // Vitals and pockets, so questions like "how are you", "where are you",
   // "what are you carrying" get answered truthfully, in voice — these were
   // scripted handlers before the 2026-06-11 router refactor.
@@ -6476,6 +6628,7 @@ async function tryAmbientAction () {
   if (bot.isSleeping) return
   if (goInsideBusy || penTraversalBusy) return
   if (!idleWanderEnabled) return // "stand down" silences ambient chatter too
+  if (christmasSeason() && Math.random() < CHRISTMAS_TREE_MOMENT_CHANCE && await tryChristmasTreeMoment()) return
   if (!rpsState && Math.random() < 0.15) {
     const started = await runFunRpsChallenger()
     if (started) return
@@ -7139,6 +7292,7 @@ async function runHarvestRightClick ({ half = 'all', user, autoDeposit = null, k
   const task = beginTask('harvest', half, { busyLine: BUSY_LINE })
   if (!task.allowed) return
   const { myGen, startDeaths } = task
+  let festiveRecord = null
   try {
 
     // If it's nighttime or bedtime, sleep first then start fresh in the morning.
@@ -7147,6 +7301,7 @@ async function runHarvestRightClick ({ half = 'all', user, autoDeposit = null, k
       await yieldToBedtime(myGen)
       if (deathCount > startDeaths) throw new Error('died during pre-harvest sleep')
     }
+    festiveRecord = await festiveHarvestMusicStart(myGen)
 
     const halfLabel = half === 'all' ? 'both fields'
       : half === 'north-field' ? 'the north field'
@@ -7321,6 +7476,7 @@ async function runHarvestRightClick ({ half = 'all', user, autoDeposit = null, k
       }
     }
   } finally {
+    if (deathCount <= startDeaths) await festiveHarvestMusicEnd(festiveRecord, myGen)
     task.end()
     bot.pathfinder.setGoal(null)
     await clearHand()
@@ -9572,6 +9728,7 @@ async function runHarvestPotatoes ({ user } = {}) {
   const task = beginTask('harvest_potatoes', null, { busyLine: BUSY_LINE })
   if (!task.allowed) return
   const { myGen, startDeaths } = task
+  let festiveRecord = null
   try {
 
     const t = bot.time || {}
@@ -9579,6 +9736,7 @@ async function runHarvestPotatoes ({ user } = {}) {
       await yieldToBedtime(myGen)
       if (deathCount > startDeaths) throw new Error('died during pre-harvest sleep')
     }
+    festiveRecord = await festiveHarvestMusicStart(myGen)
 
     logEvent('harvest-potato', `start startDeaths=${startDeaths}`)
 
@@ -9724,6 +9882,7 @@ async function runHarvestPotatoes ({ user } = {}) {
       logEvent('harvest-potato', `deposit failed: ${e.message}`)
     }
   } finally {
+    if (deathCount <= startDeaths) await festiveHarvestMusicEnd(festiveRecord, myGen)
     task.end()
     bot.pathfinder.setGoal(null)
     await clearHand()
@@ -9740,6 +9899,7 @@ async function runHarvestPotatoesRightClick ({ user, then = null, maxTiles = Inf
   const task = beginTask('harvest_potatoes_rc', null, { busyLine: BUSY_LINE })
   if (!task.allowed) return
   const { myGen, startDeaths } = task
+  let festiveRecord = null
   try {
 
     const t = bot.time || {}
@@ -9747,6 +9907,7 @@ async function runHarvestPotatoesRightClick ({ user, then = null, maxTiles = Inf
       await yieldToBedtime(myGen)
       if (deathCount > startDeaths) throw new Error('died during pre-harvest sleep')
     }
+    festiveRecord = await festiveHarvestMusicStart(myGen)
 
     logEvent('harvest-potato-rc', `start startDeaths=${startDeaths}`)
 
@@ -9896,6 +10057,7 @@ async function runHarvestPotatoesRightClick ({ user, then = null, maxTiles = Inf
       }
     }
   } finally {
+    if (deathCount <= startDeaths) await festiveHarvestMusicEnd(festiveRecord, myGen)
     task.end()
     bot.pathfinder.setGoal(null)
     await clearHand()
@@ -12865,7 +13027,19 @@ const RECORD_HOME_SLOTS = {
   record_wait:    14,
   record_mall:    22,
   record_chirp:   23,
+  botania_gaia1:  12,
+  botania_gaia2:  3,
 }
+
+// Modded discs report the item name 'unknown', so they are told apart by item
+// type id (this server's registry). Each maps to its RECORD_INFO key.
+const MODDED_RECORD_TYPES = { 8616: 'botania_gaia1', 8617: 'botania_gaia2' }
+function recordKey (item) {
+  if (!item) return null
+  if (item.name && item.name.startsWith('record_')) return item.name
+  return MODDED_RECORD_TYPES[item.type] || null
+}
+function isRecordItem (item) { return !!recordKey(item) }
 
 // Disc metadata: title, label color, and a lore factoid. The factoid is NOT
 // spoken at play time (2026-07-03) — it feeds the LLM context as background
@@ -12885,6 +13059,10 @@ const RECORD_INFO = {
   record_stal:    { title: 'War Pigs', color: 'black', durationSec: 466, aliases: ['stal', 'faith no more', 'black sabbath', 'sabbath', 'war pigs'], factoid: 'Faith No More covering Black Sabbath: a 1970 song against war and the generals who send others to fight it. It plays on the Stal disc now.' },
   // Strad plays Neil Young's Harvest Moon through the server resource pack.
   record_strad:   { title: 'Harvest Moon', color: 'white', durationSec: 303, aliases: ['strad', 'neil young', 'harvest moon'], factoid: 'Neil Young, 1992: a slow, gentle love song about still wanting to dance with the same person after many years. It plays on the Strad disc now.' },
+  // Botania's two discs, renamed Festive Music Disc by the server resource pack.
+  // `mood` is what the Christmas tree moment matches against (see festiveMood).
+  botania_gaia1:  { title: 'White Christmas', color: 'festive red', durationSec: 178, festive: true, mood: 'upbeat', aliases: ['white christmas', 'the drifters', 'drifters', 'festive red', 'red festive', 'upbeat christmas'], factoid: 'The Drifters, 1954: Irving Berlin\'s song done as doo-wop, bouncy and playful. It plays on the red Festive Music Disc.' },
+  botania_gaia2:  { title: 'Carol of the Bells', color: 'festive green', durationSec: 133, festive: true, mood: 'yearning', aliases: ['carol of the bells', 'carol', 'bells', 'festive green', 'green festive', 'shchedryk'], factoid: 'Built on a Ukrainian folk chant, Shchedryk, arranged by Mykola Leontovych: four notes repeating, building, urgent and a little haunting. It plays on the green Festive Music Disc.' },
 }
 // Now-playing state (in-memory; lost on restart). Set both when this bot puts
 // a disc on AND when another bot's "Now playing" announce is heard — so every
@@ -13007,6 +13185,109 @@ function findRecordName ({ title, color } = {}) {
   return null
 }
 
+// ── Festive music ────────────────────────────────────────────────────────────
+// During the Christmas season the two festive discs are part of farm life:
+// a harvest starts by putting one on the jukebox and ends by putting it back,
+// and the ambient picker often turns to the Christmas tree, says something in
+// the holiday spirit and puts on the disc that fits the mood. White Christmas
+// is the upbeat, playful pick; Carol of the Bells the nostalgic, yearning one.
+const CHRISTMAS_TREE_MOMENT_CHANCE = 0.4      // share of ambient ticks that turn to the tree
+const CHRISTMAS_TREE_VIEW_RANGE = 64          // blocks; the tree stands 23 tall with lights
+const FESTIVE_TREE_RECORD_COOLDOWN_MS = 15 * 60_000
+let lastFestiveTreeRecordAt = 0
+
+// Mood from what the bot can observe: morning light, company and a full belly
+// lean upbeat; late afternoon, rain and being hurt or hungry lean yearning.
+function festiveMood () {
+  let upbeat = 2
+  let yearning = 2
+  const t = bot.time?.timeOfDay
+  if (typeof t === 'number') {
+    if (t < 6000) upbeat += 2
+    else if (t >= 9000) yearning += 2
+  }
+  if (bot.isRaining) yearning += 2
+  if (humanNearby()) upbeat += 1
+  if ((bot.health ?? 20) < 14 || (bot.food ?? 20) < 10) yearning += 2
+  if (PERSONA === 'roz') yearning += 1
+  else upbeat += 1
+  const mood = Math.random() * (upbeat + yearning) < upbeat ? 'upbeat' : 'yearning'
+  const name = Object.keys(RECORD_INFO).find(k => RECORD_INFO[k].festive && RECORD_INFO[k].mood === mood)
+  return { mood, name, info: RECORD_INFO[name] }
+}
+
+function jukeboxFree () {
+  if (nowPlayingRecord) return false
+  const jb = bot.blockAt(new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z))
+  return !!jb && jb.name === 'jukebox' && jb.metadata !== 1
+}
+
+// Called inside a harvest task after its bedtime check. Returns the record key
+// it put on, or null when it did not (season over, jukebox busy, too far).
+async function festiveHarvestMusicStart (myGen) {
+  if (!christmasSeason() || myGen !== abortGen) return null
+  if (!jukeboxFree() || distanceFromHome() > HOME_RADIUS) return null
+  const pick = festiveMood()
+  // The DJ skips its bedtime yield while its song plays, so the song must end
+  // before bedtime (20 ticks per second).
+  const t = bot.time?.timeOfDay
+  if (typeof t !== 'number' || t + pick.info.durationSec * 20 >= 12500) return null
+  logEvent('music', `festive harvest music: "${pick.info.title}" (${pick.mood})`)
+  try {
+    await runPlayRecord({ title: pick.info.title })
+  } catch (e) {
+    logEvent('music', `festive harvest music failed: ${e.message}`)
+    return null
+  }
+  return (nowPlayingMine && nowPlayingRecord === pick.name) ? pick.name : null
+}
+
+// Called when the harvest is done: the disc goes back to its place in the
+// chest, even if the song is still playing. A stopped or failed harvest leaves
+// it for the lazy auto-return.
+async function festiveHarvestMusicEnd (recordName, myGen) {
+  if (!recordName || myGen !== abortGen) return
+  if (!nowPlayingMine || nowPlayingRecord !== recordName) return
+  try {
+    await runStopRecord()
+  } catch (e) {
+    logEvent('music', `festive record put-away failed: ${e.message}`)
+  }
+}
+
+// The Christmas tree moment: outdoors and within sight of the tree, one line
+// in the holiday spirit, then the disc that matches the mood when the jukebox
+// is free and the bot has nothing else on.
+async function tryChristmasTreeMoment () {
+  if (!christmasSeason() || indoorsAnywhere()) return false
+  const p = bot.entity?.position
+  if (!p) return false
+  const dist = Math.round(Math.hypot(p.x - CHRISTMAS_TREE.x, p.z - CHRISTMAS_TREE.z))
+  if (dist > CHRISTMAS_TREE_VIEW_RANGE) return false
+  const pick = festiveMood()
+  const feel = pick.mood === 'upbeat' ? 'bright, playful and full of cheer' : 'wistful and nostalgic, full of a warm longing'
+  logEvent('christmas_tree', `tree moment at ${dist} blocks, mood ${pick.mood}`)
+  await impulseExpressive('christmas_tree',
+    `You look over at the Christmas tree: the tall fir in the meadow bee cross, ${dist} blocks to the ${compassFrom(CHRISTMAS_TREE.x - p.x, CHRISTMAS_TREE.z - p.z)}, strung with lights and an angel on top. It is the Christmas tree for all of Oceanside. You feel ${feel}. Say ONE short exclamation of holiday spirit, out loud, in your own voice.`)
+  const t = bot.time?.timeOfDay
+  const canPlay = typeof t === 'number' && t + pick.info.durationSec * 20 < 12500 &&
+    Date.now() - lastFestiveTreeRecordAt >= FESTIVE_TREE_RECORD_COOLDOWN_MS &&
+    jukeboxFree() && distanceFromHome() <= HOME_RADIUS &&
+    !taskBusy() && !goInsideBusy && !penTraversalBusy && !followTarget && !rpsCurrentRival &&
+    !(sustainState.active && !sustainState.paused)
+  if (!canPlay) return true
+  const task = beginTask('festive_record')
+  if (!task.allowed) return true
+  lastFestiveTreeRecordAt = Date.now()
+  logEvent('music', `christmas tree: putting on "${pick.info.title}" (${pick.mood})`)
+  ;(async () => {
+    try { await runPlayRecord({ title: pick.info.title }) }
+    catch (e) { logEvent('music', `christmas tree record failed: ${e.message}`) }
+    finally { task.end() }
+  })()
+  return true
+}
+
 // ── "Have you heard...?" — music as a bot-to-bot topic ───────────────────────
 // An idle bot occasionally asks a nearby bot about a disc. The question and
 // answer carry parseable cores (same philosophy as the fire-duty codes): the
@@ -13106,7 +13387,7 @@ async function runPlayRecord ({ title, color } = {}) {
   // request comes in, not just when the disc hits the jukebox.
   nowPlayingMine = true
   nowPlayingEndsAt = Date.now() + 300_000 // provisional; overwritten by startNowPlaying
-  const matches = (name) => name.startsWith('record_') && (!wanted || name === wanted)
+  const matches = (item) => { const k = recordKey(item); return !!k && (!wanted || k === wanted) }
 
   const jb = bot.blockAt(new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z))
   if (jb && jb.name === 'jukebox' && jb.metadata === 1) {
@@ -13119,7 +13400,7 @@ async function runPlayRecord ({ title, color } = {}) {
     return
   }
 
-  let record = bot.inventory.items().find(i => matches(i.name))
+  let record = bot.inventory.items().find(i => matches(i))
 
   if (!record) {
     await ensureInsideHouse()
@@ -13130,7 +13411,7 @@ async function runPlayRecord ({ title, color } = {}) {
     const containerSlotCount = win.slots.length - 36
     let recordSlot = -1
     for (let j = 0; j < containerSlotCount; j++) {
-      if (win.slots[j] && matches(win.slots[j].name)) { recordSlot = j; break }
+      if (win.slots[j] && matches(win.slots[j])) { recordSlot = j; break }
     }
     if (recordSlot < 0) {
       win.close()
@@ -13154,10 +13435,11 @@ async function runPlayRecord ({ title, color } = {}) {
     }
     win.close()
     await sleep(300)
-    record = bot.inventory.items().find(i => matches(i.name))
+    record = bot.inventory.items().find(i => matches(i))
     if (!record) { say("Couldn't grab the record from the chest."); clearNowPlaying(); return }
-    logEvent('jukebox', `withdrew ${record.name} from chest slot ${recordSlot}`)
+    logEvent('jukebox', `withdrew ${recordKey(record)} from chest slot ${recordSlot}`)
   }
+  const recordName = recordKey(record)
 
   if (insideHouse()) await runGoOutside()
   await pathTo(JUKEBOX, 2, 12000)
@@ -13165,14 +13447,14 @@ async function runPlayRecord ({ title, color } = {}) {
   await bot.activateBlock(bot.blockAt(new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z)))
   await sleep(300)
 
-  const stillHas = bot.inventory.items().some(i => i.name === record.name)
+  const stillHas = bot.inventory.items().some(i => recordKey(i) === recordName)
   if (stillHas) {
     say("The jukebox didn't take the record.")
     logEvent('jukebox', 'play failed — record still in inventory')
     clearNowPlaying()
   } else {
-    const info = recordInfo(record.name)
-    startNowPlaying(record.name, { mine: true })
+    const info = recordInfo(recordName)
+    startNowPlaying(recordName, { mine: true })
     say(`Now playing: "${info.title}" — the ${info.color} disc.`)
     // Follow-up is the bot's OWN feeling about the song, in persona voice —
     // the factoid/lore stays available as background (buildExpressiveContext
@@ -13182,16 +13464,16 @@ async function runPlayRecord ({ title, color } = {}) {
       `You just put the record on and the first notes of "${info.title}" are filling the farm. Say ONE short line about what this song makes YOU feel or remember — your own reaction, not facts or history about the disc.`,
       { skipGate: true, delayMs: 4000 }
     ).catch(() => {})
-    logEvent('jukebox', `playing ${record.name} ("${info.title}")`)
+    logEvent('jukebox', `playing ${recordName} ("${info.title}")`)
     diaryNote(`put "${info.title}" (the ${info.color} disc) on the jukebox`)
-    markRecordHeard(record.name, { via: 'self' })
+    markRecordHeard(recordName, { via: 'self' })
   }
 }
 
 async function runStopRecord () {
   const jb = bot.blockAt(new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z))
   const boxHasRecord = !!(jb && jb.name === 'jukebox' && jb.metadata === 1)
-  let record = bot.inventory.items().find(i => i.name.startsWith('record_'))
+  let record = bot.inventory.items().find(isRecordItem)
 
   // Jukebox empty but we were tracking a disc in it — someone else pulled it.
   // Stop tracking so the auto-return doesn't keep coming back for a ghost.
@@ -13213,7 +13495,7 @@ async function runStopRecord () {
     if (insideHouse()) await runGoOutside()
     await pathTo(JUKEBOX, 2, 12000).catch(() => {})
     await collectNearbyItemDrops(JUKEBOX, 8, 12000)
-    record = bot.inventory.items().find(i => i.name.startsWith('record_'))
+    record = bot.inventory.items().find(isRecordItem)
   }
 
   if (!record) {
@@ -13237,18 +13519,19 @@ async function runStopRecord () {
   let srcSlot = -1
   for (let j = containerSlotCount; j < win.slots.length; j++) {
     const it = win.slots[j]
-    if (it && it.name.startsWith('record_')) { srcSlot = j; break }
+    if (isRecordItem(it)) { srcSlot = j; break }
   }
   if (srcSlot < 0) { win.close(); say('Lost the record somehow.'); return }
 
   // Each record goes back to its own assigned slot. If that slot is somehow
   // occupied, fall back to another free home slot; any empty slot only as a
   // last resort.
-  const homeSlot = RECORD_HOME_SLOTS[record.name]
+  const recordName = recordKey(record)
+  const homeSlot = RECORD_HOME_SLOTS[recordName]
   let destSlot = (homeSlot != null && homeSlot < containerSlotCount && !win.slots[homeSlot]) ? homeSlot : -1
   if (destSlot < 0) {
     destSlot = Object.values(RECORD_HOME_SLOTS).find(s => s !== homeSlot && s < containerSlotCount && !win.slots[s]) ?? -1
-    if (destSlot >= 0) logEvent('jukebox', `home slot ${homeSlot ?? '?'} for ${record.name} unavailable — using home block slot ${destSlot}`)
+    if (destSlot >= 0) logEvent('jukebox', `home slot ${homeSlot ?? '?'} for ${recordName} unavailable — using home block slot ${destSlot}`)
   }
   if (destSlot < 0) {
     for (let j = 0; j < containerSlotCount; j++) {
@@ -13273,9 +13556,9 @@ async function runStopRecord () {
   }
   win.close()
 
-  const returnedInfo = recordInfo(record.name)
+  const returnedInfo = recordInfo(recordName)
   say(`"${returnedInfo.title}" is back in its place in the chest.`)
-  logEvent('jukebox', `returned ${record.name} ("${returnedInfo.title}") to chest slot ${destSlot}`)
+  logEvent('jukebox', `returned ${recordName} ("${returnedInfo.title}") to chest slot ${destSlot}`)
   diaryNote(`collected "${returnedInfo.title}" (the ${returnedInfo.color} disc) and put it back in its place in the chest`)
 }
 
@@ -16573,7 +16856,7 @@ registerCommand('dump_combs', (args, cmd) => {
     if (isBedtime()) return { ok: false, error: 'bedtime' }
     if (insideBeeCabin()) await beeCabinExit()
     if (insideBeeCabin()) return { ok: false, error: `could not leave the bee cabin (${posStr(bot.entity.position)})` }
-    return throwBehindCabin('combs', () => bot.inventory.items().filter(i => i.type === BEE_COMB_TYPE))
+    return dumpCombsBehindCabin()
   })()
 })
 registerCommand('dump_saplings', (args, cmd) => {

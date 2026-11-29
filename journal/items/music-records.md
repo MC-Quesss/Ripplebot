@@ -146,3 +146,27 @@ Per-disc stories still welcome — reviewed so far: **Cat** (Quesss's favorite).
 `record_strad` is in the kitchen chest, but it was missing from `RECORD_INFO`, so a bot asked for "Harvest Moon" or "the white one" answered "I don't know that disc". It is now listed as **Harvest Moon**, white, 303 s, with aliases `strad`, `neil young`, `harvest moon`. It has no `RECORD_HOME_SLOTS` entry (like Stal), so after playing it goes back to any free slot. Each bot needs the change pulled and a restart before it knows the disc.
 **Same day, second fix:** after the `RECORD_INFO` change was committed and Muse restarted, "play Harvest Moon" still failed. The `play_record` chat-intent hint carried its own stale title list (`cat|far|mall|wait|chirp|mellohi`), so the router never mapped "Harvest Moon" to a disc and the request went to conversation instead. The hint is now built from `RECORD_INFO` (titles, aliases, label names, colors), so adding a disc there is enough.
 **Verified live 2026-11-26 04:41Z:** on both commits, Muse ejected the disc ("Harvest Moon is back in its place"), then announced `Now playing: "Harvest Moon" — the white disc.`
+
+## Update 2026-11-29: pack v3, the festive discs
+
+Dad asked for two Christmas songs on Botania's two **Scathed Music Discs** (`botania:recordGaia1`, `recordGaia2`). In pack v3 they are called **Festive Music Disc** and have new 16×16 textures in the vanilla record shape: Gaia 1 is red vinyl with a green label, Gaia 2 is green vinyl with a red label, and both have a gold spindle and two sparkles.
+
+| Disc | Now plays | Length |
+|---|---|---|
+| Botania `recordGaia1` (sound `music.gaia1` → `botania:sounds/music/endureemptiness.ogg`) | The Drifters - White Christmas | 2:58 (178s) |
+| Botania `recordGaia2` (sound `music.gaia2` → `botania:sounds/music/fightforquiescence.ogg`) | Carol of the Bells | 2:13 (133s) |
+
+- Pack files: the two OGGs at those paths (mono, 44.1 kHz, oggenc -q 3; White Christmas raised 2 dB to match the others), `assets/botania/textures/items/record_gaia_{one,two}.png`, and `assets/botania/lang/en_us.lang` (names + tooltips).
+- **Side effect:** Botania's Gaia Guardian fight (`EntityDoppleganger$DopplegangerMusic`) plays the same two sound events, so the boss fight now plays the Christmas songs. A resource pack cannot separate them.
+- Released as GitHub release `resourcepack-v3` on MC-Quesss/Ripplebot, SHA-1 `b5a6aadc6c1488f11cbe907a1ce0b39b1d1a0f93` (checked by re-download). Rebuilt from the v2 zip in the client's `server-resource-packs` cache (its SHA-1 matched v2).
+- These discs are not part of the farm collection, so there is no `RECORD_INFO` entry.
+
+## Festive discs in the rotation (2026-11-29)
+
+Quesss put both Festive Music Discs in the kitchen chest: **White Christmas in slot 12 and Carol of the Bells in slot 3** (now `RECORD_HOME_SLOTS`). Mineflayer reports Botania items as `unknown`, so `MODDED_RECORD_TYPES` in bot.js tells them apart by item type id on this server: **8616 = gaia1 = White Christmas** (checked live 2026-11-29: Roz played it and Quesss heard White Christmas) and **8617 = gaia2 = Carol of the Bells**. `RECORD_INFO` keys are `botania_gaia1` / `botania_gaia2`, colors "festive red" / "festive green", with a `mood`: White Christmas is **upbeat**, playful fun, and Carol of the Bells is **yearning**, nostalgic and intense (Quesss's description).
+
+What the bots do with them until Christmas Day ends (`christmasSeason()`):
+- **Harvest music:** wheat and potato harvests put a festive disc on at the start (chosen by `festiveMood()`) and return it to its slot when the harvest is done. This is skipped when the jukebox is busy, when the bot is away from the farm, or when the song would run past bedtime. A stopped harvest leaves the disc for the lazy auto-return.
+- **Christmas tree moment:** 40% of ambient ticks (when not in helm) within 64 blocks of the tree, outdoors: one spoken line in the holiday spirit, then the matching disc if the jukebox is free and nothing else is on (at most once per 15 min per bot).
+- They are also part of the ordinary rotation all year (bedtime record, "have you heard" questions, play by title or color).
+- A disc only reaches a player who is in range when it starts. Quesss arrived after the first test play and heard nothing until it was restarted.

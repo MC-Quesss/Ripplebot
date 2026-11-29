@@ -62,3 +62,13 @@ Hybrid drones don't stack, and Quesss has seen this jam the keeping (told to Roz
 **Leaves over the NW stand (2026-11-06).** Type 587 leaves appeared at head height at (-305, 64, 538) some time after 15:16Z. From 16:06Z the pathfinder could not reach the stand, and the round logged `could not reach the stand` and stopped, skipping **all nine houses**, while its summary still said "all nine queens alive". Four rounds were lost. Quesss cleared it at about 16:24Z, and the 16:27Z round reached the stand and reseated six queens, all with princesses waiting. The leaf as the cause fits but was not separately tested. If this line returns, check the blocks at y 64 over the stand first.
 
 **Hive species (dry run, 2026-10-24):** west outer and inner are Forest. Centre, east inner and east outer are Meadows. North inner, south inner and south outer are Magic Bees *Unusual*. North outer is Magic Bees *Mystical*. **North inner and south inner (both Unusual) have no drone yet**, and neither has a spare in its outputs.
+
+## The tall tree (block scan, 2026-11-29, day 60098)
+
+- The four corner trees from the first scan are gone. Only one tree stands now, at the **SW corner (-308, 545)**, where a type 388 trunk used to be. Quesss says it is the only tree in the cross.
+- **Trunk: type 1083 meta 7**, one column from y 63 to y 85 (23 blocks), with a **type 1290** block on top at y 86. It is a new log id, not one of the 688/388 ids from the cove.
+- The crown is mostly **type 1089** (probably leaves) out to about 4 blocks around the trunk, with some **type 3802** mixed in (probably the lights). A few 1083 side blocks around y 72 could be branches.
+- **It is a regular fir, and it is Oceanside's Christmas tree until Christmas** (Quesss). It is decorated with lights. The **type 1290 block on top is the angel**, and the 3802 blocks in the crown are probably the lights.
+- Roz sensed this from the wheat field, about 30 blocks away. She has not stood under it. The bee houses (623) are still at y 64.
+- The voice context carries it as a seasonal world fact (`SEASONAL_FACTS` in bot.js) through Christmas Day.
+- 1083, 1089, 1290 and 3802 have not been checked against `SOLID_MODDED_TYPES`. Unnamed modded blocks count as solid by default, so stay off the trunk column.

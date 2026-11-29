@@ -140,5 +140,21 @@
         "snap": "daytime; put on by someone else"
       }
     ]
+  },
+  "botania_gaia1": {
+    "timesHeard": 2,
+    "lastHeardDay": 60103,
+    "lastHeardAt": "2026-11-29T04:41:15.022Z",
+    "notes": [],
+    "memories": [
+      {
+        "day": 60103,
+        "snap": "daytime"
+      },
+      {
+        "day": 60103,
+        "snap": "daytime"
+      }
+    ]
   }
 }

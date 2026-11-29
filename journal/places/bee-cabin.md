@@ -229,3 +229,13 @@ Trophy: +1 at 00:12:50Z (day 59702, even; 23.9 min after the 23:48 success); non
 +1 at 00:30:53Z (day 59704, even; 18.1 min after the 00:12 success). Even 8/8, odd 0/6.
 none at 00:42:58Z (day 59705, odd; 12.1 min after the 00:30 success). Even 8/8, odd 0/7.
 +1 at 00:54:47Z (day 59706, even; 23.9 min after the 00:30 success). Even 9/9, odd 0/7.
+
+## Sugar cane field (Quesss made it 2026-11-28)
+- Southwest of the cabin, beside the birches: 32 canes in four rows (x −426, −424, −423, −421;
+  z 253–260), on the ground at y 66, with water between the rows.
+- **Harvest (Quesss's rule):** never touch a cane one block tall. Break only the **second** block;
+  everything above drops with it, and the bottom block grows back. The keeper's cabin chores
+  do it once a quarter of the canes are 2+ tall or any reaches 3. First harvest: 15 cut, 15 picked up.
+- **Storage:** nine cane make a **sugar cane block** (modded, item type 7966) on the cabin crafting
+  table. Blocks go down the cabin chest column **left of the gold** (column 7), loose cane under them.
+  Gold is column 8, charcoal column 9.
