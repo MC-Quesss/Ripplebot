@@ -166,7 +166,7 @@ Dad asked for two Christmas songs on Botania's two **Scathed Music Discs** (`bot
 Quesss put both Festive Music Discs in the kitchen chest: **White Christmas in slot 12 and Carol of the Bells in slot 3** (now `RECORD_HOME_SLOTS`). Mineflayer reports Botania items as `unknown`, so `MODDED_RECORD_TYPES` in bot.js tells them apart by item type id on this server: **8616 = gaia1 = White Christmas** (checked live 2026-11-29: Roz played it and Quesss heard White Christmas) and **8617 = gaia2 = Carol of the Bells**. `RECORD_INFO` keys are `botania_gaia1` / `botania_gaia2`, colors "festive red" / "festive green", with a `mood`: White Christmas is **upbeat**, playful fun, and Carol of the Bells is **yearning**, nostalgic and intense (Quesss's description).
 
 What the bots do with them until Christmas Day ends (`christmasSeason()`):
-- **Harvest music:** wheat and potato harvests put a festive disc on at the start (chosen by `festiveMood()`) and return it to its slot when the harvest is done. This is skipped when the jukebox is busy or when the bot is away from the farm. A harvest that ends at bedtime, or is stopped, leaves the disc playing for the lazy auto-return to put away by day.
+- **Harvest music:** wheat and potato harvests put a festive disc on at the start (chosen by `festiveMood()`) and the **record duty** puts it back after the song (see below). Putting a disc on is skipped when the jukebox is busy or when the bot is away from the farm.
 - **Christmas tree moment:** 40% of ambient ticks (when not in helm) within 64 blocks of the tree, outdoors: one spoken line in the holiday spirit, then the matching disc if the jukebox is free and nothing else is on (at most once per 15 min per bot).
 - They are also part of the ordinary rotation all year (bedtime record, "have you heard" questions, play by title or color).
 - A disc only reaches a player who is in range when it starts. Quesss arrived after the first test play and heard nothing until it was restarted.
@@ -174,3 +174,16 @@ What the bots do with them until Christmas Day ends (`christmasSeason()`):
 ## Sleeping with the music on (2026-11-29)
 
 Quesss's rule: **nobody stays up for a disc.** It's better to go to sleep with music on, especially Tezeta. Auto-sleep and the harvest bedtime yield no longer wait for the DJ's song to end. The auto-return (`tryReturnRecord`) only runs when the bot is awake and it isn't bedtime, so the DJ puts its disc away **in the morning**. Whose disc is in the jukebox is saved per bot in gitignored `data/now-playing.json`, so the morning put-away survives a restart. The bedtime record now picks **Tezeta half the time** (`BEDTIME_RECORD_FAVORITE`).
+
+## Eject check (2026-11-29)
+
+On its first festive harvest, Private announced "ejected" but the disc stayed in the jukebox, still playing. Private then stopped tracking it, so nothing would have put it away. Private's log was not read, so the cause is not known (suspects: out of reach when it clicked, or crouching). `runStopRecord` now reads the jukebox after the click, logs the distance (`eject attempt N from X blocks`), retries once from close range, and keeps tracking the disc if it still won't come out. Roz's first run of the new path ejected from 1.3 blocks on attempt 1.
+
+## The record duty (2026-11-29)
+
+Quesss: putting the disc away is a **big responsibility**. It must not be done lightly, or squeezed in on the way to sleep, eating or a harvest. So it is now a duty of its own:
+- It opens when a bot's disc goes into the jukebox, and it's saved per bot in `data/now-playing.json` (gitignored), so it survives restarts.
+- It's done **after the song has finished** (+60 s) as its own task (`return_record`), checked right after auto-sleep on the 5 s timer, ahead of the other chores. Fire duty holds off while it is due. At night the disc plays on and the duty waits for morning.
+- It **closes only when the disc is confirmed in the chest**. A failed eject or a failed pickup leaves it open, and it retries every minute. Before ejecting, the bot **checks the kitchen chest first** (the disc's home slot, then the whole chest): someone else may already have put it away, and then the duty closes with a thank-you. If the disc is nowhere (not in the chest, the jukebox, on the ground or in the pack), the duty stays open as *missing*, says so once, and looks again every 10 minutes.
+- Harvests no longer put the disc away themselves. The bedtime record waits while a duty is open.
+- **Verified:** Roz's Carol of the Bells duty ran on time, 60 s after the song ended. Private had already put the disc away, so Roz found it in home slot 3 and closed the duty without touching the jukebox.

@@ -142,9 +142,9 @@
     ]
   },
   "botania_gaia1": {
-    "timesHeard": 2,
-    "lastHeardDay": 60103,
-    "lastHeardAt": "2026-11-29T04:41:15.022Z",
+    "timesHeard": 4,
+    "lastHeardDay": 60107,
+    "lastHeardAt": "2026-11-29T05:20:16.147Z",
     "notes": [],
     "memories": [
       {
@@ -154,6 +154,26 @@
       {
         "day": 60103,
         "snap": "daytime"
+      },
+      {
+        "day": 60104,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 60107,
+        "snap": "dawn; put on by someone else"
+      }
+    ]
+  },
+  "botania_gaia2": {
+    "timesHeard": 1,
+    "lastHeardDay": 60106,
+    "lastHeardAt": "2026-11-29T05:09:39.816Z",
+    "notes": [],
+    "memories": [
+      {
+        "day": 60106,
+        "snap": "dawn"
       }
     ]
   }

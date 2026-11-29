@@ -1459,6 +1459,7 @@ function startAutoSleep () {
     if (!bot.world) return
     tryAutoGreet()
     tryAutoSleep()
+    tryReturnRecord()
     tryMorningExclamation()
     tryFoodSafety()
     tryCoffeeAuto()
@@ -1472,7 +1473,6 @@ function startAutoSleep () {
     tryStoryTimeTimeout()
     tryWriteDiary()
     tryMusicEnded()
-    tryReturnRecord()
     tryBedtimeRecord()
   }, 5000)
 }
@@ -7287,7 +7287,6 @@ async function runHarvestRightClick ({ half = 'all', user, autoDeposit = null, k
   const task = beginTask('harvest', half, { busyLine: BUSY_LINE })
   if (!task.allowed) return
   const { myGen, startDeaths } = task
-  let festiveRecord = null
   try {
 
     // If it's nighttime or bedtime, sleep first then start fresh in the morning.
@@ -7296,7 +7295,7 @@ async function runHarvestRightClick ({ half = 'all', user, autoDeposit = null, k
       await yieldToBedtime(myGen)
       if (deathCount > startDeaths) throw new Error('died during pre-harvest sleep')
     }
-    festiveRecord = await festiveHarvestMusicStart(myGen)
+    await festiveHarvestMusicStart(myGen)
 
     const halfLabel = half === 'all' ? 'both fields'
       : half === 'north-field' ? 'the north field'
@@ -7471,7 +7470,6 @@ async function runHarvestRightClick ({ half = 'all', user, autoDeposit = null, k
       }
     }
   } finally {
-    if (deathCount <= startDeaths) await festiveHarvestMusicEnd(festiveRecord, myGen)
     task.end()
     bot.pathfinder.setGoal(null)
     await clearHand()
@@ -9487,6 +9485,14 @@ async function runSustainFarm (user) {
         continue
       }
 
+      // A finished song's disc goes back to the chest before any farm work:
+      // the record duty runs as its own task off the 5s timer.
+      if (recordReturnDue()) {
+        polls++
+        await sustainWait(SUSTAIN_POLL_MS)
+        continue
+      }
+
       // Self-healing: craft/deposit any leftovers from a failed cycle, a
       // restart, an interrupt, or items added externally. This is also the
       // plant-ball background routine — always interruptible, no urgency.
@@ -9723,7 +9729,6 @@ async function runHarvestPotatoes ({ user } = {}) {
   const task = beginTask('harvest_potatoes', null, { busyLine: BUSY_LINE })
   if (!task.allowed) return
   const { myGen, startDeaths } = task
-  let festiveRecord = null
   try {
 
     const t = bot.time || {}
@@ -9731,7 +9736,7 @@ async function runHarvestPotatoes ({ user } = {}) {
       await yieldToBedtime(myGen)
       if (deathCount > startDeaths) throw new Error('died during pre-harvest sleep')
     }
-    festiveRecord = await festiveHarvestMusicStart(myGen)
+    await festiveHarvestMusicStart(myGen)
 
     logEvent('harvest-potato', `start startDeaths=${startDeaths}`)
 
@@ -9877,7 +9882,6 @@ async function runHarvestPotatoes ({ user } = {}) {
       logEvent('harvest-potato', `deposit failed: ${e.message}`)
     }
   } finally {
-    if (deathCount <= startDeaths) await festiveHarvestMusicEnd(festiveRecord, myGen)
     task.end()
     bot.pathfinder.setGoal(null)
     await clearHand()
@@ -9894,7 +9898,6 @@ async function runHarvestPotatoesRightClick ({ user, then = null, maxTiles = Inf
   const task = beginTask('harvest_potatoes_rc', null, { busyLine: BUSY_LINE })
   if (!task.allowed) return
   const { myGen, startDeaths } = task
-  let festiveRecord = null
   try {
 
     const t = bot.time || {}
@@ -9902,7 +9905,7 @@ async function runHarvestPotatoesRightClick ({ user, then = null, maxTiles = Inf
       await yieldToBedtime(myGen)
       if (deathCount > startDeaths) throw new Error('died during pre-harvest sleep')
     }
-    festiveRecord = await festiveHarvestMusicStart(myGen)
+    await festiveHarvestMusicStart(myGen)
 
     logEvent('harvest-potato-rc', `start startDeaths=${startDeaths}`)
 
@@ -10052,7 +10055,6 @@ async function runHarvestPotatoesRightClick ({ user, then = null, maxTiles = Inf
       }
     }
   } finally {
-    if (deathCount <= startDeaths) await festiveHarvestMusicEnd(festiveRecord, myGen)
     task.end()
     bot.pathfinder.setGoal(null)
     await clearHand()
@@ -13016,14 +13018,14 @@ const JUKEBOX = { x: -274, y: 64, z: 565 }
 // row. A returning disc goes back to ITS slot, not just any
 // home slot. Records are NOT junk.
 const RECORD_HOME_SLOTS = {
-  record_cat:     4,
-  record_mellohi: 5,
-  record_blocks:  13,
-  record_wait:    14,
-  record_mall:    22,
-  record_chirp:   23,
-  botania_gaia1:  12,
   botania_gaia2:  3,
+  record_chirp:   4,
+  record_far:     5,
+  botania_gaia1:  12,
+  record_blocks:  13,
+  record_cat:     14,
+  record_mall:    22,
+  record_strad:   23,
 }
 
 // Modded discs report the item name 'unknown', so they are told apart by item
@@ -13050,6 +13052,7 @@ const RECORD_INFO = {
   record_wait:    { title: 'Wait',    color: 'blue',    durationSec: 238, factoid: 'C418 originally titled this one "Where are we now" — the most upbeat disc in our collection.' },
   record_chirp:   { title: 'I Will Follow You into the Dark', color: 'red', durationSec: 189, aliases: ['chirp', 'death cab', 'death cab for cutie', 'follow you into the dark'], factoid: 'Death Cab for Cutie: one voice and one acoustic guitar. It plays on the Chirp disc now.' },
   record_mellohi: { title: 'Mellohi', color: 'magenta', durationSec: 96,  factoid: 'A short, melancholy waltz in three-four time — C418 at his most wistful.' },
+  record_far:     { title: 'Far',     color: 'lime',    durationSec: 174, factoid: 'C418, gentle and far-off. It went missing from the chest once and has come back to its place.' },
   // Stal plays Faith No More's War Pigs through resource pack v2.
   record_stal:    { title: 'War Pigs', color: 'black', durationSec: 466, aliases: ['stal', 'faith no more', 'black sabbath', 'sabbath', 'war pigs'], factoid: 'Faith No More covering Black Sabbath: a 1970 song against war and the generals who send others to fight it. It plays on the Stal disc now.' },
   // Strad plays Neil Young's Harvest Moon through the server resource pack.
@@ -13057,7 +13060,7 @@ const RECORD_INFO = {
   // Botania's two discs, renamed Festive Music Disc by the server resource pack.
   // `mood` is what the Christmas tree moment matches against (see festiveMood).
   botania_gaia1:  { title: 'White Christmas', color: 'festive red', durationSec: 178, festive: true, mood: 'upbeat', aliases: ['white christmas', 'the drifters', 'drifters', 'festive red', 'red festive', 'upbeat christmas'], factoid: 'The Drifters, 1954: Irving Berlin\'s song done as doo-wop, bouncy and playful. It plays on the red Festive Music Disc.' },
-  botania_gaia2:  { title: 'Carol of the Bells', color: 'festive green', durationSec: 133, festive: true, mood: 'yearning', aliases: ['carol of the bells', 'carol', 'bells', 'festive green', 'green festive', 'shchedryk'], factoid: 'Built on a Ukrainian folk chant, Shchedryk, arranged by Mykola Leontovych: four notes repeating, building, urgent and a little haunting. It plays on the green Festive Music Disc.' },
+  botania_gaia2:  { title: 'Carol of the Bells', color: 'festive green', durationSec: 133, festive: true, mood: 'yearning', aliases: ['carol of the bells', 'carol', 'bells', 'festive green', 'green festive', 'shchedryk'], factoid: "Lil Cube's favorite song. Built on a Ukrainian folk chant, Shchedryk, arranged by Mykola Leontovych: four notes repeating, building, urgent and a little haunting. It plays on the green Festive Music Disc." },
 }
 // Now-playing state (in-memory; lost on restart). Set both when this bot puts
 // a disc on AND when another bot's "Now playing" announce is heard — so every
@@ -13068,35 +13071,60 @@ let nowPlayingEndsAt = 0      // epoch ms when the track finishes
 let nowPlayingEndNoticed = false
 let nowPlayingMine = false    // true only on the bot that put the disc on (the DJ)
 
-// The DJ's disc survives a restart: the bot goes to sleep with the music on and
-// puts the disc away in the morning, so whose disc is in the jukebox is saved
-// per bot (gitignored data/now-playing.json).
+// The record duty: a disc this bot put on is its responsibility until the disc
+// is back in its place in the chest. The duty opens when the disc goes into
+// the jukebox and closes only when the disc is confirmed in the chest, never
+// on an eject or a failed pickup. It is saved per bot (gitignored
+// data/now-playing.json) so it survives a restart. It is its own job, done
+// after the song has finished (a song is never cut short), and it comes before
+// farm work; only sleep at night outranks it.
 const NOW_PLAYING_FILE = path.join(__dirname, 'data', 'now-playing.json')
-function saveNowPlaying () {
+let recordDuty = null // { record, endsAt } while this bot owes the chest a disc
+function saveRecordDuty () {
   try {
-    const state = (nowPlayingRecord && nowPlayingMine) ? { record: nowPlayingRecord, endsAt: nowPlayingEndsAt } : {}
-    fs.writeFileSync(NOW_PLAYING_FILE, JSON.stringify(state))
-  } catch (e) { logEvent('jukebox', `now-playing save failed: ${e.message}`) }
+    fs.writeFileSync(NOW_PLAYING_FILE, JSON.stringify(recordDuty || {}))
+  } catch (e) { logEvent('jukebox', `record duty save failed: ${e.message}`) }
 }
-function loadNowPlaying () {
+function closeRecordDuty (why) {
+  if (!recordDuty) return
+  logEvent('jukebox', `record duty closed for ${recordDuty.record}: ${why}`)
+  recordDuty = null
+  saveRecordDuty()
+}
+function loadRecordDuty () {
   try {
     const state = JSON.parse(fs.readFileSync(NOW_PLAYING_FILE, 'utf8'))
     if (state && state.record) {
-      nowPlayingRecord = state.record
-      nowPlayingEndsAt = Number(state.endsAt) || Date.now()
-      nowPlayingEndNoticed = true
-      nowPlayingMine = true
-      logEvent('jukebox', `my disc ${state.record} is still in the jukebox — putting it away when I am free in daytime`)
+      recordDuty = { record: state.record, endsAt: Number(state.endsAt) || Date.now(), missing: !!state.missing }
+      if (!recordDuty.missing) {
+        nowPlayingRecord = state.record
+        nowPlayingEndsAt = recordDuty.endsAt
+        nowPlayingEndNoticed = true
+        nowPlayingMine = true
+      }
+      logEvent('jukebox', `record duty open: ${state.record} must go back to the chest${recordDuty.missing ? ' (missing — still looking)' : ' once its song is over'}`)
     }
   } catch (_) {}
 }
+// True when the duty's song is over and it is daytime: time to put it away.
+// A disc that could not be found anywhere is still looked for, but slowly and
+// without holding up farm work.
+function recordReturnDue () {
+  return !!recordDuty && !recordDuty.missing && Date.now() >= recordDuty.endsAt + RECORD_RETURN_GRACE_MS && !isBedtime()
+}
+function recordDutyBlocksMusic () { return !!recordDuty && !recordDuty.missing }
 
 function startNowPlaying (recordName, { mine = false } = {}) {
   nowPlayingRecord = recordName
   nowPlayingEndsAt = Date.now() + (recordInfo(recordName).durationSec || 180) * 1000
   nowPlayingEndNoticed = false
   nowPlayingMine = mine
-  saveNowPlaying()
+  if (mine) {
+    if (recordDuty && recordDuty.record !== recordName) logEvent('jukebox', `record duty for ${recordDuty.record} replaced (missing: ${!!recordDuty.missing})`)
+    recordDuty = { record: recordName, endsAt: nowPlayingEndsAt }
+    saveRecordDuty()
+    logEvent('jukebox', `record duty open: ${recordName} goes back to the chest after its song`)
+  }
 }
 
 function clearNowPlaying () {
@@ -13104,9 +13132,7 @@ function clearNowPlaying () {
   nowPlayingEndsAt = 0
   nowPlayingEndNoticed = false
   nowPlayingMine = false
-  saveNowPlaying()
 }
-loadNowPlaying()
 
 // Runs on the 5s timer: notice when the track runs out, once per play.
 function tryMusicEnded () {
@@ -13121,34 +13147,81 @@ function tryMusicEnded () {
   ).catch(() => {})
 }
 
-// Lazy auto-return, on the same 5s timer: once OUR record has finished (plus a
-// grace buffer — durations are nominal until measured against this server),
-// put it back in its home slot the next time the bot is free. "That time or
-// after": the bot never waits by the jukebox — fire duty, wandering, and sleep
-// all take precedence, and the return happens whenever a poll finds the bot
-// idle in daytime. Only the DJ returns the disc (nowPlayingMine); a disc a
-// player put on is never touched.
-// 60s: a little extra silence is fine — err well past the
-// end of the song rather than ever arriving before it.
+// The record duty's own job, on the same 5s timer (ahead of the other
+// autonomous chores; fire duty holds off while it is due). Once the song has
+// finished, plus a grace buffer (durations are nominal), the disc goes back
+// to its home slot as a task of its own. At night the disc plays on and the
+// job waits for morning. A failed try leaves the duty open and tries again.
+// Only the DJ's duty is acted on; a disc a player put on is never touched.
 const RECORD_RETURN_GRACE_MS = 60_000
-const RECORD_RETURN_RETRY_MS = 90_000
+const RECORD_RETURN_RETRY_MS = 60_000
+const RECORD_MISSING_RETRY_MS = 10 * 60_000
 let recordReturnLastTryAt = 0
+loadRecordDuty()
 
 function tryReturnRecord () {
-  if (!nowPlayingRecord || !nowPlayingMine) return
-  if (!nowPlayingEndsAt || Date.now() < nowPlayingEndsAt + RECORD_RETURN_GRACE_MS) return
-  if (bot.isSleeping || isBedtime()) return // the disc plays on through the night
-  if (taskBusy()) return
-  if (Date.now() - recordReturnLastTryAt < RECORD_RETURN_RETRY_MS) return
+  if (!recordDuty) return
+  const missing = !!recordDuty.missing
+  if (!missing && !recordReturnDue()) return
+  if (missing && isBedtime()) return
+  if (bot.isSleeping) return
+  if (distanceFromHome() > HOME_RADIUS) return
+  if (taskBusy() || goInsideBusy || penTraversalBusy) return
+  if (Date.now() - recordReturnLastTryAt < (missing ? RECORD_MISSING_RETRY_MS : RECORD_RETURN_RETRY_MS)) return
   recordReturnLastTryAt = Date.now()
   const task = beginTask('return_record')
   if (!task.allowed) return
-  const info = recordInfo(nowPlayingRecord)
-  logEvent('jukebox', `auto-returning "${info.title}" — song over, bot free`)
+  const info = recordInfo(recordDuty.record)
+  logEvent('jukebox', `record duty: ${missing ? 'looking again for' : 'putting away'} "${info.title}"`)
   ;(async () => {
-    try { await runStopRecord() } catch (e) { logEvent('jukebox-error', `auto-return failed: ${e.message}`) }
+    try { await runRecordDuty() } catch (e) { logEvent('jukebox-error', `record duty try failed: ${e.message}`) }
     finally { task.end() }
   })()
+}
+
+// Open the kitchen chest and find a disc in it. Returns its slot, or -1.
+async function findDiscInKitchenChest (recordName) {
+  await ensureInsideHouse()
+  await pathTo(HARVEST_WAYPOINTS.chest_approach, 1, 12000)
+  const chestBlock = blockAtPos(KITCHEN_CHEST)
+  if (!chestBlock) throw new Error('kitchen chest not reachable')
+  const win = await bot.openContainer(chestBlock)
+  try {
+    const n = win.slots.length - 36
+    const home = RECORD_HOME_SLOTS[recordName]
+    if (home != null && home < n && recordKey(win.slots[home]) === recordName) return home
+    for (let j = 0; j < n; j++) if (recordKey(win.slots[j]) === recordName) return j
+    return -1
+  } finally { win.close() }
+}
+
+// One try at the record duty. The chest is checked first: someone may already
+// have put the disc away. Otherwise the disc is fetched (jukebox, ground or
+// pack) and its arrival in the chest is confirmed. The duty closes only on a
+// confirmed chest slot; a disc found nowhere is reported once and looked for
+// again later.
+async function runRecordDuty () {
+  const name = recordDuty.record
+  const title = recordInfo(name).title
+  const already = await findDiscInKitchenChest(name)
+  if (already >= 0) {
+    if (nowPlayingRecord === name) clearNowPlaying()
+    closeRecordDuty(`already in chest slot ${already}: someone else put it away`)
+    say(`"${title}" is already back in the chest. Someone put it away for me. Thank you.`)
+    return
+  }
+  const status = await runStopRecord()
+  if (status === 'returned') return
+  if (status === 'nothing') {
+    if (!recordDuty.missing) {
+      recordDuty.missing = true
+      saveRecordDuty()
+      say(`I cannot find "${title}". It is not in the chest, the jukebox, on the ground or in my pack. I will keep looking.`)
+    }
+    logEvent('jukebox', `record duty: ${name} not found anywhere — looking again in ${RECORD_MISSING_RETRY_MS / 60000} min`)
+    return
+  }
+  logEvent('jukebox', `record duty still open after this try: ${status}`)
 }
 
 // ── Bedtime record ───────────────────────────────────────────────────────────
@@ -13175,7 +13248,7 @@ function tryBedtimeRecord () {
   if (BEDTIME_DJ_ROTATION[day % BEDTIME_DJ_ROTATION.length] !== PERSONA) return
   if (day === storyNightDay || storyTimeActive || storyRequestBusy) return
   if (day === lastBedtimeRecordDay) return
-  if (nowPlayingRecord) return // something is already on
+  if (nowPlayingRecord || recordDutyBlocksMusic()) return // something is already on, or a disc is owed to the chest
   if (taskBusy() || goInsideBusy || penTraversalBusy || followTarget || rpsCurrentRival) return
   if (sustainState.active && !sustainState.paused) return
   lastBedtimeRecordDay = day
@@ -13213,7 +13286,8 @@ function findRecordName ({ title, color } = {}) {
 
 // ── Festive music ────────────────────────────────────────────────────────────
 // During the Christmas season the two festive discs are part of farm life:
-// a harvest starts by putting one on the jukebox and ends by putting it back,
+// a harvest starts by putting one on the jukebox (the record duty puts it back
+// after the song),
 // and the ambient picker often turns to the Christmas tree, says something in
 // the holiday spirit and puts on the disc that fits the mood. White Christmas
 // is the upbeat, playful pick; Carol of the Bells the nostalgic, yearning one.
@@ -13249,10 +13323,11 @@ function jukeboxFree () {
 }
 
 // Called inside a harvest task after its bedtime check. Returns the record key
-// it put on, or null when it did not (season over, jukebox busy, too far).
+// it put on, or null when it did not (season over, jukebox busy, too far). The
+// disc is then the record duty's: it goes back after the song, as its own job.
 async function festiveHarvestMusicStart (myGen) {
   if (!christmasSeason() || myGen !== abortGen) return null
-  if (!jukeboxFree() || distanceFromHome() > HOME_RADIUS) return null
+  if (!jukeboxFree() || recordDutyBlocksMusic() || distanceFromHome() > HOME_RADIUS) return null
   const pick = festiveMood()
   logEvent('music', `festive harvest music: "${pick.info.title}" (${pick.mood})`)
   try {
@@ -13262,24 +13337,6 @@ async function festiveHarvestMusicStart (myGen) {
     return null
   }
   return (nowPlayingMine && nowPlayingRecord === pick.name) ? pick.name : null
-}
-
-// Called when the harvest is done: the disc goes back to its place in the
-// chest, even if the song is still playing. At bedtime it stays on through the
-// night instead, and a stopped or failed harvest leaves it too: the lazy
-// auto-return puts it away by day.
-async function festiveHarvestMusicEnd (recordName, myGen) {
-  if (!recordName || myGen !== abortGen) return
-  if (!nowPlayingMine || nowPlayingRecord !== recordName) return
-  if (isBedtime()) {
-    logEvent('music', `harvest ended at bedtime — leaving "${recordInfo(recordName).title}" on for the night`)
-    return
-  }
-  try {
-    await runStopRecord()
-  } catch (e) {
-    logEvent('music', `festive record put-away failed: ${e.message}`)
-  }
 }
 
 // The Christmas tree moment: outdoors and within sight of the tree, one line
@@ -13298,7 +13355,7 @@ async function tryChristmasTreeMoment () {
     `You look over at the Christmas tree: the tall fir in the meadow bee cross, ${dist} blocks to the ${compassFrom(CHRISTMAS_TREE.x - p.x, CHRISTMAS_TREE.z - p.z)}, strung with lights and an angel on top. It is the Christmas tree for all of Oceanside. You feel ${feel}. Say ONE short exclamation of holiday spirit, out loud, in your own voice.`)
   const canPlay = !isBedtime() &&
     Date.now() - lastFestiveTreeRecordAt >= FESTIVE_TREE_RECORD_COOLDOWN_MS &&
-    jukeboxFree() && distanceFromHome() <= HOME_RADIUS &&
+    jukeboxFree() && !recordDutyBlocksMusic() && distanceFromHome() <= HOME_RADIUS &&
     !taskBusy() && !goInsideBusy && !penTraversalBusy && !followTarget && !rpsCurrentRival &&
     !(sustainState.active && !sustainState.paused)
   if (!canPlay) return true
@@ -13507,11 +13564,27 @@ async function runStopRecord () {
 
   if (boxHasRecord) {
     if (insideHouse()) await runGoOutside()
-    await pathTo(JUKEBOX, 0, 12000)
-    await bot.activateBlock(bot.blockAt(new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z)))
-    logEvent('jukebox', 'ejected record')
+    // A click only ejects from within reach, so the eject is checked against
+    // the jukebox itself and retried once from close range.
+    const jbPos = new Vec3(JUKEBOX.x + 0.5, JUKEBOX.y + 0.5, JUKEBOX.z + 0.5)
+    let ejected = false
+    for (let attempt = 1; attempt <= 2 && !ejected; attempt++) {
+      await pathTo(JUKEBOX, attempt === 1 ? 0 : 2, 12000).catch(() => {})
+      if (bot.getControlState('sneak')) bot.setControlState('sneak', false)
+      const dist = bot.entity.position.distanceTo(jbPos).toFixed(1)
+      await bot.activateBlock(bot.blockAt(new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z)))
+      await sleep(600)
+      const after = bot.blockAt(new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z))
+      ejected = !(after && after.name === 'jukebox' && after.metadata === 1)
+      logEvent('jukebox', `eject attempt ${attempt} from ${dist} blocks at ${posStr(bot.entity.position)}: ${ejected ? 'ejected' : 'still in the jukebox'}`)
+    }
+    if (!ejected) {
+      // Keep tracking the disc so the record duty tries again later.
+      say('The jukebox would not give the disc back. I will try again later.')
+      return 'eject_failed'
+    }
     clearNowPlaying()
-    await sleep(1000)
+    await sleep(400)
   }
 
   // Collect the disc by walking to the item entity itself — covers both a
@@ -13526,13 +13599,13 @@ async function runStopRecord () {
 
   if (!record) {
     if (boxHasRecord) {
-      say("Ejected the record but couldn't pick it up.")
-      logEvent('jukebox', 'eject ok but pickup failed')
-    } else {
-      say("No record in the jukebox, and I don't see one on the ground.")
-      logEvent('jukebox', 'nothing to collect')
+      say('The disc is out of the jukebox, but I could not pick it up yet. I will try again.')
+      logEvent('jukebox', 'eject ok but pickup failed — record duty stays open')
+      return 'pickup_failed'
     }
-    return
+    if (!recordDuty) say("No record in the jukebox, and I don't see one on the ground.")
+    logEvent('jukebox', 'nothing to collect')
+    return 'nothing'
   }
 
   await ensureInsideHouse()
@@ -13547,29 +13620,26 @@ async function runStopRecord () {
     const it = win.slots[j]
     if (isRecordItem(it)) { srcSlot = j; break }
   }
-  if (srcSlot < 0) { win.close(); say('Lost the record somehow.'); return }
+  if (srcSlot < 0) { win.close(); say('Lost the record somehow.'); return 'lost' }
 
-  // Each record goes back to its own assigned slot. If that slot is somehow
-  // occupied, fall back to another free home slot; any empty slot only as a
-  // last resort.
+  // Each record goes back to its own assigned slot. If that slot is taken, it
+  // goes to an empty slot that is no other disc's home, so every disc's place
+  // stays free for it.
   const recordName = recordKey(record)
   const homeSlot = RECORD_HOME_SLOTS[recordName]
+  const homes = new Set(Object.values(RECORD_HOME_SLOTS))
   let destSlot = (homeSlot != null && homeSlot < containerSlotCount && !win.slots[homeSlot]) ? homeSlot : -1
   if (destSlot < 0) {
-    destSlot = Object.values(RECORD_HOME_SLOTS).find(s => s !== homeSlot && s < containerSlotCount && !win.slots[s]) ?? -1
-    if (destSlot >= 0) logEvent('jukebox', `home slot ${homeSlot ?? '?'} for ${recordName} unavailable — using home block slot ${destSlot}`)
-  }
-  if (destSlot < 0) {
     for (let j = 0; j < containerSlotCount; j++) {
-      if (!win.slots[j]) { destSlot = j; break }
+      if (!win.slots[j] && !homes.has(j)) { destSlot = j; break }
     }
-    if (destSlot >= 0) logEvent('jukebox', `record home slots full — using slot ${destSlot}`)
+    if (destSlot >= 0) logEvent('jukebox', `home slot ${homeSlot ?? '?'} for ${recordName} taken — using slot ${destSlot}`)
   }
   if (destSlot < 0) {
     win.close()
     say('The chest is full — no room for the record.')
     logEvent('jukebox', 'can\'t return record — chest full')
-    return
+    return 'chest_full'
   }
 
   try {
@@ -13580,12 +13650,24 @@ async function runStopRecord () {
     win.close()
     throw e
   }
+  // Confirm the disc sits in the chest slot and is gone from the pack before
+  // calling it returned.
+  await sleep(500)
+  const inSlot = recordKey(win.slots[destSlot]) === recordName
+  const stillCarried = bot.inventory.items().some(i => recordKey(i) === recordName)
   win.close()
+  if (!inSlot || stillCarried) {
+    logEvent('jukebox', `return of ${recordName} not confirmed (in slot ${destSlot}: ${inSlot}, still carried: ${stillCarried})`)
+    say('I could not confirm the disc is in the chest. I will check again.')
+    return 'unconfirmed'
+  }
 
   const returnedInfo = recordInfo(recordName)
+  if (recordDuty && recordDuty.record === recordName) closeRecordDuty(`confirmed in chest slot ${destSlot}`)
   say(`"${returnedInfo.title}" is back in its place in the chest.`)
   logEvent('jukebox', `returned ${recordName} ("${returnedInfo.title}") to chest slot ${destSlot}`)
   diaryNote(`collected "${returnedInfo.title}" (the ${returnedInfo.color} disc) and put it back in its place in the chest`)
+  return 'returned'
 }
 
 // Said when told to "stand down" / "just chill" — idle autonomy (wandering,
