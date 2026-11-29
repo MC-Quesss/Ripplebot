@@ -13095,7 +13095,7 @@ function loadRecordDuty () {
   try {
     const state = JSON.parse(fs.readFileSync(NOW_PLAYING_FILE, 'utf8'))
     if (state && state.record) {
-      recordDuty = { record: state.record, endsAt: Number(state.endsAt) || Date.now(), missing: !!state.missing }
+      recordDuty = { record: state.record, endsAt: Number(state.endsAt) || Date.now(), missing: !!state.missing, placed: !!state.placed }
       if (!recordDuty.missing) {
         nowPlayingRecord = state.record
         nowPlayingEndsAt = recordDuty.endsAt
@@ -13206,12 +13206,31 @@ async function runRecordDuty () {
   const already = await findDiscInKitchenChest(name)
   if (already >= 0) {
     if (nowPlayingRecord === name) clearNowPlaying()
-    closeRecordDuty(`already in chest slot ${already}: someone else put it away`)
-    say(`"${title}" is already back in the chest. Someone put it away for me. Thank you.`)
+    if (recordDuty.placed) {
+      closeRecordDuty(`confirmed in chest slot ${already} on a second look`)
+      say(`"${title}" is in the chest after all. I looked again, and it is there.`)
+    } else {
+      closeRecordDuty(`already in chest slot ${already}: someone else put it away`)
+      say(`"${title}" is already back in the chest. Someone put it away for me. Thank you.`)
+    }
     return
   }
   const status = await runStopRecord()
   if (status === 'returned') return
+  if (status === 'unconfirmed') {
+    // Look again straight away with a fresh view of the chest.
+    await sleep(1000)
+    const slot = await findDiscInKitchenChest(name)
+    if (slot >= 0) {
+      if (nowPlayingRecord === name) clearNowPlaying()
+      closeRecordDuty(`confirmed in chest slot ${slot} on a second look`)
+      say(`"${title}" is back in its place in the chest. I looked twice to be sure.`)
+      return
+    }
+    say('I could not confirm the disc is in the chest. I will check again.')
+    logEvent('jukebox', 'record duty still open after this try: unconfirmed')
+    return
+  }
   if (status === 'nothing') {
     if (!recordDuty.missing) {
       recordDuty.missing = true
@@ -13654,11 +13673,16 @@ async function runStopRecord () {
   // calling it returned.
   await sleep(500)
   const inSlot = recordKey(win.slots[destSlot]) === recordName
-  const stillCarried = bot.inventory.items().some(i => recordKey(i) === recordName)
+  // While a container is open, the pack is the window's own player section
+  // (bot.inventory is not updated until the window closes), plus the cursor.
+  const stillCarried = win.slots.slice(containerSlotCount).some(i => recordKey(i) === recordName) ||
+    recordKey(win.selectedItem) === recordName
   win.close()
   if (!inSlot || stillCarried) {
     logEvent('jukebox', `return of ${recordName} not confirmed (in slot ${destSlot}: ${inSlot}, still carried: ${stillCarried})`)
-    say('I could not confirm the disc is in the chest. I will check again.')
+    // Remember that this bot made the deposit, so finding the disc in the
+    // chest on the next look is credited to itself, not to someone else.
+    if (recordDuty && recordDuty.record === recordName) { recordDuty.placed = true; saveRecordDuty() } else say('I could not confirm the disc is in the chest.')
     return 'unconfirmed'
   }
 
