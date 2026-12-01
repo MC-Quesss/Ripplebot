@@ -30,3 +30,9 @@ A small hostile Thaumcraft spirit. **Wispy bees** (Magic Bees, see
   (`{"enabled":false}`). The Wispy queens are untouched; only their wisps die.
 - Each kill shows as a `Killed Wisp` admin notice. Other bots' chat routers react to those
   notices. `/gamerule logAdminCommands false` hides them.
+
+## Update 2026-12-01: wisp kill added to the damage reflex; sweep slowed to 60 s
+
+Quesss asked whether a bot hurt by a wisp would kill the wisps. It would not have: wisps never appear in `bot.entities`, so the damage reflex found no hostile, and the modded-type kill only fired if some *other* unknown entity happened to be within 16 blocks. The 20 s world sweep was the only wisp defense.
+
+Now (`entityHurt` in bot.js): **any damage** first sends `/kill @e[type=thaumcraft:wisp,r=24]` (5 s cooldown, shared with the rest of the reflex), then kills visible hostiles as before. An empty kill costs nothing. Because damage now answers at once, the world sweep (`WISP_SWEEP_MS`) is slowed from 20 s to **60 s** (Quesss: keeping or extending it is reasonable). The last wisp kill seen in Roz's log was 2026-11-30; all hives are wintry now. Not yet seen live; each bot needs a pull and restart.

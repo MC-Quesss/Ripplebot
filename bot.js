@@ -16033,6 +16033,7 @@ async function lookAtSun () {
 // waiting for the 2.5s periodic watchdog, which can miss when entity position
 // is stale after a botched vehicle mount.
 let moddedHostileKillCooldown = 0
+const WISP_DAMAGE_KILL_RADIUS = 24
 bot.on('entityHurt', (entity) => {
   if (entity !== bot.entity) return
   logEvent('hurt', `HP now ${bot.health?.toFixed(0)}/20`)
@@ -16047,11 +16048,14 @@ bot.on('entityHurt', (entity) => {
   }
   const now = Date.now()
   if (now - moddedHostileKillCooldown < 5000) return
+  // Wisps never appear in bot.entities, so any damage also clears the wisps
+  // around the bot; an empty kill costs nothing.
+  moddedHostileKillCooldown = now
+  sendCommand(`/kill @e[type=thaumcraft:wisp,r=${WISP_DAMAGE_KILL_RADIUS}]`)
   const hostiles = hostilesNearby(16)
   if (hostiles.length > 0) {
-    moddedHostileKillCooldown = now
     const types = [...new Set(hostiles.map(h => h.name))]
-    logEvent('hostile-watchdog', `emergency kill on damage — ${types.join(', ')}`)
+    logEvent('hostile-watchdog', `emergency kill on damage — ${types.join(', ')} (+ wisps)`)
     for (const type of types) sendCommand(`/kill @e[type=${type},r=16]`)
     return
   }
@@ -16059,8 +16063,10 @@ bot.on('entityHurt', (entity) => {
     e !== bot.entity && e.name === 'unknown' && e.type !== 'object' &&
     e.position.distanceTo(bot.entity.position) <= 16
   )
-  if (!unknowns.length) return
-  moddedHostileKillCooldown = now
+  if (!unknowns.length) {
+    logEvent('hostile-watchdog', 'damage with no visible hostile — wisps cleared within ' + WISP_DAMAGE_KILL_RADIUS)
+    return
+  }
   logEvent('hostile-watchdog', `damage from unknown source — killing modded hostiles`)
   for (const type of MODDED_HOSTILE_TYPES) {
     sendCommand(`/kill @e[type=${type},r=16]`)
@@ -16070,8 +16076,9 @@ bot.on('entityHurt', (entity) => {
 // Wisp sweep. Wisps are spawned by the Forge mod channel, so they never appear
 // in bot.entities and the watchdog below cannot see them. Instead, every
 // WISP_SWEEP_MS the bot clears every thaumcraft:wisp in the world. The Wispy
-// queens keep working; only their wisps are removed.
-const WISP_SWEEP_MS = 20000
+// queens keep working; only their wisps are removed. A bot that takes damage
+// clears nearby wisps at once (entityHurt above), so the sweep can be slow.
+const WISP_SWEEP_MS = 60000
 let wispSweepEnabled = true
 setInterval(() => {
   if (!wispSweepEnabled || !rawState.spawned || bot.isSleeping) return
