@@ -1039,6 +1039,14 @@ async function tryAutoSleep () {
   // and the 10-round cap, so sleep resumes minutes later at worst.
   if (rpsCurrentRival) return
   if (!isBedtime()) return
+  if (recordOnGround()) {
+    if (!recordGroundSleepLogged) {
+      recordGroundSleepLogged = true
+      logEvent('auto-sleep', `holding bedtime: "${recordInfo(recordDuty.record).title}" is on the ground and comes first`)
+    }
+    return
+  }
+  recordGroundSleepLogged = false
   if (followTarget) {
     impulseExpressive('bedtime_suggest',
       `Night is falling and you are still out, following ${followTarget}. Gently suggest heading somewhere safe for the night.`
@@ -13116,6 +13124,10 @@ function recordReturnDue () {
   return Date.now() >= recordDuty.endsAt + RECORD_RETURN_GRACE_MS && !isBedtime()
 }
 function recordDutyBlocksMusic () { return !!recordDuty && !recordDuty.missing }
+// This bot's disc is out of the jukebox and lying on the ground. It despawns
+// if left, so it outranks sleep (only food safety comes before it).
+function recordOnGround () { return !!recordDuty && !recordDuty.missing && !!recordDuty.onGround }
+let recordGroundSleepLogged = false
 
 function startNowPlaying (recordName, { mine = false } = {}) {
   nowPlayingRecord = recordName
@@ -13168,7 +13180,12 @@ function tryReturnRecord () {
   const missing = !!recordDuty.missing
   if (!missing && !recordReturnDue()) return
   if (missing && isBedtime()) return
-  if (bot.isSleeping) return
+  if (bot.isSleeping) {
+    if (!recordOnGround()) return
+    logEvent('jukebox', `record duty: getting up — "${recordInfo(recordDuty.record).title}" is on the ground`)
+    try { bot.wake() } catch (e) { logEvent('jukebox', `wake failed: ${e.message}`) }
+    return
+  }
   if (distanceFromHome() > HOME_RADIUS) return
   if (taskBusy() || goInsideBusy || penTraversalBusy) return
   const retryMs = missing ? RECORD_MISSING_RETRY_MS : (recordDuty.onGround ? RECORD_GROUND_RETRY_MS : RECORD_RETURN_RETRY_MS)
@@ -13237,6 +13254,7 @@ async function runRecordDuty () {
     return
   }
   if (status === 'nothing') {
+    if (recordDuty.onGround) recordDuty.onGround = 0
     if (!recordDuty.missing) {
       recordDuty.missing = true
       saveRecordDuty()
@@ -13685,7 +13703,7 @@ async function runStopRecord () {
 
   if (!record) {
     if (boxHasRecord) {
-      say('The disc is out of the jukebox, but I could not pick it up yet. I will try again.')
+      if (!recordDuty?.onGround) say('The disc is out of the jukebox, but I could not pick it up yet. I will keep trying until it is safe.')
       logEvent('jukebox', 'eject ok but pickup failed — record duty stays open')
       return 'pickup_failed'
     }

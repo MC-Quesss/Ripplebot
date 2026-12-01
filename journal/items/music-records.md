@@ -207,6 +207,14 @@ At dusk Private's put-away said the jukebox would not give the disc back, and a 
 Changes (`bot.js`):
 - **Eject check:** a record lying near the jukebox now counts as ejected, even if the block update hasn't arrived yet, so the bot goes for the pickup instead of clicking an empty jukebox.
 - **On-ground fast retry:** when a pickup fails, the duty is marked `onGround` (saved in `data/now-playing.json`). While it is set, the put-away runs **every 10 s and ignores the bedtime gate**. The mark clears on the next try that is not a failed pickup.
-- Still open: auto-sleep runs first on the timer, so a bot that reaches bedtime with a disc on the ground may go to bed before the retry. A quick night skip usually beats the five minutes; a long night would not.
+- ~~Still open: auto-sleep runs first~~ — closed the same evening, see below.
+
+### Priority order (Quesss, 2026-12-01)
+
+1. **Food safety** — almost above all.
+2. **A record safely back in the chest.**
+3. Far below: sleeping through the night, and keeping the fire going.
+
+No fixed waits or caps ("five minutes, then give up" was rejected). So while a bot's disc is **on the ground**, auto-sleep holds (logged once as `holding bedtime`), a bot already in bed **gets up** (`bot.wake()`), fire duty holds (the duty is due), and the pickup retries every 10 s until the disc is in the chest, or until it is found nowhere (then the duty goes to *missing* and the hold lifts). A disc still **inside** the jukebox is safe and waits for morning as before. The "could not pick it up" line is said once per episode, not every retry.
 
 Not yet seen live. Each bot needs a pull and restart.
