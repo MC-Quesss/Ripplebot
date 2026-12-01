@@ -163,17 +163,6 @@ journal/bots/roz.counts.json  (kind-key frequency table = the novelty model)
   && git push` with failure tolerance. `observations/_log.md` stays
   operator-only.
 
-## Open questions
-
-1. **Which model dreams?** The dream is the highest-leverage call in the
-   system — one call/day shaping permanent memory, and the exact task
-   (faithful section rewriting with bookkeeping) is where the local Qwen is
-   weakest (it invented potato counts at bedtime). Recommend Claude brain mode
-   for the dream if budget allows. USER DECISION PENDING.
-2. Per-section caps (5–8 suggested) and the pinned-marker syntax (e.g. a `★`
-   prefix the parser treats as pin).
-3. Whether the git auto-sync runs post-dream (bot-driven) or on a machine cron.
-
 ## Suggested implementation order
 
 1. Capture: `recordEvent` enrichment + jsonl stream + delete the 40-cap
