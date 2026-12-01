@@ -1420,6 +1420,45 @@ function tryMorningExclamation () {
   }
 }
 
+// Eclipse announcements: the day before, and just before noon on the day.
+// Every bot is armed; each waits a random moment and stays quiet if anyone has
+// already mentioned the eclipse in chat since, so the crew says it once.
+// In helm the operator announces.
+const eclipseAnnouncedDay = { eve: -1, noon: -1 }
+let eclipseAnnouncePending = false
+let lastEclipseChatAt = 0
+function tryEclipseAnnounce () {
+  if (brainMode === 'helm' || quietMode || eclipseAnnouncePending || bot.isSleeping) return
+  const day = bot.time?.day
+  const t = bot.time?.timeOfDay
+  if (typeof day !== 'number' || typeof t !== 'number') return
+  const m = eclipseDayMod(day)
+  let kind = null
+  if (m === (ECLIPSE_DAY_MOD + ECLIPSE_CYCLE_DAYS - 1) % ECLIPSE_CYCLE_DAYS && t >= 1000 && t < 12000 && eclipseAnnouncedDay.eve !== day) kind = 'eve'
+  else if (m === ECLIPSE_DAY_MOD && t >= 5000 && t < 6500 && eclipseAnnouncedDay.noon !== day) kind = 'noon'
+  if (!kind) return
+  eclipseAnnouncedDay[kind] = day
+  eclipseAnnouncePending = true
+  const armedAt = Date.now()
+  setTimeout(async () => {
+    try {
+      if (lastEclipseChatAt > armedAt) { logEvent('eclipse', `${kind} announce: already said in chat`); return }
+      const fact = kind === 'eve'
+        ? `Tomorrow, day ${day + 1}, there is a solar eclipse at noon.`
+        : `The solar eclipse is today, day ${day}, right around noon, any moment now.`
+      const spoken = await impulseExpressive('eclipse',
+        `${fact} You know it by counting days: one comes every ${ECLIPSE_CYCLE_DAYS} days. Tell everyone in ONE short line, and use the word "eclipse".`,
+        { skipGate: true })
+      if (!spoken) say(kind === 'eve' ? `Solar eclipse tomorrow at noon (day ${day + 1}).` : 'Solar eclipse around noon today.')
+      logEvent('eclipse', `${kind} announce for day ${kind === 'eve' ? day + 1 : day}`)
+    } catch (e) {
+      logEvent('eclipse', `announce failed: ${e.message}`)
+    } finally {
+      eclipseAnnouncePending = false
+    }
+  }, 2000 + Math.random() * 20000)
+}
+
 let storyRequestBusy = false
 function tryStoryRequest () {
   return // stories only on ABBYO's request now
@@ -1469,6 +1508,7 @@ function startAutoSleep () {
     tryAutoSleep()
     tryReturnRecord()
     tryMorningExclamation()
+    tryEclipseAnnounce()
     tryFoodSafety()
     tryCoffeeAuto()
     tryLibraryWander()
@@ -1718,7 +1758,7 @@ function expressiveStory (opts, { reactive = false } = {}) {
 // timer/scan-driven impulses (idle ambient, wildlife)
 // NEVER call the API, and event-driven impulses muse only when a human player
 // is around to hear it. Local modes are unaffected — qwen musings stay chatty.
-const AMBIENT_EVENT_KINDS = new Set(['music', 'craft', 'victory', 'bedtime_suggest', 'rps', 'bot_chat', 'boat_ride', 'christmas_tree'])
+const AMBIENT_EVENT_KINDS = new Set(['music', 'craft', 'victory', 'bedtime_suggest', 'rps', 'bot_chat', 'boat_ride', 'christmas_tree', 'eclipse'])
 function humanNearby (radius = 16) {
   return nearbyPlayers(radius).some(p => !looksLikeBot(p.username))
 }
@@ -1791,6 +1831,24 @@ const SEASONAL_FACTS = [
 function seasonalWorldFacts () {
   const now = Date.now()
   return SEASONAL_FACTS.filter(f => now < f.until.getTime()).map(f => f.text).join('\n\n')
+}
+
+// Astral Sorcery's solar eclipse: every 36 world days, centred on noon (tick
+// 6000), on the days where day % 36 === ECLIPSE_DAY_MOD. The bots cannot see
+// the sun; they know the eclipse by counting days.
+const ECLIPSE_CYCLE_DAYS = 36
+const ECLIPSE_DAY_MOD = 26
+function eclipseDayMod (day) { return ((day % ECLIPSE_CYCLE_DAYS) + ECLIPSE_CYCLE_DAYS) % ECLIPSE_CYCLE_DAYS }
+function nextEclipseDay (day) { return day + ((ECLIPSE_DAY_MOD - eclipseDayMod(day) + ECLIPSE_CYCLE_DAYS) % ECLIPSE_CYCLE_DAYS) }
+function eclipseWorldFact () {
+  const day = bot.time?.day
+  if (typeof day !== 'number') return ''
+  const next = nextEclipseDay(day)
+  const inDays = next - day
+  const when = inDays === 0 ? `Today, day ${day}, is an eclipse day: the sun darkens around noon.`
+    : inDays === 1 ? `The next one is tomorrow, day ${next}, at noon.`
+    : `The next one is on day ${next}, in ${inDays} days, at noon.`
+  return `SOLAR ECLIPSE\n- Astral Sorcery brings a solar eclipse every ${ECLIPSE_CYCLE_DAYS} days, at noon. ${when} The bots know this by counting days, not by seeing the sun.`
 }
 
 // ── Bot diary ────────────────────────────────────────────────────────────────
@@ -6489,7 +6547,7 @@ function buildExpressiveContext (situation) {
   if (atBeeCove()) {
     parts.push('You are at the bee cove, your second home: you sleep in the bee cabin here, not at the farm. If asked to go to bed or sleep, use the sleep action (it walks you into the bee cabin bed). If asked to go to the bee cabin, use go_to_bee_cabin. Never say you have no bed here.')
   }
-  const worldFacts = [worldContext, seasonalWorldFacts()].filter(Boolean).join('\n\n')
+  const worldFacts = [worldContext, seasonalWorldFacts(), eclipseWorldFact()].filter(Boolean).join('\n\n')
   if (worldFacts) parts.push(`Shared world facts for grounding. Use these facts naturally when relevant; do not recite them as a list. Avoid inventing conflicting details.\n${worldFacts}`)
   // Vitals and pockets, so questions like "how are you", "where are you",
   // "what are you carrying" get answered truthfully, in voice — these were
@@ -15272,6 +15330,7 @@ bot.on('chat', (username, message) => {
   // Another bot's voyage trace ("[voyage] leg 3/7 …") is for the humans
   // debugging it — never route it, answer it, or let it spend reply depth.
   // It still goes to bot.log, so a helm operator can follow another bot's voyage.
+  if (/eclipse/i.test(message)) lastEclipseChatAt = Date.now()
   if (/^\[voyage\]/.test(message)) { logEvent('chat', `<${username}> ${message}`); return }
   rememberChatPhrase(message)
   rememberRecentChat(username, message)

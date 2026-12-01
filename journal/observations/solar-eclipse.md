@@ -23,3 +23,15 @@ Her senses get no picture of the sun, so she found the reason in the code instea
 ## Next ones
 - With day 60038 as one eclipse day, the next should be **day 60074**, then 60110.
   That is a prediction from the 36-day cycle, not yet checked by watching.
+
+## Update 2026-12-01 — day 60470: eclipse seen, on schedule
+
+Quesss saw an eclipse at about 22:54Z, world day **60470**, tick ~6580. That is 60218 + 7 × 36, so the 36-day cycle counted from the confirmed day 60218 held for seven cycles. Roz was at the bee cabin and could not see the sky herself. She did **not** announce it the day before or at noon: the helm alarm had no eclipse check. It does now (eclipse day = day mod 36 = 26; eve = 25). **Next: day 60506**, then 60542.
+
+## Update 2026-12-01: every bot now knows the eclipse
+
+Quesss asked that Muse and Private know about eclipses too. In `bot.js`:
+- **World fact:** `eclipseWorldFact()` joins the shared world facts in every bot's voice context: the 36-day cycle, and the next eclipse day counted from the current world day (`day % 36 == 26`). Asked "when is the next eclipse?", a bot answers from it.
+- **Announcements** (`tryEclipseAnnounce`, on the 5 s timer): the day before (daytime) and on the day from tick 5000. Every non-helm bot is armed; each waits a random 2–22 s and stays quiet if anyone has mentioned "eclipse" in chat since, so the crew says it once. The line is in persona voice (`eclipse` is an allowed ambient kind); if the voice is unavailable, a plain factual line is said instead. Helm bots leave it to the operator (the helm alarm Monitor has the same check).
+
+Not yet seen live. First chance: eve on day 60505, noon on day 60506.
