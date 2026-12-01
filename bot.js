@@ -13095,7 +13095,7 @@ function loadRecordDuty () {
   try {
     const state = JSON.parse(fs.readFileSync(NOW_PLAYING_FILE, 'utf8'))
     if (state && state.record) {
-      recordDuty = { record: state.record, endsAt: Number(state.endsAt) || Date.now(), missing: !!state.missing, placed: !!state.placed }
+      recordDuty = { record: state.record, endsAt: Number(state.endsAt) || Date.now(), missing: !!state.missing, placed: !!state.placed, onGround: Number(state.onGround) || 0 }
       if (!recordDuty.missing) {
         nowPlayingRecord = state.record
         nowPlayingEndsAt = recordDuty.endsAt
@@ -13110,7 +13110,10 @@ function loadRecordDuty () {
 // A disc that could not be found anywhere is still looked for, but slowly and
 // without holding up farm work.
 function recordReturnDue () {
-  return !!recordDuty && !recordDuty.missing && Date.now() >= recordDuty.endsAt + RECORD_RETURN_GRACE_MS && !isBedtime()
+  if (!recordDuty || recordDuty.missing) return false
+  // A disc on the ground cannot wait for morning: it would despawn.
+  if (recordDuty.onGround) return true
+  return Date.now() >= recordDuty.endsAt + RECORD_RETURN_GRACE_MS && !isBedtime()
 }
 function recordDutyBlocksMusic () { return !!recordDuty && !recordDuty.missing }
 
@@ -13156,6 +13159,7 @@ function tryMusicEnded () {
 const RECORD_RETURN_GRACE_MS = 60_000
 const RECORD_RETURN_RETRY_MS = 60_000
 const RECORD_MISSING_RETRY_MS = 10 * 60_000
+const RECORD_GROUND_RETRY_MS = 10_000 // a dropped item despawns after ~5 min
 let recordReturnLastTryAt = 0
 loadRecordDuty()
 
@@ -13167,7 +13171,8 @@ function tryReturnRecord () {
   if (bot.isSleeping) return
   if (distanceFromHome() > HOME_RADIUS) return
   if (taskBusy() || goInsideBusy || penTraversalBusy) return
-  if (Date.now() - recordReturnLastTryAt < (missing ? RECORD_MISSING_RETRY_MS : RECORD_RETURN_RETRY_MS)) return
+  const retryMs = missing ? RECORD_MISSING_RETRY_MS : (recordDuty.onGround ? RECORD_GROUND_RETRY_MS : RECORD_RETURN_RETRY_MS)
+  if (Date.now() - recordReturnLastTryAt < retryMs) return
   recordReturnLastTryAt = Date.now()
   const task = beginTask('return_record')
   if (!task.allowed) return
@@ -13240,7 +13245,23 @@ async function runRecordDuty () {
     logEvent('jukebox', `record duty: ${name} not found anywhere — looking again in ${RECORD_MISSING_RETRY_MS / 60000} min`)
     return
   }
+  // A disc lying on the ground despawns after about five minutes, so it gets
+  // the fast retry (see tryReturnRecord) until it is picked up.
+  if (recordDuty) {
+    const onGround = status === 'pickup_failed'
+    if (onGround && !recordDuty.onGround) { recordDuty.onGround = Date.now(); saveRecordDuty() }
+    else if (!onGround && recordDuty.onGround) { recordDuty.onGround = 0; saveRecordDuty() }
+  }
   logEvent('jukebox', `record duty still open after this try: ${status}`)
+}
+
+// A dropped record lying near the jukebox, if this bot can see one.
+function recordDropNearJukebox (radius = 8) {
+  const c = new Vec3(JUKEBOX.x + 0.5, JUKEBOX.y + 0.5, JUKEBOX.z + 0.5)
+  return Object.values(bot.entities).find(e => {
+    if (e.name !== 'item' || e.position.distanceTo(c) > radius) return false
+    try { return isRecordItem(e.getDroppedItem?.()) } catch (_) { return false }
+  }) || null
 }
 
 // ── Bedtime record ───────────────────────────────────────────────────────────
@@ -13638,7 +13659,9 @@ async function runStopRecord () {
       await bot.activateBlock(bot.blockAt(new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z)))
       await sleep(600)
       const after = bot.blockAt(new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z))
-      ejected = !(after && after.name === 'jukebox' && after.metadata === 1)
+      // The block update can lag the eject; a disc already on the ground
+      // means it came out, and a second click would only be wasted.
+      ejected = !(after && after.name === 'jukebox' && after.metadata === 1) || !!recordDropNearJukebox()
       logEvent('jukebox', `eject attempt ${attempt} from ${dist} blocks at ${posStr(bot.entity.position)}: ${ejected ? 'ejected' : 'still in the jukebox'}`)
     }
     if (!ejected) {

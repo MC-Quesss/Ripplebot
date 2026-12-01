@@ -199,3 +199,14 @@ Muse and Private both harvested wheat with no music. A disc had been left sittin
 - A countdown left over for a jukebox that is actually empty is dropped, so it can't block the music.
 
 This is a change to "Harvests no longer put the disc away themselves" above: the put-away at harvest start is still the full duty with confirmation, and still only after the song has ended. Not yet seen live. Each bot needs a pull and restart. Untested edge: two bots starting harvests at the same moment could both walk to the jukebox; the second normally sees the first's "Now playing" announce and harvests to it.
+
+## Update 2026-12-01 (dusk): a disc on the ground can't wait for morning
+
+At dusk Private's put-away said the jukebox would not give the disc back, and a minute later that the disc was out but it could not pick it up. Quesss pointed out the hole: a dropped item **despawns after about five minutes**, but the duty's retry waited a minute and never ran at bedtime, so a disc left on the ground at dusk would be gone by morning.
+
+Changes (`bot.js`):
+- **Eject check:** a record lying near the jukebox now counts as ejected, even if the block update hasn't arrived yet, so the bot goes for the pickup instead of clicking an empty jukebox.
+- **On-ground fast retry:** when a pickup fails, the duty is marked `onGround` (saved in `data/now-playing.json`). While it is set, the put-away runs **every 10 s and ignores the bedtime gate**. The mark clears on the next try that is not a failed pickup.
+- Still open: auto-sleep runs first on the timer, so a bot that reaches bedtime with a disc on the ground may go to bed before the retry. A quick night skip usually beats the five minutes; a long night would not.
+
+Not yet seen live. Each bot needs a pull and restart.
