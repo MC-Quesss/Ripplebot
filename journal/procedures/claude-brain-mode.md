@@ -149,3 +149,17 @@ dead voice.
 
 **Also corrected here:** this note's header and Config section say Opus 4.6;
 `claude.js` actually defaults to `claude-opus-4-8` (`CLAUDE_MODEL` overrides).
+
+## Update — 2026-12-01: Sonnet retired, both defaults now Opus 5.5
+
+`claude.js` had drifted since 2026-08-14: `CLAUDE_MODEL` defaulted to
+`claude-sonnet-4-5-20250929` (brain / chat calls) and `CLAUDE_SUPER_MODEL` to
+`claude-opus-4-5-20251101` (voice). The API retired Sonnet 4.5 on 2026-11-30 and
+now returns HTTP 404 `not_found_error` for it, so every brain call on a bot
+without a `CLAUDE_MODEL` override failed (seen on Muse). Probe on 2026-12-01:
+Sonnet 4.5 → 404; Opus 4.5, Opus 4.8, Opus 5.5 → 200.
+
+**Fix:** both defaults are now `claude-opus-5-5`. The bots should not run on Sonnet.
+`.env` overrides (`CLAUDE_MODEL`, `CLAUDE_SUPER_MODEL`) still win, so a machine
+whose `.env` names a retired model will keep 404ing until that line is removed.
+Each bot needs a restart after pulling to pick up the new default.
