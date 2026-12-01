@@ -13342,11 +13342,55 @@ function jukeboxFree () {
 }
 
 // Called inside a harvest task after its bedtime check. Returns the record key
-// it put on, or null when it did not (season over, jukebox busy, too far). The
-// disc is then the record duty's: it goes back after the song, as its own job.
+// it put on, or null when it did not. The disc is then the record duty's: it
+// goes back after the song, as its own job.
+//
+// A disc left sitting in the jukebox is put back in the chest first and the
+// festive disc goes on in its place. The one disc never touched is a song still
+// playing on a known countdown (this bot's own, or one another bot announced):
+// a song is never cut short, and the harvest runs to that music instead. Every
+// skip is said in chat, never silent.
 async function festiveHarvestMusicStart (myGen) {
   if (!christmasSeason() || myGen !== abortGen) return null
-  if (!jukeboxFree() || recordDutyBlocksMusic() || distanceFromHome() > HOME_RADIUS) return null
+  if (distanceFromHome() > HOME_RADIUS) return null
+  const jbPos = new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z)
+  const boxHasDisc = () => { const b = bot.blockAt(jbPos); return !!b && b.name === 'jukebox' && b.metadata === 1 }
+
+  // A tracked countdown for a jukebox that is in fact empty is stale.
+  if (nowPlayingRecord && !boxHasDisc() && !recordDutyBlocksMusic()) clearNowPlaying()
+
+  const songStillPlaying = !!nowPlayingRecord && nowPlayingEndsAt && Date.now() < nowPlayingEndsAt
+  if (songStillPlaying && boxHasDisc()) {
+    const title = recordInfo(nowPlayingRecord).title
+    logEvent('music', `festive harvest music: "${title}" is still playing — harvesting to it`)
+    say(`"${title}" is still playing. I will harvest to that.`)
+    return null
+  }
+
+  // The song is over but the disc is still out: put it away, then the new one.
+  if (recordDutyBlocksMusic() || boxHasDisc()) {
+    const held = recordDutyBlocksMusic() ? recordInfo(recordDuty.record).title : (nowPlayingRecord ? recordInfo(nowPlayingRecord).title : null)
+    logEvent('music', `festive harvest music: ${held ? `"${held}"` : 'a disc'} is still in the jukebox — putting it back first`)
+    say(held ? `"${held}" is still in the jukebox. Putting it back first.` : 'There is a disc in the jukebox. Putting it back first.')
+    try {
+      if (recordDutyBlocksMusic()) await runRecordDuty()
+      else await runStopRecord()
+    } catch (e) {
+      logEvent('music', `festive harvest music: put-back failed: ${e.message}`)
+    }
+    if (myGen !== abortGen) return null
+    if (boxHasDisc() || recordDutyBlocksMusic()) {
+      logEvent('music', 'festive harvest music: old disc not put away — harvesting without music')
+      say('I could not put the old disc away. Harvesting without music this time.')
+      return null
+    }
+  }
+
+  if (!jukeboxFree()) {
+    logEvent('music', 'festive harvest music: jukebox not free (unloaded or unknown) — harvesting without music')
+    say('I cannot get to the jukebox right now. Harvesting without music.')
+    return null
+  }
   const pick = festiveMood()
   logEvent('music', `festive harvest music: "${pick.info.title}" (${pick.mood})`)
   try {

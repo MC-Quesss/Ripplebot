@@ -187,3 +187,15 @@ Quesss: putting the disc away is a **big responsibility**. It must not be done l
 - It **closes only when the disc is confirmed in the chest**. A failed eject or a failed pickup leaves it open, and it retries every minute. Before ejecting, the bot **checks the kitchen chest first** (the disc's home slot, then the whole chest): someone else may already have put it away, and then the duty closes with a thank-you. If the disc is nowhere (not in the chest, the jukebox, on the ground or in the pack), the duty stays open as *missing*, says so once, and looks again every 10 minutes.
 - Harvests no longer put the disc away themselves. The bedtime record waits while a duty is open.
 - **Verified:** Roz's Carol of the Bells duty ran on time, 60 s after the song ended. Private had already put the disc away, so Roz found it in home slot 3 and closed the duty without touching the jukebox.
+
+## Update 2026-12-01: harvest music swaps a left-over disc, never skips silently
+
+Muse and Private both harvested wheat with no music. A disc had been left sitting in the jukebox, and `festiveHarvestMusicStart` quietly gave up whenever the jukebox was occupied or a record duty was open. Quesss's rule: **don't fail silently; put the old record back and put a new one in.**
+
+`festiveHarvestMusicStart` now, at the start of every wheat/potato harvest in the season:
+- **A song still playing on a known countdown** (the bot's own, or one another bot announced with "Now playing") is never cut short. The bot says it will harvest to that song.
+- **A disc left in the jukebox after its song** (or one a player put on, whose start nobody tracked) is put back in the chest first. The bot's own open duty goes through `runRecordDuty` (chest checked first, deposit confirmed); anyone else's disc goes through `runStopRecord` (eject, pick up, home slot, confirm). Then the festive disc goes on.
+- If the old disc can't be put away, or the jukebox can't be reached, the bot says so in chat and harvests without music.
+- A countdown left over for a jukebox that is actually empty is dropped, so it can't block the music.
+
+This is a change to "Harvests no longer put the disc away themselves" above: the put-away at harvest start is still the full duty with confirmation, and still only after the song has ended. Not yet seen live. Each bot needs a pull and restart. Untested edge: two bots starting harvests at the same moment could both walk to the jukebox; the second normally sees the first's "Now playing" announce and harvests to it.

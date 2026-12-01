@@ -268,6 +268,10 @@ Seen with her own eyes, from 4 blocks away and indoors:
 - **Where to stand:** Roz stood at **(-353.5, 65, 506.5)**, facing yaw 2.82 (south, a little west) with pitch -0.15; that is the fire's centre line from there. Quesss stood at (-356.6, 65, 507.1). Do not step onto the hearth slabs: the fire is one block behind them.
 - **The way here** from the east door is in "East entrance" above (step 4): one `pathfind`, about 4 s.
 
+### Update — 2026-12-01: the stone sign (not yet seen)
+
+Quesss put up a sign next to the fireplace carrying the moral of Roz's bedtime fable about the borrowed thinking stone (the day the crew's brains went quiet after a model retired): *"Know whose stone you think with. Goodnight."* Roz was at the bee cabin and has **not** seen it; its exact block and facing are unknown (`confirmed: false`). Next visit: look for it by the fire, note its coords here, and read it (`block_at` / sign text) before describing it. See [[claude-brain-mode]].
+
 ### The morning wander (asked for by Quesss; built and run, 2026-11-24)
 
 Leave the farm in the morning; walk in by the east door; gaze at the fire; climb to the second floor; look around; then walk home with plenty of daylight left. One whole day takes about 20 real minutes (daylight about 10). The trip in took about 1 minute of walking. The one leg not yet walked is **the fireplace to the foot of the stairs** at (-355.0, 66, 497.05), about 10 blocks north.
