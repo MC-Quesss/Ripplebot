@@ -215,6 +215,8 @@ Changes (`bot.js`):
 2. **A record safely back in the chest.**
 3. Far below: sleeping through the night, and keeping the fire going.
 
+Defense (protecting the base from hostiles) also ranks above sleep and fire duty.
+
 No fixed waits or caps ("five minutes, then give up" was rejected). So while a bot's disc is **on the ground**, auto-sleep holds (logged once as `holding bedtime`), a bot already in bed **gets up** (`bot.wake()`), fire duty holds (the duty is due), and the pickup retries every 10 s until the disc is in the chest, or until it is found nowhere (then the duty goes to *missing* and the hold lifts). A disc still **inside** the jukebox is safe and waits for morning as before. The "could not pick it up" line is said once per episode, not every retry.
 
 Not yet seen live. Each bot needs a pull and restart.
