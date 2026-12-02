@@ -2944,6 +2944,13 @@ async function pathTo (pt, range = 1, waitMs = 15000) {
   if (!penTraversalBusy && inPen() && !penContainsXZ(pt.x, pt.z)) {
     await runLeavePen()
   }
+  // Library exit-first rule: the pathfinder cannot route out of the Library
+  // (the stairs and the east door defeat it), so a bot inside heading
+  // anywhere outside walks out by the door procedure first.
+  if (!libraryTraversalBusy && insideLibrary() && !libraryContainsXZ(pt.x, pt.z)) {
+    libraryTraversalBusy = true
+    try { await libraryExitFirst() } finally { libraryTraversalBusy = false }
+  }
   const startGen = abortGen
   let tx = pt.x, tz = pt.z
   if (range <= 1 && isPositionOccupied(new Vec3(pt.x, pt.y, pt.z))) {
@@ -10416,9 +10423,12 @@ function unembedFeet (maxDepth = 0.3) {
 
 // Inside the Library's walls, by position. The east door cell (x -333) and
 // the patio beyond it are outside; upstairs is the second floor (y 69 up).
+function libraryContainsXZ (x, z) {
+  return x > -361.5 && x < -333.2 && z > 484.5 && z < 510.5
+}
 function insideLibrary () {
   const p = bot.entity?.position
-  return !!p && p.x > -361.5 && p.x < -333.2 && p.z > 484.5 && p.z < 510.5 && p.y > 64 && p.y < 82
+  return !!p && libraryContainsXZ(p.x, p.z) && p.y > 64 && p.y < 82
 }
 function libraryUpstairs () { return insideLibrary() && bot.entity.position.y >= 69 }
 
@@ -10468,16 +10478,54 @@ async function libraryComeDown (m) {
 // From the fireplace spot (or anywhere the pathfinder can reach the door
 // from): out by the east door and back to the farmhouse.
 async function libraryLeaveAndGoHome (m) {
-  let what = 'going out by the east door'
+  await libraryGoOutEastDoor(m)
+  await libraryWalkHome(m)
+}
+
+// Out by the east door onto the gravel east of the patio.
+async function libraryGoOutEastDoor (m) {
+  const what = 'going out by the east door'
   await m.reach(LIBRARY_EAST_INSIDE, 0, 1.0, what)
   await m.centreOnDoor()
   await m.leg(-Math.PI / 2, 'x', -331.4, 'gte', 4000, what)
   await m.leg(Math.PI, 'z', 503.5, 'gte', 3000, what)
   await m.leg(-Math.PI / 2, 'x', -329.5, 'gte', 3000, what)
-  what = 'walking home'
+}
+
+// From the gravel outside the east door back into the farmhouse.
+async function libraryWalkHome (m) {
+  const what = 'walking home'
   await m.reach(LIBRARY_FIELD_CORNER, 1, 2.0, what, 20000)
   await runGoInside()
   m.step(what)
+}
+
+// From anywhere inside the Library to the gravel outside the east door:
+// down the stairs if upstairs, else off the stairs' foot to the fireplace,
+// then out by the door.
+async function libraryWalkOut (m) {
+  if (libraryUpstairs()) {
+    await libraryComeDown(m)
+  } else {
+    const p = bot.entity.position
+    // Beside the stairs' foot: step south off it before pathing east.
+    if (p.x <= -352.5 && p.z < 499.6) await m.leg(Math.PI, 'z', 499.6, 'gte', 3000, 'stepping south of the stairs')
+    await m.reach(LIBRARY_FIRE_SPOT, 0, 1.0, 'walking to the fireplace')
+  }
+  await libraryGoOutEastDoor(m)
+}
+
+// Library exit-first rule, called by pathTo: the pathfinder cannot find its
+// own way out of the Library, so any walk from inside to a target outside
+// leaves by the east door first. Runs inside whatever task called pathTo,
+// sharing its stop generation; a failed leg throws, so the caller fails
+// loudly instead of searching for a field from indoors.
+let libraryTraversalBusy = false
+async function libraryExitFirst () {
+  const startDeaths = deathCount
+  const m = libraryMoves({ myGen: abortGen, died: () => deathCount > startDeaths })
+  logEvent('library-wander', `exit-first: leaving the Library before a walk outside (from ${posStr(bot.entity.position)})`)
+  await libraryWalkOut(m)
 }
 
 async function runLibraryWander ({ user = null, auto = false } = {}) {
@@ -10588,14 +10636,9 @@ async function runLibraryReturn ({ user = null, auto = false } = {}) {
   const p = bot.entity.position
   log(`walk home: start at ${posStr(p)} (${libraryUpstairs() ? 'upstairs' : 'ground floor'}, tick ${bot.time?.timeOfDay}, ${auto ? 'auto' : `asked by ${user || 'ctl'}`})`)
   try {
-    if (libraryUpstairs()) {
-      await libraryComeDown(m)
-    } else {
-      // Beside the stairs' foot: step south off it before pathing east.
-      if (p.x <= -352.5 && p.z < 499.6) await m.leg(Math.PI, 'z', 499.6, 'gte', 3000, 'stepping south of the stairs')
-      await m.reach(LIBRARY_FIRE_SPOT, 0, 1.0, 'walking to the fireplace')
-    }
-    await libraryLeaveAndGoHome(m)
+    libraryTraversalBusy = true
+    try { await libraryWalkOut(m) } finally { libraryTraversalBusy = false }
+    await libraryWalkHome(m)
     log(`walk home: home (tick ${bot.time?.timeOfDay})`)
     libraryReturnLast = { at: new Date().toISOString(), result: 'done' }
     return { ok: true }
