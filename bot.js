@@ -6567,7 +6567,7 @@ function buildExpressiveContext (situation) {
   // you running?" or "do you keep a journal?" get truthful in-voice answers
   // instead of confabulation.
   parts.push(`About yourself: your voice and chat-understanding currently run in "${brainMode}" brain mode (local = your own small model on the farm; claude = a large cloud model for chat while the small model handles idle voice; claude-super = the large cloud model does everything, including your idle voice and diary; claude-private = the large cloud model, and you only speak when spoken to; remote = driven by an outside operator; helm = the operator is directly at the controls, all autonomous behaviors off). The farm keeps a journal — a shared vault of notes on places, procedures, recipes, and observations that the operator maintains — and you write your own diary entry in it each night at bedtime. You may talk about your brain mode, the journal, and your diary plainly when asked.`)
-  const inv = (bot.inventory?.items() || []).sort((a, b) => b.count - a.count).slice(0, 5).map(i => `${i.count}× ${i.name}`)
+  const inv = (bot.inventory?.items() || []).sort((a, b) => b.count - a.count).slice(0, 5).map(i => `${i.count}× ${itemLabel(i)}`)
   parts.push(inv.length ? `Carrying: ${inv.join(', ')}.` : 'Your pockets are empty.')
   if (activeTask.name) parts.push(`You are in the middle of: ${activeTask.name}.`)
   const musicEntries = Object.entries(musicMemory).filter(([, m]) => m.timesHeard > 0)
@@ -12752,11 +12752,25 @@ async function eatSomething () {
   throw new Error(`could not eat — food stayed at ${bot.food}/20`)
 }
 
-// Deposit all 'unknown'-named items from the bot's inventory into the kitchen
+// Which nameless items stash_unknown moves to the kitchen chest: the truly
+// unknown ones, plus modded discs, which go back to their own home slots.
+// Other items the code knows by type (KNOWN_MODDED_ITEMS) stay in the pack.
+function isStashableUnknown (it) {
+  if (!it || it.name !== 'unknown') return false
+  return isRecordItem(it) || !knownItemName(it)
+}
+
+// Deposit nameless modded items from the bot's inventory into the kitchen
 // chest. Used to clear modded items that auto-eat / equip-by-name can't handle.
 async function runStashUnknown () {
-  const unknowns = bot.inventory.items().filter(i => i.name === 'unknown' && !isApiaristPiece(i))
-  if (!unknowns.length) { logEvent('stash', 'no unknown items'); return }
+  const kept = bot.inventory.items().filter(i => knownItemName(i) && !isRecordItem(i) && !isApiaristPiece(i))
+  const keptText = kept.length ? ` Kept ${kept.map(i => `${i.count} ${itemLabel(i)}`).join(', ')}.` : ''
+  const unknowns = bot.inventory.items().filter(isStashableUnknown)
+  if (!unknowns.length) {
+    logEvent('stash', 'no unknown items')
+    if (kept.length) say(`Nothing unknown to stash.${keptText}`)
+    return
+  }
   logEvent('stash', `stashing ${unknowns.length} unknown stack(s)`)
   await ensureInsideHouse()
   await pathTo(HARVEST_WAYPOINTS.chest_approach, 1, 12000)
@@ -12767,24 +12781,29 @@ async function runStashUnknown () {
   const win = await bot.openContainer(chestBlock)
   let deposited = 0
   let remaining = 0
+  const discs = []
   // Two-click deposit. `win.deposit` rejects modded items whose numeric type
   // isn't in mineflayer's 1.12.2 registry ("Invalid itemType"); shift-click
   // (mode=1) desyncs the Forge server's transaction id. Pick-up + place into
   // an empty chest slot uses mode=0 which the server accepts.
   const containerSlotCount = win.slots.length - 36
   const invStart = containerSlotCount
+  // Record home slots stay free for their own discs: a disc goes to its home
+  // slot when that is empty, and nothing else is placed in any home slot.
+  const homes = new Set(Object.values(RECORD_HOME_SLOTS))
   const unknownInvSlots = []
   for (let i = invStart; i < win.slots.length; i++) {
-    const it = win.slots[i]
-    if (it && it.name === 'unknown' && !isApiaristPiece(it)) unknownInvSlots.push(i)
+    if (isStashableUnknown(win.slots[i])) unknownInvSlots.push(i)
   }
   for (const src of unknownInvSlots) {
     const it = win.slots[src]
     if (!it) continue
     const count = it.count
-    let destSlot = -1
-    for (let j = 0; j < containerSlotCount; j++) {
-      if (!win.slots[j]) { destSlot = j; break }
+    const recName = recordKey(it)
+    const homeSlot = recName ? RECORD_HOME_SLOTS[recName] : null
+    let destSlot = (homeSlot != null && homeSlot < containerSlotCount && !win.slots[homeSlot]) ? homeSlot : -1
+    for (let j = 0; destSlot < 0 && j < containerSlotCount; j++) {
+      if (!win.slots[j] && !homes.has(j)) destSlot = j
     }
     if (destSlot < 0) {
       remaining += count
@@ -12794,7 +12813,10 @@ async function runStashUnknown () {
     try {
       await bot.clickWindow(src, 0, 0)
       await bot.clickWindow(destSlot, 0, 0)
-      deposited += count
+      if (recName) {
+        discs.push(RECORD_INFO[recName]?.title || recName)
+        logEvent('stash', `${recName} → chest slot ${destSlot}${destSlot === homeSlot ? ' (its home)' : ''}`)
+      } else deposited += count
     } catch (e) {
       remaining += count
       logEvent('stash', `two-click fail src=${src} dest=${destSlot}: ${e.message}`)
@@ -12802,9 +12824,11 @@ async function runStashUnknown () {
     }
   }
   win.close()
-  const msg = remaining > 0
-    ? `Stashed ${deposited} unknown items. ${remaining} didn't fit.`
-    : `Stashed ${deposited} unknown items. Pockets clear.`
+  const parts = []
+  if (discs.length) parts.push(`Put ${discs.join(' and ')} back in the chest.`)
+  if (deposited > 0) parts.push(`Stashed ${deposited} unknown items.`)
+  parts.push(remaining > 0 ? `${remaining} didn't fit.` : 'Pockets clear of unknowns.')
+  const msg = parts.join(' ') + keptText
   say(msg)
   logEvent('stash', `deposited=${deposited} remaining=${remaining}`)
 }
@@ -13146,6 +13170,29 @@ function recordKey (item) {
   return MODDED_RECORD_TYPES[item.type] || null
 }
 function isRecordItem (item) { return !!recordKey(item) }
+
+// Nameless modded items ('unknown') that the code already knows by item type.
+// Each gets a plain name for chat and for the voice context, so a known item
+// is never called unknown. Modded discs are named from RECORD_INFO.
+const KNOWN_MODDED_ITEMS = {
+  [COFFEE_SEED_TYPE]: 'coffee seeds',
+  [COFFEE_BEAN_TYPE]: 'coffee beans',
+  [PLANT_BALL_TYPE]: 'plant balls',
+  [BEE_DRONE_TYPE]: 'bee drones',
+  [BEE_COMB_TYPE]: 'bee combs',
+  4987: 'apiarist hat', 4988: 'apiarist jacket', 4989: 'apiarist trousers', 4990: 'apiarist boots',
+}
+function knownItemName (item) {
+  if (!item || item.name !== 'unknown') return null
+  const rec = MODDED_RECORD_TYPES[item.type]
+  if (rec) return `${RECORD_INFO[rec].title} disc`
+  return KNOWN_MODDED_ITEMS[item.type] || null
+}
+// The name to show for any item: the known name for a modded item, otherwise
+// the registry name with underscores as spaces.
+function itemLabel (item) {
+  return knownItemName(item) || String(item?.name || 'nothing').replace(/_/g, ' ')
+}
 
 // Disc metadata: title, label color, and a lore factoid. The factoid is NOT
 // spoken at play time (2026-07-03) — it feeds the LLM context as background
@@ -14256,7 +14303,7 @@ const CHAT_HANDLERS = [
       const items = (bot.inventory?.items() || [])
         .sort((a, b) => b.count - a.count)
         .slice(0, 3)
-        .map(i => `${i.count}× ${i.name}`)
+        .map(i => `${i.count}× ${itemLabel(i)}`)
       if (!items.length) say(pickLine(withPersonaSlot(INVENTORY_EMPTY, 'inventoryEmpty')))
       else say(pickLine(withPersonaSlot(INVENTORY_LINES, 'inventory'), { items: items.join(', ') }))
     },
