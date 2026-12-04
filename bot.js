@@ -13902,15 +13902,29 @@ async function playRecordUnderLock (wanted) {
   await pathTo(JUKEBOX, 2, 12000)
   await bot.equip(record, 'hand')
   await bot.activateBlock(bot.blockAt(new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z)))
-  await sleep(300)
 
-  const stillHas = bot.inventory.items().some(i => recordKey(i) === recordName)
+  // The pack can lag the jukebox: the disc counts as refused only if it is
+  // still carried after two seconds.
+  const carried = () => bot.inventory.items().some(i => recordKey(i) === recordName)
+  let stillHas = true
+  for (let waited = 0; stillHas && waited < 2000; waited += 200) {
+    await sleep(200)
+    stillHas = carried()
+  }
   if (stillHas) {
     say("The jukebox didn't take the record. Putting it back in the chest.")
     logEvent('jukebox', `play failed — ${recordName} still in inventory; returning it to the chest`)
     clearNowPlaying()
     const r = await returnRecordToChest(recordName)
     if (r !== 'returned') logEvent('jukebox', `bounced ${recordName} not returned: ${r}`)
+    const jb = bot.blockAt(new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z))
+    if (r === 'lost' && jb && jb.name === 'jukebox' && jb.metadata === 1) {
+      // Not in the pack and the jukebox holds a disc: it went in after all.
+      // The record duty takes it from here.
+      startNowPlaying(recordName, { mine: true })
+      logEvent('jukebox', `${recordName} was in the jukebox after all — record duty open`)
+      say('The jukebox has it after all. I will put it back after the song.')
+    }
   } else {
     const info = recordInfo(recordName)
     startNowPlaying(recordName, { mine: true })
