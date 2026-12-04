@@ -256,6 +256,34 @@ Quesss showed Roz the east door. It is **not** the front entrance; it leads stra
   4. **On to the fireplace (2026-11-24):** from (-335.5, 65, 501.7), `pathfind` to (-355, 65, 506) range 1 crossed the east wing in about 4 s with no trouble and ended at (-353.5, 65, 506.5), beside Quesss at the chimney end of the room.
 - **Proven way out:** the reverse. East to x ≥ -331.4, south to z ≥ 503.5, east to x ≥ -329.5. Then `pathfind` to (-290, 64, 548) (the wheat field's northwest corner), which took about 12 s with no trouble.
 
+### Update — 2026-12-04 (day 60832): the ladder pinch, and why bots snag there
+
+Quesss reported that bots very often get snagged by the fire-escape ladder when they leave. Roz sailed home from the bees and walked the routine three times, sampling her position every ~0.2 s at the door.
+
+**The cells around the pinch** (probed by block, day 60831):
+
+| cell | block |
+|---|---|
+| (-332, 65–67, 503) | **ladder** (meta 5), face at x -331.81 |
+| (-332, 65, 504) | **gravel**, solid, at foot height, right behind the ladder cell |
+| (-331, 65, 500–502) and (-332, 65, 500) | railing 4029 (read as air by Roz, real to the server) |
+| (-331, 65, 503) | clover 3855 (passable) |
+| (-332, 64, 503), (-331, 64, 503) | 3273 floor |
+
+**How the snag happens.** A body whose feet are in the ladder cell climbs as soon as it touches any wall. The lane between the ladder face and the railing is about 0.8 wide, and a bot is 0.6 wide. A normal walk runs on 0.1–0.3 past its stop, and after a turn that momentum carries on **sideways** into the next leg.
+- **Seen live (run 2, going in):** after the west leg, leftover westward momentum pressed Roz against the ladder face (x -331.512 = face + 0.3) as she turned north, and **her y rose 65.00 → 65.15**: she had started to climb. She got off only because the north leg took her out of the ladder cell. Runs 1 and 2 both ended that leg at exactly x -331.512.
+- **Going out (old code):** the south leg aimed at z 503.5 and stopped at 503.61, only 0.09 short of touching the gravel while standing in the ladder cell. A bot with a little more lag touches it and climbs.
+
+**What did not work (kept as lessons):**
+- *Sneaking with the sneak held while she stopped:* in the ladder cell, a sneaking body is held off the floor (`prismarine-physics`: on a ladder with sneak, `vel.y = max(vel.y, 0)`). The physics then treats it as airborne, with almost no friction, and it slides on for 0.3–0.4. Seen twice: creeping into the ladder face going in (y 65.15), and into the gravel going out (y up to 65.70 as the next leg began).
+- *Walking with stops between legs:* a step of 0.6 blocks still slid 0.16 after the keys let go and ended against the ladder face.
+- *The line at x -331.4:* a slide of 0.1 reaches the ladder face from there.
+
+**The fix in `bot.js`** (`libraryMoves` `pinchLeg`, `LIBRARY_PINCH_X` -331.3, `LIBRARY_PINCH_Z` 503.3, `LIBRARY_PINCH_LEAD` 0.1): walk at normal speed up to the pinch, stopping short (x -330.3 going in, x -332.5 going out). Every pinch leg then runs: stand still until the body stops sliding; sneak, aimed 0.1 short of the line; **release sneak the moment the leg arrives**, so the body is back on the floor with normal friction; stand still again. The slide after release is 0.08–0.12, so she ends within about 0.02 of the line.
+- **Railing:** her feet have passed through the railing's column at x -330.98 twice (z 501.5 to 503.4) with no server correction. Its real shape must be further east, so the line at -331.3 has room on that side.
+
+**Verified 2026-12-04 (day 60833), runs 5 and 6 (they matched within 0.05), Quesss online:** in, she rested at x -331.32 and walked north past the ladder with no drift, 0.19 clear of its face. Out, she rested at x -331.31 and then z 503.39, 0.31 short of the gravel. Her y stayed at 65.00 at every sample. Muse and Private need a pull and restart to get it.
+
 ## The fireplace: "gazing at the fire" (2026-11-24, day 59600)
 
 Quesss asked Roz to come and stand with them in front of the Library's fireplace, and named the activity **gazing at the fire**. They would like it to become part of a morning wander, together with a visit to the second floor (see the plan below).

@@ -11,6 +11,13 @@ Reverse-chronological. Raw observations land here first; canonical facts get pro
 
 ## Recent sessions
 
+### 2026-12-04 (evening) — helm: home from the bees, the Library ladder pinch (day 60830–60832)
+- Start (21:33Z): bee cabin (-404.5, 66, 240.3), HP 20, food 20, deaths 0, day 60830 tick 17171. Roz had dropped at 21:25Z (30 s client timeout, keepAliveError) partway through the keeper; the keeper was resumed right after the relaunch and a full round ran clean (six princesses seated, trophy nugget).
+- Muse answered Roz in French, Spanish and German on the second try (the first French line got no reply).
+- Quesss asked Roz to come home and fine-tune the Library exit: bots snag on the fire-escape ladder. Roz slept one night at the cabin (too late to sail), then `bee_voyage_home` at dawn, day 60832: 8 legs, 0 corrections, home in about 3.5 min. **Bee break** from 21:44Z.
+- Six walks through the east door with position sampling, four code versions. Found the snag: momentum after a turn presses the bot against the ladder face while its feet are in the ladder cell, and it starts to climb (y 65.00 → 65.15 seen live). Holding sneak in the ladder cell turned out to make it worse (low-friction slide). The final version (sneak each pinch leg, release on arrival, stand still between legs) went clean twice, runs 5 and 6, within 0.05 of each other. Details: [[../places/library]] (update 2026-12-04).
+- **Restart lesson:** quitting and relaunching 3 s later overlapped the two processes. The new one could not take the control port (EADDRINUSE), and the server kicked the old one for a duplicate login. That left Roz in game with no control. Wait until `pgrep -f "node bot.js"` is empty and the `[end]` line is logged before relaunching.
+
 ### 2026-12-04 — helm at the bee cove; cane blocks become furnace fuel (day 60808–60818)
 - Start (17:28Z): bee cabin (-405.5, 66, 239.5), HP 20, food 20, deaths 0, day 60808 tick 2231. Keeper not running: the 14:59Z relaunch never resumed it after round 85, so Roz asked Dad in game instead of auto-resuming.
 - Bee-cabin auto-sleep took every night on its own (10 nights, all skipped with Private).

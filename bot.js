@@ -10643,6 +10643,29 @@ function libraryMoves (task) {
     step(what)
     if (!ok) throw new Error(`${what}: did not reach ${pt.x},${pt.y},${pt.z} (at ${posStr(bot.entity.position)})`)
   }
+  // Stand still until the body has stopped sliding. A walk's momentum
+  // carries on into the next leg sideways after a turn.
+  const settle = async (maxMs = 800) => {
+    const until = Date.now() + maxMs
+    while (Date.now() < until) {
+      const v = bot.entity?.velocity
+      if (!v || Math.hypot(v.x, v.z) < 0.003) break
+      await sleep(50)
+    }
+  }
+  // A leg through the pinch by the fire-escape ladder: from a standstill, at
+  // sneak speed, aimed LIBRARY_PINCH_LEAD short of the line so the slide
+  // after the keys let go ends on it, then still again before the next
+  // turn. Sneak comes off the moment the leg arrives: in the ladder cell a
+  // sneaking body is held off the floor and slides on with almost no
+  // friction, where a standing one stops within a tenth of a block.
+  const pinchLeg = async (yaw, axis, line, direction, maxMs, what) => {
+    await settle()
+    const target = direction === 'gte' ? line - LIBRARY_PINCH_LEAD : line + LIBRARY_PINCH_LEAD
+    bot.setControlState('sneak', true)
+    try { await leg(yaw, axis, target, direction, maxMs, what) } finally { bot.setControlState('sneak', false) }
+    await settle()
+  }
   // Step north or south onto the east door's centre line; a body off it
   // catches its shoulder on the wall beside the doorway.
   const centreOnDoor = async () => {
@@ -10651,7 +10674,7 @@ function libraryMoves (task) {
     if (z < LIBRARY_DOOR_Z) await leg(Math.PI, 'z', LIBRARY_DOOR_Z, 'gte', 1500, 'centring on the east door')
     else await leg(0, 'z', LIBRARY_DOOR_Z, 'lte', 1500, 'centring on the east door')
   }
-  return { step, leg, reach, centreOnDoor }
+  return { step, leg, pinchLeg, reach, centreOnDoor }
 }
 
 // From anywhere upstairs: to the landing, down the flight on its centre
@@ -10675,13 +10698,27 @@ async function libraryLeaveAndGoHome (m) {
   await libraryWalkHome(m)
 }
 
+// The patio pinch. The patio is the x -332 column: the railing (4029) runs
+// along its east side at z 500–502, and the fire-escape ladder hangs in the
+// (-332, 503) cell, its face at x -331.81, with a gravel block behind it at
+// (-332, 65, 504). A body whose feet are in the ladder cell climbs the
+// moment it touches any wall. The railing lets a body lean 0.3 into its
+// column without a server correction; the ladder lets it touch nothing. So
+// the line through is x -331.3 (0.2 clear of the ladder face) and z 503.3
+// (clear of the railing's end, 0.4 short of the gravel), each pinch leg
+// starting and ending at a standstill (libraryMoves pinchLeg).
+const LIBRARY_PINCH_X = -331.3
+const LIBRARY_PINCH_Z = 503.3
+const LIBRARY_PINCH_LEAD = 0.1
+
 // Out by the east door onto the gravel east of the patio.
 async function libraryGoOutEastDoor (m) {
   const what = 'going out by the east door'
   await m.reach(LIBRARY_EAST_INSIDE, 0, 1.0, what)
   await m.centreOnDoor()
-  await m.leg(-Math.PI / 2, 'x', -331.4, 'gte', 4000, what)
-  await m.leg(Math.PI, 'z', 503.5, 'gte', 3000, what)
+  await m.leg(-Math.PI / 2, 'x', -332.5, 'gte', 4000, what)
+  await m.pinchLeg(-Math.PI / 2, 'x', LIBRARY_PINCH_X, 'gte', 3000, what)
+  await m.pinchLeg(Math.PI, 'z', LIBRARY_PINCH_Z, 'gte', 4000, what)
   await m.leg(-Math.PI / 2, 'x', -329.5, 'gte', 3000, what)
 }
 
@@ -10750,11 +10787,16 @@ async function runLibraryWander ({ user = null, auto = false } = {}) {
     await reach(LIBRARY_FIELD_CORNER, 1, 2.0, stage)
     await reach(LIBRARY_EAST_GRAVEL, 0, 1.0, stage, 20000)
 
-    // East door in. Stop short of x -331.81 going west: the fire-escape
-    // ladder hangs on that cell's west edge and climbs when walked into.
+    // East door in, through the patio pinch (see LIBRARY_PINCH_X): walk up
+    // to the ladder cell's edge, then step onto the pinch line and north
+    // past the ladder.
     stage = 'going in by the east door'
-    await leg(Math.PI / 2, 'x', -331.4, 'lte', 4000, stage)
-    await leg(0, 'z', 501.6, 'lte', 4000, stage)
+    const gz = bot.entity.position.z
+    if (gz > LIBRARY_PINCH_Z + 0.25) await m.pinchLeg(0, 'z', LIBRARY_PINCH_Z + 0.1, 'lte', 2000, stage)
+    else if (gz < LIBRARY_PINCH_Z) await m.pinchLeg(Math.PI, 'z', LIBRARY_PINCH_Z + 0.1, 'gte', 2000, stage)
+    await leg(Math.PI / 2, 'x', -330.3, 'lte', 4000, stage)
+    await m.pinchLeg(Math.PI / 2, 'x', LIBRARY_PINCH_X, 'lte', 3000, stage)
+    await m.pinchLeg(0, 'z', LIBRARY_DOOR_Z, 'lte', 4000, stage)
     await m.centreOnDoor()
     await leg(Math.PI / 2, 'x', -335.5, 'lte', 4000, stage)
 
