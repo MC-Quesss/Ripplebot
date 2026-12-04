@@ -239,6 +239,7 @@ bot.once('spawn', () => {
       win.once('close', () => {
         try { heathRecordContainer(target, win, win.heathLabel || null) } catch (e) { logEvent('heath', `container record failed: ${e.message}`) }
       })
+      try { auditKitchenDiscs(target, win) } catch (e) { logEvent('jukebox', `disc audit failed: ${e.message}`) }
     }
     return win
   }
@@ -1525,6 +1526,8 @@ function startAutoSleep () {
     tryAutoGreet()
     tryAutoSleep()
     tryReturnRecord()
+    tryReturnStrayRecord()
+    syncNowPlayingWithJukebox()
     tryMorningExclamation()
     tryEclipseAnnounce()
     tryFoodSafety()
@@ -4411,9 +4414,10 @@ async function runBeeRoundBody (gen) {
   const unread = BEE_HIVES.length - read
   const unreadNote = unread ? ` (${unread} of ${BEE_HIVES.length} hives not read)` : ''
   logEvent('bees', `round ${beeState.rounds} done${moves.length ? ': ' + moves.join('; ') : unread ? ': no moves' : ' (all queens alive)'}${unreadNote}`)
-  // The hives are done: the suit comes off before the dumps and the cabin
-  // chores (birch, potatoes, furnaces). The round's finally is the backstop.
-  await takeOffApiaristSuit().catch(e => logEvent('bees', `apiarist suit: ${e.message}`))
+  // The suit stays on through the dumps and the cabin chores and comes off in
+  // the round's finally. Right after the hive windows the pack's slot model is
+  // scrambled, so a piece taken off now would sit loose in the pack while the
+  // throws pick slots from that model.
   if (beeState.active && beeState.gen === gen && !isBedtime() && (bot.health ?? 0) >= BEE_MIN_HP) await dumpDronesBehindCabin()
   // Full comb stacks lifted from the outputs this round go the same way.
   if (beeState.active && beeState.gen === gen && !isBedtime() && (bot.health ?? 0) >= BEE_MIN_HP) await dumpCombsBehindCabin()
@@ -4925,9 +4929,12 @@ async function craftNine (name, meta, label) {
         await bot.clickWindow(s, 1, 0) // right-click: one on this space
         await sleep(120)
       }
-      await sleep(250)
-      const out = win.slots[layout.output]
-      if (!out) throw new Error(`nine ${label} gave no output`)
+      let out = null
+      for (let waited = 0; !out && waited < 1500; waited += 250) {
+        await sleep(250)
+        out = win.slots[layout.output]
+      }
+      if (!out) throw new Error(`nine ${label} gave no output after 1.5s`)
       if (isSrc(out)) throw new Error(`output is still ${label}`)
       outType = out.type
       await bot.clickWindow(layout.output, 0, 1) // shift-click the result into the pack
@@ -5308,8 +5315,70 @@ async function putSaplingFuel (f, notes) {
     notes.push(`reserve fell below ${BIRCH_SAPLING_RESERVE} — fuel saplings taken back`)
   }
 }
+// Sugar cane blocks are the cabin furnaces' fuel; charcoal is the fallback.
+// The chest's cane column keeps its partial stack: one full stack is taken
+// only when the chest holds more than a full stack's worth, and only when a
+// fuel slot is empty or low on cane. While cane is on hand or spare in the
+// chest, no charcoal goes in: a charcoal fuel slot burns down and takes cane
+// on a later pass, and new charcoal goes to the chest as blocks.
+const CANE_FUEL_LOW = 16      // a cane fuel slot below this takes more
+const CANE_BLOCK_SMELTS = 1.5 // items cooked per cane block: it burns 300 ticks, an item cooks in 200 (charcoal: 1600, 8 items)
+function isCaneBlock (it) { return !!it && caneBlockType != null && it.type === caneBlockType }
+function caneBlockCount () { return bot.inventory.items().filter(isCaneBlock).reduce((n, i) => n + i.count, 0) }
+function wantsCane (fuel) { return !fuel || (isCaneBlock(fuel) && fuel.count < CANE_FUEL_LOW) }
+// Items a fuel slot can still cook, not counting the item burning now.
+function fuelSmelts (fuel) {
+  if (!fuel) return 0
+  if (fuel.name === 'coal') return fuel.count * 8
+  if (isCaneBlock(fuel)) return Math.floor(fuel.count * CANE_BLOCK_SMELTS)
+  return 0
+}
+// Opens the chest; takes one full stack of cane blocks when the chest has more
+// than a stack and `need` is set. Returns { spare, took }.
+async function takeCaneFromChest (need) {
+  let spare = false, took = 0
+  await withCabinChest(async win => {
+    let total = 0, full = -1
+    for (let s = 0; s < win.inventoryStart; s++) {
+      const it = win.slots[s]
+      if (!isCaneBlock(it)) continue
+      total += it.count
+      if (it.count >= 64) full = s // the lowest full stack, so the column top stays put
+    }
+    spare = total > 64 && full >= 0
+    if (!spare || !need || caneBlockCount() > 0) return
+    const packCane = () => win.slots.slice(win.inventoryStart, win.inventoryEnd).filter(isCaneBlock).reduce((n, i) => n + i.count, 0)
+    const before = packCane()
+    await chestMove('takeCane', async () => { await bot.clickWindow(full, 0, 1); await sleep(200) })
+    took = packCane() - before
+  })
+  return { spare, took }
+}
+// Shift-click pack cane blocks into an open furnace (the server routes fuel to
+// the fuel slot). Only onto an empty or cane slot: onto charcoal the click
+// just shuffles the pack. Returns how many reached the fuel slot.
+async function putCaneFuel (f) {
+  const fuel = f.fuelItem()
+  if (caneBlockCount() === 0 || (fuel && !isCaneBlock(fuel)) || (fuel?.count || 0) >= 64) return 0
+  const before = fuel?.count || 0
+  await quickMoveType(f, caneBlockType)
+  await sleep(200)
+  if (isCaneBlock(f.inputItem())) logEvent('bee-chores', 'cane blocks went to the furnace input, not the fuel slot')
+  const now = f.fuelItem()
+  return isCaneBlock(now) ? now.count - before : 0
+}
+function logCaneBurn (label, f) {
+  if (isCaneBlock(f.fuelItem()) && f.totalFuel) logEvent('bee-chores', `${label} furnace burn time: ${f.totalFuel} ticks per fuel item (cane in the fuel slot)`)
+}
 async function furnaceChores () {
   const notes = []
+  // Fuel plan: cane blocks when there are any to spare, charcoal otherwise.
+  const fuelOf = async pos => (await peekContainer(pos, { furnace: true, expect: /furnace/ }))[1] || null
+  const needCane = wantsCane(await fuelOf(BEE_NORTH_FURNACE)) || wantsCane(await fuelOf(BEE_SOUTH_FURNACE))
+  const cane = await takeCaneFromChest(needCane)
+  if (cane.took) notes.push(`${cane.took} cane blocks from the chest`)
+  await sleep(400) // the pack catches up once the chest window closes
+  const charcoalFuel = !cane.spare && caneBlockCount() === 0
   // North: birch in, charcoal out.
   await withFurnace(BEE_NORTH_FURNACE, async f => {
     const logs = packItem('log', BIRCH_META)
@@ -5328,22 +5397,23 @@ async function furnaceChores () {
   // once they are its fuel, leave no room and everything goes south.
   await sleep(300)
   const half = Math.ceil(countItem('coal', CHARCOAL_META) / 2)
-  if (half > 0) {
+  if (charcoalFuel && half > 0) {
     await withFurnace(BEE_NORTH_FURNACE, async f => {
       const kept = await putCharcoalFuel(f, half)
       if (kept) notes.push(`${kept} charcoal kept north`)
     })
   }
-  // South: charcoal in, baked out, raw potatoes in up to what the fuel can cook.
+  // South: fuel in (cane first), baked out, raw potatoes in up to what the fuel can cook.
   await withFurnace(BEE_SOUTH_FURNACE, async f => {
-    const fed = await putCharcoalFuel(f, 64)
+    const caned = await putCaneFuel(f)
+    if (caned) notes.push(`${caned} cane blocks south`)
+    const fed = charcoalFuel ? await putCharcoalFuel(f, 64) : 0
     if (fed) notes.push(`${fed} charcoal south`)
+    logCaneBurn('south', f)
     const out = f.outputItem()
     if (out && out.name === 'baked_potato') { const got = out.count; await chestMove('takeOutput', () => f.takeOutput()); notes.push(`${got} baked out`) }
     const inp = f.inputItem()
-    const fuel = f.fuelItem()
-    const fuelCount = fuel && fuel.name === 'coal' ? fuel.count : 0
-    const canCook = fuelCount * 8 + ((f.fuel || 0) > 0 ? 8 : 0) - (inp?.count || 0)
+    const canCook = fuelSmelts(f.fuelItem()) + ((f.fuel || 0) > 0 ? 8 : 0) - (inp?.count || 0)
     const spare = countItem('potato') - BEE_SEED_POTATOES
     const raw = packItem('potato')
     if (raw && (!inp || inp.name === 'potato')) {
@@ -5351,6 +5421,15 @@ async function furnaceChores () {
       if (n > 0) { await chestMove('putInput', () => f.putInput(raw.type, 0, n)); notes.push(`${n} raw potatoes in`) }
     }
   })
+  // North gets the cane the south furnace did not need.
+  await sleep(300)
+  if (caneBlockCount() > 0) {
+    await withFurnace(BEE_NORTH_FURNACE, async f => {
+      const caned = await putCaneFuel(f)
+      if (caned) notes.push(`${caned} cane blocks north`)
+      logCaneBurn('north', f)
+    })
+  }
   // Roz's chest: overflow charcoal and baked potatoes, the sapling stock.
   await sleep(400) // let the pack catch up with the furnace moves
   // Overflow charcoal is stored as blocks: take the chest's loose charcoal,
@@ -5380,6 +5459,11 @@ async function furnaceChores () {
       await chestMove('stowCharcoal', async () => { m = await stowCharcoalColumn(win) })
       if (m.blocks) notes.push(`${m.blocks} charcoal blocks to the chest`)
       if (m.loose) notes.push(`${m.loose} charcoal to the chest`)
+    }
+    if (bot.inventory.items().some(isCaneBlock)) {
+      let m = [0, 0]
+      await chestMove('stowCane', async () => { m = await stowColumn(win, 6, [isCaneBlock, it => !!it && it.name === 'reeds']) })
+      if (m[0]) notes.push(`${m[0]} cane blocks back to the chest`)
     }
     if (surplusBaked > 0) { await chestMove('deposit', () => win.deposit(packItem('baked_potato').type, 0, surplusBaked)); notes.push(`${surplusBaked} baked to the chest`) }
     if (saplings >= 64) { await chestMove('deposit', () => win.deposit(packItem('sapling', BIRCH_META).type, BIRCH_META, 32)); notes.push('32 saplings to the chest') }
@@ -5415,16 +5499,19 @@ async function furnaceChores () {
   }
   // Keep the north furnace's own reserve, whatever the clicks did: a rejected
   // putFuel once left it 1 charcoal while 8 ended up south (live 2026-10-07).
-  // Below 8 there, with plenty south, move charcoal back north.
-  await sleep(300)
-  let northFuel = 0, southFuel = 0, northSaplings = false
-  await withFurnace(BEE_NORTH_FURNACE, async f => {
-    const fu = f.fuelItem()
-    northSaplings = !!fu && fu.name === 'sapling'
-    northFuel = fu && fu.name === 'coal' ? fu.count : 0
-  })
-  await withFurnace(BEE_SOUTH_FURNACE, async f => { const fu = f.fuelItem(); southFuel = fu && fu.name === 'coal' ? fu.count : 0 })
-  if (!northSaplings && northFuel < 8 && southFuel > 16) {
+  // Below 8 there, with plenty south, move charcoal back north. Only while
+  // charcoal is the fuel: on cane, a charcoal slot is left to burn down.
+  let northFuel = 0, southFuel = 0, northOther = false
+  if (charcoalFuel) {
+    await sleep(300)
+    await withFurnace(BEE_NORTH_FURNACE, async f => {
+      const fu = f.fuelItem()
+      northOther = !!fu && fu.name !== 'coal'
+      northFuel = fu && fu.name === 'coal' ? fu.count : 0
+    })
+    await withFurnace(BEE_SOUTH_FURNACE, async f => { const fu = f.fuelItem(); southFuel = fu && fu.name === 'coal' ? fu.count : 0 })
+  }
+  if (charcoalFuel && !northOther && northFuel < 8 && southFuel > 16) {
     await withFurnace(BEE_SOUTH_FURNACE, async f => { await chestMove('takeFuel', () => f.takeFuel()) })
     await sleep(300)
     const pack = countItem('coal', CHARCOAL_META)
@@ -6620,7 +6707,18 @@ function buildExpressiveContext (situation) {
       })
     parts.push(`Record collection (oldest-heard first): ${lines.join('; ')}.`)
   }
-  if (nowPlayingRecord) {
+  // The jukebox block itself says whether a disc is in it (not which one),
+  // and only when the bot is near enough to have it loaded. What the bot
+  // heard announced in chat is never passed off as what is in it.
+  const jbSeen = jukeboxSeen()
+  if (jbSeen === 'empty') {
+    parts.push('The jukebox is EMPTY: you can see it from here, and there is no disc in it. Nothing is playing.')
+  } else if (jbSeen === 'disc' && !nowPlayingRecord) {
+    parts.push('There is a disc in the jukebox (you can see that much), but you cannot tell which one.')
+  } else if (jbSeen === 'unknown' && nowPlayingRecord) {
+    parts.push(`You cannot see the jukebox from here. The last you heard, "${recordInfo(nowPlayingRecord).title}" was put on; you do not know if it is still in there.`)
+  }
+  if (nowPlayingRecord && jbSeen === 'disc') {
     const rec = recordInfo(nowPlayingRecord)
     const mem = musicMemory[nowPlayingRecord]
     const memBits = mem && mem.timesHeard
@@ -9309,7 +9407,15 @@ async function sustainWaitUntilSafe (reason) {
 // for 5 minutes after a failed or zero-progress attempt so it doesn't fight
 // other commands (go outside, follow, etc.).
 let sustainHousekeepCooldownUntil = 0
+// Housekeeping is not a task, so this flag is what keeps the record duty from
+// starting while it moves the body or holds a window open.
+let sustainHousekeepBusy = false
 async function sustainHousekeep () {
+  if (sustainHousekeepBusy) return false
+  sustainHousekeepBusy = true
+  try { return await sustainHousekeepRun() } finally { sustainHousekeepBusy = false }
+}
+async function sustainHousekeepRun () {
   if (Date.now() < sustainHousekeepCooldownUntil) return false
   const wheat = countOnHand('wheat')
   const seeds = countOnHand('wheat_seeds')
@@ -13333,7 +13439,8 @@ let nowPlayingMine = false    // true only on the bot that put the disc on (the 
 // on an eject or a failed pickup. It is saved per bot (gitignored
 // data/now-playing.json) so it survives a restart. It is its own job, done
 // after the song has finished (a song is never cut short), and it comes before
-// farm work; only sleep at night outranks it.
+// farm work. A disc out of the jukebox that is not in the pack outranks sleep
+// too: it is hunted on the ground until found or past the despawn window.
 const NOW_PLAYING_FILE = path.join(__dirname, 'data', 'now-playing.json')
 let recordDuty = null // { record, endsAt } while this bot owes the chest a disc
 function saveRecordDuty () {
@@ -13350,6 +13457,12 @@ function closeRecordDuty (why) {
 function loadRecordDuty () {
   try {
     const state = JSON.parse(fs.readFileSync(NOW_PLAYING_FILE, 'utf8'))
+    if (state && state.record && state.missing) {
+      logEvent('jukebox', `record duty for ${state.record} was saved as missing — the search is over, dropping it`)
+      recordDuty = null
+      saveRecordDuty()
+      return
+    }
     if (state && state.record) {
       recordDuty = { record: state.record, endsAt: Number(state.endsAt) || Date.now(), missing: !!state.missing, placed: !!state.placed, onGround: Number(state.onGround) || 0 }
       if (!recordDuty.missing) {
@@ -13418,8 +13531,16 @@ function tryMusicEnded () {
 // Only the DJ's duty is acted on; a disc a player put on is never touched.
 const RECORD_RETURN_GRACE_MS = 60_000
 const RECORD_RETURN_RETRY_MS = 60_000
-const RECORD_MISSING_RETRY_MS = 10 * 60_000
-const RECORD_GROUND_RETRY_MS = 10_000 // a dropped item despawns after ~5 min
+const RECORD_MISSING_RETRY_MS = 60_000
+const RECORD_GROUND_RETRY_MS = 10_000
+// A dropped item despawns after 6000 ticks: five minutes at full server speed.
+// While a disc out of the jukebox could still be lying somewhere, the duty
+// hunts for it without letting go, and it is never called missing before
+// this window has run out.
+const RECORD_DESPAWN_MS = 6000 * 50
+const RECORD_HUNT_RADIUS = 32
+const RECORD_HUNT_POLL_MS = 1500
+const RECORD_EJECT_MAX_DIST = 3 // the bot stands this close to the jukebox before it ejects
 let recordReturnLastTryAt = 0
 loadRecordDuty()
 
@@ -13435,7 +13556,9 @@ function tryReturnRecord () {
     return
   }
   if (distanceFromHome() > HOME_RADIUS) return
-  if (taskBusy() || goInsideBusy || penTraversalBusy) return
+  // One routine drives the body at a time: the duty never starts while
+  // housekeeping or food safety is walking, crafting or holding a window.
+  if (taskBusy() || goInsideBusy || penTraversalBusy || sustainHousekeepBusy || foodSafetyBusy) return
   const retryMs = missing ? RECORD_MISSING_RETRY_MS : (recordDuty.onGround ? RECORD_GROUND_RETRY_MS : RECORD_RETURN_RETRY_MS)
   if (Date.now() - recordReturnLastTryAt < retryMs) return
   recordReturnLastTryAt = Date.now()
@@ -13449,8 +13572,85 @@ function tryReturnRecord () {
   })()
 }
 
+// A disc in this bot's pack that it is not carrying for its own play or its
+// own duty was picked up by accident (walking past a dropped disc, a field
+// sweep). The bot says so at once and carries it to the kitchen chest as soon
+// as it is free. Another bot hunting that disc hears the line and hands the
+// job over (see recordHandoffs).
+let strayRecordSeen = null      // { name, since, announced }
+const recordHandoffs = new Map() // title (lower case) -> { by, at }
+const STRAY_RECORD_CONFIRM_MS = 4000
+function tryReturnStrayRecord () {
+  if (!bot.entity) return
+  const disc = bot.inventory.items().find(i => isRecordItem(i) && recordKey(i) !== recordDuty?.record)
+  if (!disc) { strayRecordSeen = null; return }
+  if (jukeboxLock.holder === myFireName()) return // mid-play: the disc is on its way to the jukebox
+  const name = recordKey(disc)
+  const title = recordInfo(name).title
+  if (!strayRecordSeen || strayRecordSeen.name !== name) { strayRecordSeen = { name, since: Date.now(), announced: false }; return }
+  if (Date.now() - strayRecordSeen.since < STRAY_RECORD_CONFIRM_MS) return
+  if (!strayRecordSeen.announced) {
+    strayRecordSeen.announced = true
+    logEvent('jukebox', `stray disc in the pack: ${name}`)
+    say(`I picked up "${title}" by accident. It is safe in my pack. I am taking it back to the kitchen chest.`)
+  }
+  if (bot.isSleeping || isBedtime()) return
+  if (distanceFromHome() > HOME_RADIUS) return
+  if (taskBusy() || goInsideBusy || penTraversalBusy || sustainHousekeepBusy || foodSafetyBusy) return
+  const task = beginTask('return_record', `stray ${name}`)
+  if (!task.allowed) return
+  ;(async () => {
+    try {
+      const r = await returnRecordToChest(name)
+      logEvent('jukebox', `stray ${name} back to the chest: ${r}`)
+      if (r === 'returned') { say(`"${title}" is back in the kitchen chest.`); strayRecordSeen = null }
+    } catch (e) { logEvent('jukebox-error', `stray disc return failed: ${e.message}`) }
+    finally { task.end() }
+  })()
+}
+bot.on('chat', (username, message) => {
+  if (!username || isSameBot(username, bot.username) || isSameBot(username, NICKNAME)) return
+  const m = /picked up "([^"]+)" by accident/i.exec(message || '')
+  if (m) recordHandoffs.set(m[1].toLowerCase(), { by: username, at: Date.now() })
+})
+function recordHandedOff (name) {
+  const h = recordHandoffs.get(recordInfo(name).title.toLowerCase())
+  return h && Date.now() - h.at < RECORD_DESPAWN_MS * 2 ? h : null
+}
+
+// Every look in the kitchen chest checks the festive discs. Each one must be
+// in the chest, in a pack, playing or in the jukebox. One that is none of
+// these sets off an alarm in chat (once per disc per half hour).
+const DISC_AUDIT_REPEAT_MS = 30 * 60_000
+const discAuditAlarmAt = new Map()
+function auditKitchenDiscs (target, win) {
+  const p = target.position
+  if (!p || p.x !== KITCHEN_CHEST.x || p.y !== KITCHEN_CHEST.y || p.z !== KITCHEN_CHEST.z) return
+  if (jukeboxLock.holder) return // a disc is on its way between the chest and the jukebox
+  const n = win.slots.length - 36
+  const inChest = new Set()
+  for (let j = 0; j < n; j++) { const k = recordKey(win.slots[j]); if (k) inChest.add(k) }
+  const inPack = new Set(bot.inventory.items().map(recordKey).filter(Boolean))
+  const jb = bot.blockAt(new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z))
+  let jukeboxSlots = jb && jb.name === 'jukebox' && jb.metadata === 1 ? 1 : 0
+  const absent = Object.keys(RECORD_INFO).filter(name => RECORD_INFO[name].festive &&
+    !inChest.has(name) && !inPack.has(name) && recordDuty?.record !== name && nowPlayingRecord !== name)
+  // The jukebox holds one disc whose name the block does not tell: it
+  // accounts for one absent disc, never two.
+  for (const name of absent) {
+    if (jukeboxSlots > 0) { jukeboxSlots--; continue }
+    const last = discAuditAlarmAt.get(name) || 0
+    if (Date.now() - last < DISC_AUDIT_REPEAT_MS) continue
+    discAuditAlarmAt.set(name, Date.now())
+    logEvent('jukebox', `disc audit ALARM: ${name} is not in the kitchen chest, a pack, the jukebox or playing`)
+    say(`ALARM: "${RECORD_INFO[name].title}" is not in the kitchen chest, not in the jukebox, and nobody is playing it. Who has it?`)
+  }
+}
+
 // Open the kitchen chest and find a disc in it. Returns its slot, or -1.
-async function findDiscInKitchenChest (recordName) {
+// With makeRoom, a full pack also puts one stack into the chest, so a disc
+// coming out of the jukebox always has a slot to land in.
+async function findDiscInKitchenChest (recordName, { makeRoom = false } = {}) {
   await ensureInsideHouse()
   await pathTo(HARVEST_WAYPOINTS.chest_approach, 1, 12000)
   const chestBlock = blockAtPos(KITCHEN_CHEST)
@@ -13459,10 +13659,38 @@ async function findDiscInKitchenChest (recordName) {
   try {
     const n = win.slots.length - 36
     const home = RECORD_HOME_SLOTS[recordName]
-    if (home != null && home < n && recordKey(win.slots[home]) === recordName) return home
-    for (let j = 0; j < n; j++) if (recordKey(win.slots[j]) === recordName) return j
-    return -1
+    let found = -1
+    if (home != null && home < n && recordKey(win.slots[home]) === recordName) found = home
+    else for (let j = 0; j < n; j++) if (recordKey(win.slots[j]) === recordName) { found = j; break }
+    if (found < 0 && makeRoom) await makeRoomInChestWindow(win).catch(e => logEvent('jukebox', `making room failed: ${e.message}`))
+    return found
   } finally { win.close() }
+}
+
+// One stack from a full pack goes into a free chest slot that is no disc's
+// home. Farm leftovers go first; food, discs and unknown items never do.
+const ROOM_MAKER_ITEMS = ['wheat_seeds', 'wheat', 'poisonous_potato', 'stick', 'dirt', 'cobblestone', 'string', 'feather']
+async function makeRoomInChestWindow (win) {
+  const n = win.slots.length - 36
+  if (win.slots.slice(n).some(it => !it)) return true
+  const homes = new Set(Object.values(RECORD_HOME_SLOTS))
+  let free = -1
+  for (let j = 0; j < n; j++) if (!win.slots[j] && !homes.has(j)) { free = j; break }
+  if (free < 0) { logEvent('jukebox', 'pack full and no free chest slot to make room'); return false }
+  let pick = null
+  for (const name of ROOM_MAKER_ITEMS) {
+    const j = win.slots.findIndex((it, i) => i >= n && it && it.name === name)
+    if (j >= 0) { pick = j; break }
+  }
+  if (pick == null) { logEvent('jukebox', 'pack full and nothing in it that may go to the kitchen chest'); return false }
+  const it = win.slots[pick]
+  await bot.clickWindow(pick, 0, 0)
+  await sleep(150)
+  await bot.clickWindow(free, 0, 0)
+  await sleep(150)
+  if (win.selectedItem) { await bot.clickWindow(pick, 0, 0).catch(() => {}); await sleep(150) }
+  logEvent('jukebox', `made room for the disc: ${it.count} ${it.name} into kitchen chest slot ${free}`)
+  return true
 }
 
 // One try at the record duty. The chest is checked first: someone may already
@@ -13473,7 +13701,7 @@ async function findDiscInKitchenChest (recordName) {
 async function runRecordDuty () {
   const name = recordDuty.record
   const title = recordInfo(name).title
-  const already = await findDiscInKitchenChest(name)
+  const already = await findDiscInKitchenChest(name, { makeRoom: true })
   if (already >= 0) {
     if (nowPlayingRecord === name) clearNowPlaying()
     if (recordDuty.placed) {
@@ -13486,7 +13714,7 @@ async function runRecordDuty () {
     return
   }
   const status = await runStopRecord()
-  if (status === 'returned') return
+  if (status === 'returned' || status === 'handed_off' || !recordDuty) return
   if (status === 'unconfirmed') {
     // Look again straight away with a fresh view of the chest.
     await sleep(1000)
@@ -13502,13 +13730,16 @@ async function runRecordDuty () {
     return
   }
   if (status === 'nothing') {
-    if (recordDuty.onGround) recordDuty.onGround = 0
-    if (!recordDuty.missing) {
-      recordDuty.missing = true
-      saveRecordDuty()
-      say(`I cannot find "${title}". It is not in the chest, the jukebox, on the ground or in my pack. I will keep looking.`)
+    // Someone may have carried it in while the hunt was outside.
+    const late = await findDiscInKitchenChest(name).catch(() => -1)
+    if (late >= 0) {
+      if (nowPlayingRecord === name) clearNowPlaying()
+      closeRecordDuty(`in chest slot ${late} after the hunt: someone else put it away`)
+      say(`"${title}" is in the chest. Someone put it away. Thank you.`)
+      return
     }
-    logEvent('jukebox', `record duty: ${name} not found anywhere — looking again in ${RECORD_MISSING_RETRY_MS / 60000} min`)
+    closeRecordDuty('LOST: not in the chest, the jukebox, the pack or on the ground after the despawn window')
+    say(`ALARM: "${title}" is lost. It is not in the chest, the jukebox or my pack, and I searched the ground until a dropped disc would vanish. Whoever has it, please put it in the kitchen chest.`)
     return
   }
   // A disc lying on the ground despawns after about five minutes, so it gets
@@ -13519,6 +13750,23 @@ async function runRecordDuty () {
     else if (!onGround && recordDuty.onGround) { recordDuty.onGround = 0; saveRecordDuty() }
   }
   logEvent('jukebox', `record duty still open after this try: ${status}`)
+}
+
+// What the jukebox block shows this bot: 'disc' (one is in it), 'empty', or
+// 'unknown' when the block is not loaded here (too far away to see).
+function jukeboxSeen () {
+  const jb = bot.blockAt(new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z))
+  if (!jb || jb.name !== 'jukebox') return 'unknown'
+  return jb.metadata === 1 ? 'disc' : 'empty'
+}
+// On the 5s timer: a disc heard announced is forgotten once the jukebox is
+// seen empty (another bot or a player took it out), unless a disc is on its
+// way to the jukebox right now.
+function syncNowPlayingWithJukebox () {
+  if (!nowPlayingRecord || jukeboxLock.holder) return
+  if (jukeboxSeen() !== 'empty') return
+  logEvent('jukebox', `jukebox seen empty — forgetting "${recordInfo(nowPlayingRecord).title}" as playing`)
+  clearNowPlaying()
 }
 
 // A dropped record lying near the jukebox, if this bot can see one.
@@ -13953,15 +14201,29 @@ async function runStopRecord () {
   if (!boxHasRecord && nowPlayingRecord) clearNowPlaying()
 
   if (boxHasRecord) {
-    if (insideHouse()) await runGoOutside()
-    // A click only ejects from within reach, so the eject is checked against
-    // the jukebox itself and retried once from close range.
+    // The disc only leaves the jukebox with the bot outside, standing next to
+    // it, with a free slot to catch it. Otherwise it stays safe where it is.
+    // The time check is skipped: the duty decides when it is time, and a
+    // refused go-outside at dusk once left the bot clicking from indoors.
+    if (bot.inventory.emptySlotCount() === 0) {
+      logEvent('jukebox', 'not ejecting: the pack is full, so the disc could not be caught')
+      return 'not_ready'
+    }
+    if (insideHouse()) await runGoOutside('the record', { skipTimeCheck: true })
+    if (insideHouse()) {
+      logEvent('jukebox', `not ejecting: still inside the house at ${posStr(bot.entity.position)}`)
+      return 'not_ready'
+    }
     const jbPos = new Vec3(JUKEBOX.x + 0.5, JUKEBOX.y + 0.5, JUKEBOX.z + 0.5)
     let ejected = false
     for (let attempt = 1; attempt <= 2 && !ejected; attempt++) {
       await pathTo(JUKEBOX, attempt === 1 ? 0 : 2, 12000).catch(() => {})
       if (bot.getControlState('sneak')) bot.setControlState('sneak', false)
       const dist = bot.entity.position.distanceTo(jbPos).toFixed(1)
+      if (bot.entity.position.distanceTo(jbPos) > RECORD_EJECT_MAX_DIST) {
+        logEvent('jukebox', `not ejecting from ${dist} blocks at ${posStr(bot.entity.position)}: too far to catch the disc`)
+        continue
+      }
       await bot.activateBlock(bot.blockAt(new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z)))
       await sleep(600)
       const after = bot.blockAt(new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z))
@@ -13972,7 +14234,7 @@ async function runStopRecord () {
     }
     if (!ejected) {
       // Keep tracking the disc so the record duty tries again later.
-      say('The jukebox would not give the disc back. I will try again later.')
+      logEvent('jukebox', 'the disc is still in the jukebox — safe there; trying again later')
       return 'eject_failed'
     }
     clearNowPlaying()
@@ -13989,6 +14251,16 @@ async function runStopRecord () {
     record = bot.inventory.items().find(isRecordItem)
   }
 
+  // An open duty whose disc is in neither the jukebox nor the pack: the disc
+  // may be lying on the ground, so the hunt starts now and keeps the task
+  // until the disc is in hand or the despawn window has run out.
+  if (!record && recordDuty && !recordDuty.missing) {
+    if (!recordDuty.onGround) { recordDuty.onGround = Date.now(); saveRecordDuty() }
+    record = await huntDroppedRecord(recordDuty.record, recordDuty.onGround)
+    if (!record && !recordDuty) return 'handed_off'
+    if (!record && Date.now() >= recordDuty.onGround + RECORD_DESPAWN_MS) return 'nothing'
+  }
+
   if (!record) {
     if (boxHasRecord) {
       if (!recordDuty?.onGround) say('The disc is out of the jukebox, but I could not pick it up yet. I will keep trying until it is safe.')
@@ -14001,6 +14273,68 @@ async function runStopRecord () {
   }
 
   return await returnRecordToChest(recordKey(record))
+}
+
+// Searches the ground around the jukebox for a dropped disc until one is in
+// the pack or the despawn window (from `since`) has run out. Walks to every
+// disc it can see; between sightings it stays near the jukebox so drops there
+// stay in view. Returns the carried disc, or null.
+async function huntDroppedRecord (name, since) {
+  const title = recordInfo(name).title
+  const jbVec = new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z)
+  const jbCenter = jbVec.offset(0.5, 0.5, 0.5)
+  const carried = () => bot.inventory.items().find(isRecordItem) || null
+  const deadline = since + RECORD_DESPAWN_MS
+  let announced = false
+  let lastSeen = ''
+  logEvent('jukebox', `hunting for ${name} on the ground: ${Math.max(0, Math.round((deadline - Date.now()) / 1000))}s left before it would despawn`)
+  while (Date.now() < deadline) {
+    if (!recordDuty || recordDuty.record !== name) return carried()
+    const handed = recordHandedOff(name)
+    if (handed) {
+      closeRecordDuty(`${handed.by} picked it up and is taking it to the chest`)
+      say(`Thank you, ${handed.by}. "${title}" is yours to bring to the chest now.`)
+      return null
+    }
+    const have = carried()
+    if (have) { logEvent('jukebox', `hunt: picked up ${recordKey(have)}`); return have }
+    const jb = bot.blockAt(jbVec)
+    if (jb && jb.name === 'jukebox' && jb.metadata === 1) {
+      logEvent('jukebox', 'hunt: the jukebox holds a disc again — ejecting on the next try')
+      return null
+    }
+    if (insideHouse()) {
+      await runGoOutside('the record', { skipTimeCheck: true }).catch(e => logEvent('jukebox', `hunt: go-outside failed: ${e.message}`))
+      if (insideHouse()) { await sleep(RECORD_HUNT_POLL_MS); continue }
+    }
+    const drop = recordDropNearJukebox(RECORD_HUNT_RADIUS)
+    if (drop && bot.inventory.emptySlotCount() === 0) {
+      // A full pack cannot take the disc: put a stack in the kitchen chest first.
+      logEvent('jukebox', `hunt: pack full with the disc in sight at ${posStr(drop.position)} — making room`)
+      try { await findDiscInKitchenChest(name, { makeRoom: true }) } catch (e) { logEvent('jukebox', `hunt: making room failed: ${e.message}`) }
+      continue
+    }
+    if (drop) {
+      const t = drop.position
+      const seen = posStr(t)
+      if (seen !== lastSeen) {
+        lastSeen = seen
+        logEvent('jukebox', `hunt: disc seen at ${seen} (${t.distanceTo(jbCenter).toFixed(1)} from the jukebox); me at ${posStr(bot.entity.position)}`)
+      }
+      try { await pathTo({ x: t.x, y: t.y, z: t.z }, 0, 8000) } catch (_) {}
+      await sleep(400)
+      continue
+    }
+    if (!announced) {
+      announced = true
+      say(`"${title}" is out of the jukebox and I cannot see it yet. I am searching the ground now, before it vanishes.`)
+    }
+    if (bot.entity.position.distanceTo(jbCenter) > 6) await pathTo(JUKEBOX, 2, 12000).catch(() => {})
+    await sleep(RECORD_HUNT_POLL_MS)
+  }
+  const have = carried()
+  logEvent('jukebox', `hunt for ${name} ended: ${have ? `holding ${recordKey(have)}` : 'despawn window over, nothing found'}`)
+  return have
 }
 
 // Carries one disc from the pack back to the kitchen chest. Returns
@@ -17136,16 +17470,23 @@ registerCommand('deposit', (args, cmd) => {
 registerCommand('open_container', (args, cmd) => {
   const b = bot.blockAt(new Vec3(Number(args.x), Number(args.y), Number(args.z)))
   if (!b) return { ok: false, error: 'no block' }
+  const furnace = /furnace/.test(b.name)
   return withContainer(b, async (win) => {
     // Exclude player inventory (last 36 slots) — only report the container's own slots.
     const containerSlotCount = win.slots.length - 36
     const items = []
     for (let i = 0; i < containerSlotCount; i++) {
       const it = win.slots[i]
-      if (it) items.push({ slot: i, name: it.name, displayName: it.displayName, count: it.count })
+      if (it) items.push({ slot: i, name: it.name, displayName: it.displayName, count: it.count, type: it.type, metadata: it.metadata })
     }
-    return { ok: true, block: b.name, containerSize: containerSlotCount, items }
-  }).catch(e => ({ ok: false, error: e.message }))
+    const out = { ok: true, block: b.name, containerSize: containerSlotCount, items }
+    if (furnace) {
+      // Furnace slots: 0 input, 1 fuel, 2 output. Burn state arrives just after the window opens.
+      await sleep(400)
+      Object.assign(out, { burnTicksPerFuel: win.totalFuel, fuelLeft: win.fuel, progress: win.progress })
+    }
+    return out
+  }, { furnace }).catch(e => ({ ok: false, error: e.message }))
 })
 registerCommand('deposit_slot', (args, cmd) => {
   // Put a stack from the bot's inventory into a specific container slot.

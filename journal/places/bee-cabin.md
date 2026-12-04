@@ -105,7 +105,7 @@ raw potatoes she harvested at the farm and sailed over. This is the first step o
 - How: stand on the grass column at (-399.5, 66, 238.5), `equip` potato, then `place_block` on the top face of each tile at y 65.
   All 18 were confirmed by a `find_blocks potatoes` scan.
 - **Two furnaces, built by Dad the same morning:** (-407, 66, 239) and (-407, 66, 240), on the west wall beside the bed, facing east (metadata 5).
-  Plain `open_container` refuses them ("containerToOpen is neither a block nor an entity"); baking has to go through the bake routine's furnace path.
+  Plain `open_container` refused them until 2026-12-04 (see the update at the end); it opens furnaces now.
 - Still to do: "harvest + bake at the cabin" as a rung in the food ladder (the bake code is hard-wired to the farm kitchen).
 - **Rule (Dad, 2026-10-07): only birch goes in the furnaces.** Birch is `log` metadata 2. Birch trunks near the cove:
   (-425, 65–70, 267), (-436, 65–71, 263), (-409, 68–73, 261), (-451, 65–70, 276), (-455, 66–72, 266).
@@ -239,3 +239,19 @@ none at 00:42:58Z (day 59705, odd; 12.1 min after the 00:30 success). Even 8/8, 
 - **Storage:** nine cane make a **sugar cane block** (modded, item type 7966) on the cabin crafting
   table. Blocks go down the cabin chest column **left of the gold** (column 7), loose cane under them.
   Gold is column 8, charcoal column 9.
+
+## Update 2026-12-04 — sugar cane blocks are the furnace fuel (Dad, day 60818)
+- **Rule (Quesss):** cane blocks fuel both cabin furnaces instead of charcoal. The chest's cane
+  column always keeps its partial stack: when the chest holds **more than one full stack**, Roz takes
+  **one full stack** (64) for the fire, and only when a fuel slot needs it (empty, or cane under 16).
+  Charcoal is the fallback when there is no cane to spare. While cane is spare, no charcoal goes in;
+  a charcoal fuel slot burns down and takes cane on a later pass, and new charcoal goes to the chest
+  as blocks. Leftover pack cane goes back down column 7. (`furnaceChores`, `takeCaneFromChest`, `putCaneFuel`.)
+- **Measured:** a burning cane block reports **300 ticks** (same as a log): 1.5 items cooked per block.
+  Charcoal is 1600 ticks (8 items), so one charcoal ≈ 5.3 cane blocks ≈ 48 sugar cane.
+- **Seen when the rule started:** Dad had already loaded both fuel slots: north 64 cane (unlit, no
+  birch in), south 59 cane, lit, 23 potatoes in, 6 baked out. Chest column 7: 16 blocks + 2 loose cane.
+- **Fixed:** with cane in the south fuel slot, the old code counted zero fuel and stopped loading raw
+  potatoes. It now counts cane at 1.5 per block. `open_container` now opens furnaces too and reports
+  `type`, `burnTicksPerFuel`, `fuelLeft`, `progress` (the old "neither a block nor an entity" refusal is gone).
+- Not yet seen live: a chores pass that takes a stack from the chest (the chest has no spare yet).

@@ -11,6 +11,14 @@ Reverse-chronological. Raw observations land here first; canonical facts get pro
 
 ## Recent sessions
 
+### 2026-12-04 — helm at the bee cove; cane blocks become furnace fuel (day 60808–60818)
+- Start (17:28Z): bee cabin (-405.5, 66, 239.5), HP 20, food 20, deaths 0, day 60808 tick 2231. Keeper not running: the 14:59Z relaunch never resumed it after round 85, so Roz asked Dad in game instead of auto-resuming.
+- Bee-cabin auto-sleep took every night on its own (10 nights, all skipped with Private).
+- Quesss: cane blocks fuel the cabin furnaces instead of charcoal; keep the chest's partial stack, take a full stack when there is more than one. Built and loaded the same hour: [[../places/bee-cabin]] (update 2026-12-04).
+- Measured: a cane block burns 300 ticks (1.5 items); charcoal 1600. Found and fixed: cane in the south fuel slot stopped raw potatoes loading. `open_container` opens furnaces now.
+- Heath oddity: the cabin chest's "unknown" count read 321 at day 60793 and 69 now. Dad loaded 123+ cane blocks into the furnaces in between, which may account for some of it; not checked.
+- **"White Christmas" lost:** Dad found no bot or chest holding it. Roz's log showed Private ejected it at 07:16Z, failed the pickup, and the retry 10 s later marked it missing (10-min retries), so it despawned on the ground. Rule (Quesss): an unaccounted record is top priority, above sleep. Fix built and Roz restarted 19:37Z: [[../items/music-records]] (update 2026-12-04).
+
 ### 2026-12-03 (small hours) — helm at the bee cabin: third drop, a night watch, the eclipse, two discs gone (day 60605–60623)
 
 - **Third drop, 00:55:56Z:** the same 30 s client timeout and keepAliveError. The relaunch spawned at 00:56:42Z on the first try. To tell this machine's network from the server, a TCP probe to the server port went up right after (every 5 s, reporting only a failed or >1.5 s connect). **The probe stayed silent for over 3 h, and there were no more drops**, so it never got to watch one happen. The question is still open, and the probe is the instrument for next time.

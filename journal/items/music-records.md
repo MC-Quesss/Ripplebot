@@ -220,3 +220,27 @@ Defense (protecting the base from hostiles) also ranks above sleep and fire duty
 No fixed waits or caps ("five minutes, then give up" was rejected). So while a bot's disc is **on the ground**, auto-sleep holds (logged once as `holding bedtime`), a bot already in bed **gets up** (`bot.wake()`), fire duty holds (the duty is due), and the pickup retries every 10 s until the disc is in the chest, or until it is found nowhere (then the duty goes to *missing* and the hold lifts). A disc still **inside** the jukebox is safe and waits for morning as before. The "could not pick it up" line is said once per episode, not every retry.
 
 Not yet seen live. Each bot needs a pull and restart.
+
+## Update 2026-12-04: "White Christmas" lost on the ground, and the hunt
+
+**What happened (from Roz's log; Private's own log has the eject details):** Private put "White Christmas" (botania_gaia1) on at 07:12Z. The song ended at 07:15:30Z. At 07:16:46Z Private ejected it and **could not pick it up**. At 07:16:58Z the 10 s retry found the jukebox empty and nothing in the pack. That try took the `'nothing'` path, which **cleared `onGround` and marked the duty missing**. Missing meant a retry every 10 minutes, and none at night. A dropped item lasts 6000 ticks (five minutes at full server speed), so the disc despawned on the ground. Nobody saw where it lay or why the pickup failed. Dad noticed at day 60819 that no bot or chest held it.
+
+**Rule (Quesss, 2026-12-04):** a record that is not accounted for is **top priority, even above sleeping**.
+
+**Two causes found in the code:**
+1. **Dusk, from indoors** (Roz's own 00:19Z episode the same night, which Muse rescued): `runGoOutsideOnce` refuses after tick 11500, but it only says a "too late" line and returns. The duty walked as far as it could inside, clicked the jukebox from 7.7 blocks (every good eject in the log is 1.1–1.3), and `pathTo` never got out of the house to the disc.
+2. **Two routines, one body** (Private, 07:16Z): plant-ball housekeeping (`sustainHousekeep`, bench lock 07:16:23–53) is not a task, so `tryReturnRecord`'s `taskBusy()` gate let the record duty start in the middle of it.
+
+**Rules (Quesss):** a record not accounted for is top priority, above sleep. It can only be in four places: the chest, a pack, the ground or the jukebox. If it is not found in five minutes, stop looking, but it should always be found. A bot that picks one up by accident says so and returns it. A disc not in the chest and not playing or in the jukebox is cause for alarm.
+
+**Fix (`bot.js`, loaded on Roz 19:46Z; Muse and Private need the same code):**
+- **Eject only when it can be caught:** the bot must be outside (go-outside now skips the time check for the duty), within 3 blocks of the jukebox, and have a free slot. Otherwise the disc stays in the jukebox, where it is safe, and the duty tries later. A full pack puts one farm-leftover stack (seeds, wheat, …) into a free kitchen-chest slot that is no disc's home.
+- **One body:** the duty never starts while housekeeping (new `sustainHousekeepBusy` flag) or food safety is running.
+- **Hunt:** if the disc is in neither the jukebox nor a pack, `huntDroppedRecord` runs inside the same task. It walks to any disc it sees within 32 blocks, goes back outside if it is indoors, makes room if the pack is full, and logs where it saw the disc. It never lets go before the despawn window ends (6000 ticks from when the disc was first known to be out).
+- **After five minutes:** one more look in the chest. Then it raises an ALARM in chat, closes the duty and **stops looking**. A saved "missing" duty is dropped on load.
+- **Accidental pickup:** a disc in a pack that the bot is not carrying for its own play or duty is announced ("I picked up … by accident") and taken to the chest. A bot hunting that disc hears the line and hands the job over.
+- **Chest audit:** every look in the kitchen chest checks both festive discs. Each must be in the chest, in a pack, playing or in the jukebox (the jukebox accounts for one disc only). Otherwise there is an alarm, at most once per disc per half hour.
+- **What a bot can see:** the jukebox block shows only whether a disc is in it, not which disc, and only when the bot is close enough to have it loaded. A bot used to remember an announced "Now playing" as still in the jukebox until its own code cleared it, so Muse and Private insisted on a disc that was gone. Now the voice context reads the block (empty / a disc / can't see it), and a heard song is forgotten as soon as the jukebox is seen empty.
+- Side fix: the cabin table's craft waits up to 1.5 s for its output, not one check at 250 ms. First pass after the restart crafted 8 cane blocks (19:47Z).
+
+Not yet seen live (Roz is at the bee cove, away from the jukebox).
