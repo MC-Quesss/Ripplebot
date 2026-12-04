@@ -72,6 +72,7 @@ trailing core — `* Roz glances north — all golden. (.c n)`. One core per lin
 | `.b` / `.f` | bench lock claim / release (60s TTL, tie-break on crossed claims) |
 | `.k` / `.l` | **hopper lock** claim / release (4 min TTL) — one bot feeds at a time, HARD invariant |
 | `.h` / `.i` | **hive lock** claim / release (3 min TTL, 2026-10-24) — one Nueve Reinas bee round at a time; a release resets every keeper's 5-min bee timer |
+| `.v` / `.y` | **jukebox lock** claim / release (2 min TTL) — held from taking a disc out of the chest until the jukebox has it. Harvest music and the tree moment only try once (lock held or a crossed claim lost = no music this time); a request from a player waits its turn. A disc the jukebox bounces goes straight back to the chest |
 | `.d` / `.e` / `.g` | RPS challenge / accept / at-the-spot-ready — challenge and accept are DISTINCT codes (when both were `.d`, stray acceptances after aborted matches read as fresh challenges and two bots ping-ponged phantom games forever; observed live 2026-07-03) |
 | `.t<round> @<tick>` | RPS chant: round + reveal tick on the shared server clock |
 | `shoots rock (.t<round>)` | round-tagged throw |

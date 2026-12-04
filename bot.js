@@ -228,6 +228,24 @@ const bot = mineflayer.createBot({ ...clientOpts, client })
 bot.loadPlugin(pathfinder)
 bot.loadPlugin(autoEat)
 
+// Every chest the bot opens is a look inside it: its contents go to the heath
+// ledger when the window closes, whichever routine opened it. A label set on
+// the window (withContainer) names it.
+bot.once('spawn', () => {
+  const openContainerRaw = bot.openContainer
+  const openAndRecord = async (target, ...rest) => {
+    const win = await openContainerRaw(target, ...rest)
+    if (target && typeof target.getProperties === 'function' && /chest/.test(target.name || '')) {
+      win.once('close', () => {
+        try { heathRecordContainer(target, win, win.heathLabel || null) } catch (e) { logEvent('heath', `container record failed: ${e.message}`) }
+      })
+    }
+    return win
+  }
+  bot.openContainer = openAndRecord
+  bot.openChest = openAndRecord
+})
+
 // Custom web view + control bar at http://localhost:3007. We own the page and
 // the render loop (instead of prismarine-viewer's bundled `mineflayer` helper)
 // so the page can carry buttons that drive the bot and a live camera toggle.
@@ -2607,6 +2625,12 @@ async function takeOffApiaristSuit () {
   const off = []
   for (const [dest, slot] of Object.entries(ARMOR_SLOT)) {
     if (!isApiaristPiece(bot.inventory.slots[slot])) continue
+    // mineflayer's unequip drops the piece on the ground when the pack has no
+    // empty slot. A piece with nowhere to go stays worn.
+    if (bot.inventory.emptySlotCount() === 0) {
+      logEvent('bees', `pack is full: leaving the apiarist ${dest} piece on`)
+      continue
+    }
     for (let attempt = 1; attempt <= 2; attempt++) {
       try { await bot.unequip(dest); off.push(dest); break } catch (e) {
         if (attempt === 2) logEvent('bees', `could not take off the apiarist ${dest} piece: ${e.message}`)
@@ -2660,6 +2684,7 @@ async function openContainerAt (target, { furnace = false, expect = null, label 
 }
 async function withContainer (target, fn, opts = {}) {
   const win = await openContainerAt(target, opts)
+  if (opts.label) win.heathLabel = opts.label
   try { return await fn(win) } finally {
     try { await emptyCursor(win) } catch (_) {}
     try { heathRecordContainer(target, win, opts.label) } catch (e) { logEvent('heath', `container record failed: ${e.message}`) }
@@ -6477,15 +6502,20 @@ function heathRecordContainer (target, win, label = null) {
   if (!pos || typeof pos.x !== 'number') return
   const slots = win.slots.slice(0, win.slots.length - 36)
   const totals = new Map()
+  const discs = []
   let free = 0
   for (const it of slots) {
     if (!it) { free++; continue }
-    const name = it.displayName || it.name || `item ${it.type}`
+    // Discs are listed by title on their own: one disc would rarely make the
+    // six biggest stacks.
+    if (isRecordItem(it)) { discs.push(recordInfo(recordKey(it)).title); continue }
+    const name = knownItemName(it) || it.displayName || it.name || `item ${it.type}`
     totals.set(name, (totals.get(name) || 0) + it.count)
   }
   const items = [...totals.entries()].sort((a, c) => c[1] - a[1])
   const shown = items.slice(0, 6).map(([n, c]) => `${c} ${n}`)
   if (items.length > 6) shown.push(`${items.length - 6} other kinds`)
+  if (discs.length) shown.push(`discs: ${discs.join(', ')}`)
   const near = KNOWN_PLACES
     .map(k => ({ k, d: Math.hypot(k.x - pos.x, k.z - pos.z) }))
     .sort((a, c) => a.d - c.d)[0]
@@ -6567,7 +6597,12 @@ function buildExpressiveContext (situation) {
   // you running?" or "do you keep a journal?" get truthful in-voice answers
   // instead of confabulation.
   parts.push(`About yourself: your voice and chat-understanding currently run in "${brainMode}" brain mode (local = your own small model on the farm; claude = a large cloud model for chat while the small model handles idle voice; claude-super = the large cloud model does everything, including your idle voice and diary; claude-private = the large cloud model, and you only speak when spoken to; remote = driven by an outside operator; helm = the operator is directly at the controls, all autonomous behaviors off). The farm keeps a journal — a shared vault of notes on places, procedures, recipes, and observations that the operator maintains — and you write your own diary entry in it each night at bedtime. You may talk about your brain mode, the journal, and your diary plainly when asked.`)
-  const inv = (bot.inventory?.items() || []).sort((a, b) => b.count - a.count).slice(0, 5).map(i => `${i.count}× ${itemLabel(i)}`)
+  // The five biggest stacks, plus every disc: a disc is a single item and
+  // would never make the top five by count.
+  const packItems = (bot.inventory?.items() || []).sort((a, b) => b.count - a.count)
+  const invItems = packItems.slice(0, 5)
+  for (const it of packItems.slice(5)) if (isRecordItem(it)) invItems.push(it)
+  const inv = invItems.map(i => `${i.count}× ${itemLabel(i)}`)
   parts.push(inv.length ? `Carrying: ${inv.join(', ')}.` : 'Your pockets are empty.')
   if (activeTask.name) parts.push(`You are in the middle of: ${activeTask.name}.`)
   const musicEntries = Object.entries(musicMemory).filter(([, m]) => m.timesHeard > 0)
@@ -8816,6 +8851,9 @@ const COFFEE_JOIN_WINDOW_MS = 3000 // join a rival's claim only while it is this
 const COFFEE_LOSE_BACKOFF_MS = 5 * 60_000
 const COFFEE_RPS_SPOTS = [{ x: -288, y: 63, z: 573 }, { x: -288, y: 63, z: 575 }] // both on the coffee path
 let coffeeContest = null // { rival } while our claim's contest window is open
+// Jukebox lock (.v/.y): held from taking a disc out of the chest until the
+// jukebox has it (see runPlayRecord).
+const jukeboxLock = makeChatLock('jukebox', '.v', '.y', 2 * 60_000)
 
 // A rival's .o. Inside our own contest window it is a crossed claim (RPS);
 // otherwise it is an ordinary claim and the coffee is theirs until .u.
@@ -8878,6 +8916,21 @@ async function acquireChatLock (lock) {
     logEvent(`${lock.label}-lock`, `lost claim tie-break to ${lock.holder} — backing off`)
     await sleep(1000 + Math.random() * 2000)
   }
+}
+
+// Claims the lock only if it is free right now. A crossed claim is settled as
+// in acquireChatLock; the loser backs off and gets false instead of waiting.
+async function tryAcquireChatLock (lock) {
+  if (!lockIsFree(lock)) return false
+  lock.holder = myFireName()
+  lock.at = Date.now()
+  chatCore(null, lock.claimCode)
+  logEvent(`${lock.label}-lock`, 'claimed')
+  await sleep(1600 + Math.random() * 600) // collision window
+  if (lock.holder === myFireName()) return true
+  chatCore(null, lock.releaseCode)
+  logEvent(`${lock.label}-lock`, `lost claim tie-break to ${lock.holder} — backing off`)
+  return false
 }
 
 function releaseChatLock (lock) {
@@ -9124,6 +9177,8 @@ function trackFireCoordination (username, message) {
   if (code === 'i') { trackLockRelease(hiveLock, name, username); nextReinasRoundAt = Date.now() + BEE_ROUND_MS; return }
   if (code === 'o') { trackCoffeeClaim(name, username); return }
   if (code === 'u') { trackLockRelease(coffeeLock, name, username); return }
+  if (code === 'v') { trackLockClaim(jukeboxLock, name, username); return }
+  if (code === 'y') { trackLockRelease(jukeboxLock, name, username); return }
   if (code === 'j') {
     // .j is ONLY a fun challenge now; acceptance is .m (mirrors the .d/.e fix
     // that killed the duty-RPS echo chamber). If we're already challenging when
@@ -10184,6 +10239,38 @@ async function walkLeg (yaw, axis, target, direction, maxMs = 5000) {
 function coffeeChestFull (slots) {
   return slots.every(s => s && !(s.type === COFFEE_BEAN_TYPE && s.count < 64))
 }
+// Walks to a chest, opens it and closes it again without touching a slot.
+// Opening it is what refreshes the heath entry for that chest. Looking takes
+// nothing out, so no chat lock: any number of bots may look at once.
+async function runLookInChest ({ chest = 'kitchen' } = {}) {
+  const which = chest === 'coffee' ? 'coffee' : 'kitchen'
+  if (distanceFromHome() > HOME_RADIUS) { say(`I am too far from the ${which} chest to look in it.`); return { ok: false, error: 'too far' } }
+  if (which === 'coffee' && (!bot.time?.isDay || isBedtime())) { say('The coffee chest is outside. I will look in the morning.'); return { ok: false, error: 'night' } }
+  const task = beginTask('look_in_chest', which, { busyLine: (cur) => `I am busy with ${String(cur).replace(/_/g, ' ')}. I will look after.` })
+  if (!task.allowed) return task.busyReply
+  try {
+    let target
+    if (which === 'coffee') {
+      if (insideHouse()) await runGoOutside('coffee')
+      if (insideHouse()) { say('I could not get outside to the coffee chest.'); return { ok: false, error: 'still inside' } }
+      await pathTo({ x: -288, y: 63, z: 573 }, 1, 8000)
+      target = COFFEE_CHEST
+    } else {
+      await ensureInsideHouse()
+      await pathTo(HARVEST_WAYPOINTS.chest_approach, 1, 12000)
+      target = KITCHEN_CHEST
+    }
+    if (task.myGen !== abortGen) return { ok: false, error: 'aborted' }
+    const slots = await peekContainer(target, { label: `${which} chest` })
+    const used = slots.filter(Boolean).length
+    logEvent('heath', `looked in the ${which} chest: ${used} of ${slots.length} slots in use`)
+    say(`Looked in the ${which} chest just now. Noted.`)
+    return { ok: true, chest: which, used, slots: slots.length }
+  } finally {
+    task.end()
+  }
+}
+
 async function runHarvestCoffee ({ user, auto = false } = {}) {
   const task = beginTask('harvest_coffee', null, { busyLine: auto ? null : BUSY_LINE })
   if (!task.allowed) return 'busy'
@@ -10975,27 +11062,40 @@ async function tryFoodSafety () {
     const win = await openChest()
     let pulled = 0
     let pulledName = ''
+    let chestFood = 0
+    let withdrawError = null
     try {
       const containerSize = win.slots.length - 36
+      for (let s = 0; s < containerSize; s++) {
+        const it = win.slots[s]
+        if (it && (it.name === 'baked_potato' || it.name === 'bread')) chestFood += it.count
+      }
       for (let s = 0; s < containerSize && pulled < 32; s++) {
         const it = win.slots[s]
         if (it && it.name === 'baked_potato' && it.count > 0) {
           const take = Math.min(it.count, 32 - pulled)
-          try { await win.withdraw(it.type, it.metadata, take); pulled += take; pulledName = 'baked_potato' } catch (_) { break }
+          try { await win.withdraw(it.type, it.metadata, take); pulled += take; pulledName = 'baked_potato' } catch (e) { withdrawError = e; break }
         }
       }
-      if (pulled === 0 && bot.health < 20) {
+      if (pulled === 0 && bot.health < 20 && !withdrawError) {
         for (let s = 0; s < containerSize && pulled < 16; s++) {
           const it = win.slots[s]
           if (it && it.name === 'bread' && it.count > 0) {
             const take = Math.min(it.count, 16 - pulled)
-            try { await win.withdraw(it.type, it.metadata, take); pulled += take; pulledName = 'bread' } catch (_) { break }
+            try { await win.withdraw(it.type, it.metadata, take); pulled += take; pulledName = 'bread' } catch (e) { withdrawError = e; break }
           }
         }
       }
     } finally { win.close() }
     if (pulled === 0) {
-      logEvent('food-safety', 'no food in chest — trying field harvest')
+      // mineflayer's withdraw throws when the pack has no empty slot, even
+      // with food sitting in the chest: report that instead of an empty chest.
+      if (withdrawError) {
+        const full = bot.inventory.emptySlotCount() === 0
+        logEvent('food-safety', `chest has ${chestFood} food but the withdraw failed${full ? ' (pack is full)' : ''}: ${withdrawError.message} — trying field harvest`)
+      } else {
+        logEvent('food-safety', `no food taken from chest (${chestFood} food seen) — trying field harvest`)
+      }
       await tryFoodSafetyFieldHarvest()
       return
     }
@@ -13581,7 +13681,7 @@ async function festiveHarvestMusicStart (myGen) {
   const pick = festiveMood()
   logEvent('music', `festive harvest music: "${pick.info.title}" (${pick.mood})`)
   try {
-    await runPlayRecord({ title: pick.info.title })
+    await runPlayRecord({ title: pick.info.title, wait: false })
   } catch (e) {
     logEvent('music', `festive harvest music failed: ${e.message}`)
     return null
@@ -13614,7 +13714,7 @@ async function tryChristmasTreeMoment () {
   lastFestiveTreeRecordAt = Date.now()
   logEvent('music', `christmas tree: putting on "${pick.info.title}" (${pick.mood})`)
   ;(async () => {
-    try { await runPlayRecord({ title: pick.info.title }) }
+    try { await runPlayRecord({ title: pick.info.title, wait: false }) }
     catch (e) { logEvent('music', `christmas tree record failed: ${e.message}`) }
     finally { task.end() }
   })()
@@ -13710,10 +13810,34 @@ async function collectNearbyItemDrops (center, radius = 6, timeoutMs = 12000) {
     await sleep(400)
   }
 }
-async function runPlayRecord ({ title, color } = {}) {
+// The jukebox lock (.v/.y) is held from taking a disc out of the chest until
+// the jukebox has it, so two bots never carry discs to it at once. With
+// wait=false a lock already held, or a crossed claim lost, means no music
+// this time.
+async function runPlayRecord ({ title, color, wait = true } = {}) {
   const wanted = findRecordName({ title, color })
   if ((title || color) && !wanted) {
     say(`I don't know that disc. Our collection: ${Object.values(RECORD_INFO).map(r => r.title).join(', ')}.`)
+    return
+  }
+  if (wait) {
+    await acquireChatLock(jukeboxLock)
+  } else if (!(await tryAcquireChatLock(jukeboxLock))) {
+    logEvent('music', `jukebox lock held by ${jukeboxLock.holder || 'another bot'} — skipping the music`)
+    say('Someone else is at the jukebox. No music from me this time.')
+    return
+  }
+  try {
+    await playRecordUnderLock(wanted)
+  } finally {
+    releaseChatLock(jukeboxLock)
+  }
+}
+
+async function playRecordUnderLock (wanted) {
+  // A song another bot announced is still on its countdown.
+  if (nowPlayingRecord && !nowPlayingMine && nowPlayingEndsAt && Date.now() < nowPlayingEndsAt) {
+    say(`The jukebox is already playing "${recordInfo(nowPlayingRecord).title}".`)
     return
   }
   // This bot is the DJ from the moment the request comes in, not just when
@@ -13782,9 +13906,11 @@ async function runPlayRecord ({ title, color } = {}) {
 
   const stillHas = bot.inventory.items().some(i => recordKey(i) === recordName)
   if (stillHas) {
-    say("The jukebox didn't take the record.")
-    logEvent('jukebox', 'play failed — record still in inventory')
+    say("The jukebox didn't take the record. Putting it back in the chest.")
+    logEvent('jukebox', `play failed — ${recordName} still in inventory; returning it to the chest`)
     clearNowPlaying()
+    const r = await returnRecordToChest(recordName)
+    if (r !== 'returned') logEvent('jukebox', `bounced ${recordName} not returned: ${r}`)
   } else {
     const info = recordInfo(recordName)
     startNowPlaying(recordName, { mine: true })
@@ -13860,6 +13986,12 @@ async function runStopRecord () {
     return 'nothing'
   }
 
+  return await returnRecordToChest(recordKey(record))
+}
+
+// Carries one disc from the pack back to the kitchen chest. Returns
+// 'returned', 'unconfirmed', 'chest_full' or 'lost'.
+async function returnRecordToChest (recordName) {
   await ensureInsideHouse()
   await pathTo(HARVEST_WAYPOINTS.chest_approach, 1, 12000)
   const chestBlock = blockAtPos(KITCHEN_CHEST)
@@ -13869,15 +14001,13 @@ async function runStopRecord () {
 
   let srcSlot = -1
   for (let j = containerSlotCount; j < win.slots.length; j++) {
-    const it = win.slots[j]
-    if (isRecordItem(it)) { srcSlot = j; break }
+    if (recordKey(win.slots[j]) === recordName) { srcSlot = j; break }
   }
   if (srcSlot < 0) { win.close(); say('Lost the record somehow.'); return 'lost' }
 
   // Each record goes back to its own assigned slot. If that slot is taken, it
   // goes to an empty slot that is no other disc's home, so every disc's place
   // stays free for it.
-  const recordName = recordKey(record)
   const homeSlot = RECORD_HOME_SLOTS[recordName]
   const homes = new Set(Object.values(RECORD_HOME_SLOTS))
   let destSlot = (homeSlot != null && homeSlot < containerSlotCount && !win.slots[homeSlot]) ? homeSlot : -1
@@ -14300,10 +14430,10 @@ const CHAT_HANDLERS = [
     pattern: /\b(what (do you have|you got)|whatcha got|what('?s| is) in (your|the) (pockets|inventory|bag|bags)|(check|show me) (your )?(pockets|inventory)|inventory|inv)\b/i,
     handler: (_user) => {
       sendEmote('think')
-      const items = (bot.inventory?.items() || [])
-        .sort((a, b) => b.count - a.count)
-        .slice(0, 3)
-        .map(i => `${i.count}× ${itemLabel(i)}`)
+      const packItems = (bot.inventory?.items() || []).sort((a, b) => b.count - a.count)
+      const shown = packItems.slice(0, 3)
+      for (const it of packItems.slice(3)) if (isRecordItem(it)) shown.push(it)
+      const items = shown.map(i => `${i.count}× ${itemLabel(i)}`)
       if (!items.length) say(pickLine(withPersonaSlot(INVENTORY_EMPTY, 'inventoryEmpty')))
       else say(pickLine(withPersonaSlot(INVENTORY_LINES, 'inventory'), { items: items.join(', ') }))
     },
@@ -14635,6 +14765,10 @@ const CHAT_INTENTS = {
       if (nearCabin() || insideCabinBedroom()) return cabinEnterBedroom()
       return (async () => { if (inPen()) await runLeavePen(); await runGoInside() })()
     },
+  },
+  look_in_chest: {
+    hint: 'walk over to a chest and look inside WITHOUT taking or putting anything, so you know what is in it now; args.chest one of kitchen|coffee (default kitchen). Use when asked to check, peek or look in a chest, or when someone asks what is in a chest and your Heath reading of it is old or missing',
+    run: (user, args) => runLookInChest({ chest: args.chest }),
   },
   enter_pen: { hint: 'go into the sheep pen / visit the sheep', run: () => { abortGen++; return runEnterPen() } },
   leave_pen: { hint: 'leave the sheep pen', run: () => { abortGen++; return runLeavePen() } },
@@ -16685,6 +16819,9 @@ registerCommand('heath', (args, cmd) => {
   // validity window. `text` is the block the voice context reads.
   return { ok: true, entries: heathSnapshot(), text: describeHeath() }
 })
+// Walk to the kitchen (default) or coffee chest and look inside without
+// touching anything; the look refreshes that chest's heath entry.
+registerCommand('look_in_chest', (args, cmd) => runLookInChest({ chest: args.chest }))
 registerCommand('deaths', (args, cmd) => {
   return { ok: true, count: deathCount }
 })
