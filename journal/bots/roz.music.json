@@ -146,58 +146,58 @@
     ]
   },
   "botania_gaia1": {
-    "timesHeard": 84,
-    "lastHeardDay": 60834,
-    "lastHeardAt": "2026-12-04T22:16:28.289Z",
+    "timesHeard": 109,
+    "lastHeardDay": 60882,
+    "lastHeardAt": "2026-12-05T06:38:17.374Z",
     "notes": [],
     "memories": [
       {
-        "day": 60748,
-        "snap": "dawn; put on by someone else"
+        "day": 60872,
+        "snap": "daytime; during bee_round; put on by someone else"
       },
       {
-        "day": 60821,
+        "day": 60875,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 60822,
+        "day": 60876,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 60824,
-        "snap": "dawn; put on by someone else"
+        "day": 60879,
+        "snap": "daytime; during bee_round; put on by someone else"
       },
       {
-        "day": 60834,
-        "snap": "dusk; put on by someone else"
+        "day": 60882,
+        "snap": "daytime; during bee_round; put on by someone else"
       }
     ]
   },
   "botania_gaia2": {
-    "timesHeard": 85,
-    "lastHeardDay": 60832,
-    "lastHeardAt": "2026-12-04T21:52:17.410Z",
+    "timesHeard": 97,
+    "lastHeardDay": 60882,
+    "lastHeardAt": "2026-12-05T06:35:38.650Z",
     "notes": [],
     "memories": [
       {
-        "day": 60825,
-        "snap": "daytime; during bee_round; put on by someone else"
-      },
-      {
-        "day": 60828,
+        "day": 60868,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 60828,
+        "day": 60873,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 60831,
+        "day": 60873,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 60878,
         "snap": "dusk; put on by someone else"
       },
       {
-        "day": 60832,
-        "snap": "daytime; during library_wander; put on by someone else"
+        "day": 60882,
+        "snap": "dawn; put on by someone else"
       }
     ]
   }

@@ -2446,6 +2446,25 @@ function taskBusy () {
 // so a task that was stopped and replaced can't clear its successor.
 // busyLine: chat line (or fn of the current task name) said when refused.
 const BUSY_LINE = (current) => `Busy with ${current} — one thing at a time.`
+
+// A new order from a person replaces the task in hand: asking for something
+// else already means "stop what you are doing", so the current task is put
+// down here rather than the bot asking to be told to stop. A voyage is the
+// exception: dropped at sea it leaves her in a boat. Resolves to null when
+// the way is clear, or to a line to say when it is not.
+const ORDER_KEEPS_TASKS = new Set(['voyage'])
+async function yieldTaskForOrder (order) {
+  if (!taskBusy()) return null
+  const current = activeTask.name
+  if (ORDER_KEEPS_TASKS.has(current)) return `I am on the water just now. Ask me again when I land.`
+  logEvent('task', `${current} put down for a new order: ${order}`)
+  abortGen++
+  bot.pathfinder.setGoal(null)
+  clearControlStates()
+  const until = Date.now() + 8000
+  while (taskBusy() && Date.now() < until) await sleep(100)
+  return taskBusy() ? `I could not put down ${String(current).replace(/_/g, ' ')}. Say stop, then ask again.` : null
+}
 function beginTask (name, detail = null, { busyLine = null } = {}) {
   const gate = startTask(name, detail)
   if (!gate.allowed) {
@@ -5416,7 +5435,10 @@ async function furnaceChores () {
     const canCook = fuelSmelts(f.fuelItem()) + ((f.fuel || 0) > 0 ? 8 : 0) - (inp?.count || 0)
     const spare = countItem('potato') - BEE_SEED_POTATOES
     const raw = packItem('potato')
-    if (raw && (!inp || inp.name === 'potato')) {
+    // Same stock rule as the patch: with the chest well stocked (or its
+    // count not yet read), raw potatoes stay raw and no fuel is spent on them.
+    const chestStocked = beeChores.chestBaked == null || beeChores.chestBaked >= BEE_CHEST_BAKED_ENOUGH
+    if (raw && !chestStocked && (!inp || inp.name === 'potato')) {
       const n = Math.min(spare, 64 - (inp?.count || 0), canCook)
       if (n > 0) { await chestMove('putInput', () => f.putInput(raw.type, 0, n)); notes.push(`${n} raw potatoes in`) }
     }
@@ -6449,6 +6471,42 @@ function rememberRecentChat (username, message) {
   lastChatActivityAt = Date.now()
   recentChat.push(`<${username}> ${message}`)
   if (recentChat.length > 8) recentChat.shift()
+}
+
+// Server console lines arrive in bursts (a flood of "Killed Skeleton]" after
+// an admin command). Each burst is folded into one summary once the console
+// has been quiet for a few seconds. Most bursts pass in silence; at most one
+// per cooldown, and then only by chance, is handed to the router as a single
+// line, where the usual relevance gate still decides whether to speak.
+const SERVER_CONSOLE_RE = /^\[?(server|console|rcon)\]?$/i
+const SERVER_BURST_QUIET_MS = 5_000
+const SERVER_REMARK_CHANCE = 0.25
+const SERVER_REMARK_COOLDOWN_MS = 60 * 60_000
+const SERVER_SUMMARY_MAX_CHARS = 300
+let serverBurst = null // { username, lines: Map(text -> count), timer }
+let lastServerRemarkAt = 0
+function noteServerConsoleLine (username, message) {
+  logEvent('chat', `<${username}> ${message}`)
+  if (!serverBurst) serverBurst = { username, lines: new Map(), timer: null }
+  const text = String(message).replace(/\]\s*$/, '').trim()
+  serverBurst.lines.set(text, (serverBurst.lines.get(text) || 0) + 1)
+  clearTimeout(serverBurst.timer)
+  serverBurst.timer = setTimeout(endServerBurst, SERVER_BURST_QUIET_MS)
+}
+function endServerBurst () {
+  const burst = serverBurst
+  serverBurst = null
+  if (!burst) return
+  const counts = [...burst.lines]
+  const total = counts.reduce((sum, [, n]) => sum + n, 0)
+  const now = Date.now()
+  const remark = now - lastServerRemarkAt >= SERVER_REMARK_COOLDOWN_MS && Math.random() < SERVER_REMARK_CHANCE
+  logEvent('chat-router', `server console burst of ${total} line${total === 1 ? '' : 's'}: ${remark ? 'offered to the router' : 'passed in silence'}`)
+  if (!remark) return
+  lastServerRemarkAt = now
+  const summary = counts.map(([t, n]) => n > 1 ? `${t} (x${n})` : t).join('; ').slice(0, SERVER_SUMMARY_MAX_CHARS)
+  rememberRecentChat(burst.username, summary)
+  routeChat(burst.username, summary, { namedMe: false, fromBot: false }).catch(e => logEvent('chat-router', `error: ${e.message}`))
 }
 
 function describeTimeOfDay () {
@@ -9125,7 +9183,15 @@ function trackFireCoordination (username, message) {
         }
         if (sustainState.role === 'supervise') {
           scheduleFirePromotion()
-        } else if (activeFireClaims().size === 0) {
+        } else if (had && sustainState.role !== 'solo') {
+          // A wheat field the leaver kept has no keeper now, and no wellness
+          // check watches an unclaimed field: a remaining keeper takes it on
+          // as an extra duty (alphabetical tie-break if two reach for it).
+          for (const field of had.fields) {
+            if (field === 'north' || field === 'south') scheduleOrphanAbsorb(field)
+          }
+        }
+        if (sustainState.role !== 'supervise' && activeFireClaims().size === 0) {
           setTimeout(() => {
             if (sustainState.active && sustainState.role !== 'solo' && activeFireClaims().size === 0) {
               logEvent('sustain', 'only keeper remaining — expanding to solo coverage')
@@ -13946,6 +14012,13 @@ async function festiveHarvestMusicStart (myGen) {
 
   // The song is over but the disc is still out: put it away, then the new one.
   if (recordDutyBlocksMusic() || boxHasDisc()) {
+    // Ejecting is a jukebox visit like any other: only the lock holder does it,
+    // so two bots never pull the same disc and one of them hunts for a ghost.
+    if (!(await tryAcquireChatLock(jukeboxLock))) {
+      logEvent('music', `festive harvest music: jukebox lock held by ${jukeboxLock.holder || 'another bot'} — leaving the old disc to them`)
+      say('Someone else is at the jukebox. No music from me this time.')
+      return null
+    }
     const held = recordDutyBlocksMusic() ? recordInfo(recordDuty.record).title : (nowPlayingRecord ? recordInfo(nowPlayingRecord).title : null)
     logEvent('music', `festive harvest music: ${held ? `"${held}"` : 'a disc'} is still in the jukebox — putting it back first`)
     say(held ? `"${held}" is still in the jukebox. Putting it back first.` : 'There is a disc in the jukebox. Putting it back first.')
@@ -13954,6 +14027,8 @@ async function festiveHarvestMusicStart (myGen) {
       else await runStopRecord()
     } catch (e) {
       logEvent('music', `festive harvest music: put-back failed: ${e.message}`)
+    } finally {
+      releaseChatLock(jukeboxLock)
     }
     if (myGen !== abortGen) return null
     if (boxHasDisc() || recordDutyBlocksMusic()) {
@@ -14233,14 +14308,27 @@ async function playRecordUnderLock (wanted) {
   }
 }
 
+// True while another bot's announced song, a different disc from `name`, is
+// still on its countdown: the disc in the jukebox is that song, not `name`.
+function otherSongPlaying (name) {
+  return !!nowPlayingRecord && nowPlayingRecord !== name && !nowPlayingMine &&
+    !!nowPlayingEndsAt && Date.now() < nowPlayingEndsAt
+}
+
 async function runStopRecord () {
   const jb = bot.blockAt(new Vec3(JUKEBOX.x, JUKEBOX.y, JUKEBOX.z))
-  const boxHasRecord = !!(jb && jb.name === 'jukebox' && jb.metadata === 1)
+  const discInBox = !!(jb && jb.name === 'jukebox' && jb.metadata === 1)
   let record = bot.inventory.items().find(isRecordItem)
 
   // Jukebox empty but we were tracking a disc in it — someone else pulled it.
   // Stop tracking so the auto-return doesn't keep coming back for a ghost.
-  if (!boxHasRecord && nowPlayingRecord) clearNowPlaying()
+  if (!discInBox && nowPlayingRecord) clearNowPlaying()
+
+  // A record duty hunts its own disc. Another bot's song playing on a
+  // different disc is left alone: that disc is not the one being hunted.
+  const leaveOtherSong = discInBox && !!recordDuty && otherSongPlaying(recordDuty.record)
+  if (leaveOtherSong) logEvent('jukebox', `leaving "${recordInfo(nowPlayingRecord).title}" playing: the duty disc is "${recordInfo(recordDuty.record).title}"`)
+  const boxHasRecord = discInBox && !leaveOtherSong
 
   if (boxHasRecord) {
     // The disc only leaves the jukebox with the bot outside, standing next to
@@ -14341,7 +14429,7 @@ async function huntDroppedRecord (name, since) {
     const have = carried()
     if (have) { logEvent('jukebox', `hunt: picked up ${recordKey(have)}`); return have }
     const jb = bot.blockAt(jbVec)
-    if (jb && jb.name === 'jukebox' && jb.metadata === 1) {
+    if (jb && jb.name === 'jukebox' && jb.metadata === 1 && !otherSongPlaying(name)) {
       logEvent('jukebox', 'hunt: the jukebox holds a disc again — ejecting on the next try')
       return null
     }
@@ -14554,7 +14642,7 @@ const CHAT_HANDLERS = [
     // reinas" stops it. Before stop_bees/tend_bees so the name wins.
     name: 'nueve_reinas',
     pattern: /\bnueve\s+reinas\b/i,
-    handler: (_user, msg) => {
+    handler: async (_user, msg) => {
       // A question about the routine is not an order (2026-10-24: "is it
       // possible for tending the nueve reinas to be part of keep the fire going?").
       if (/\?\s*$/.test(msg || '')) { logEvent('reinas', 'question about the routine, not an order: no action'); return }
@@ -14565,7 +14653,8 @@ const CHAT_HANDLERS = [
       }
       if (reinasState.active) { say('I am already keeping the Nueve Reinas.'); return }
       if (sustainState.active) { say('The Nueve Reinas are part of keeping the fire going now. I tend them between the wheat and the potatoes.'); return }
-      if (taskBusy()) { say(`I am in the middle of ${activeTask.name} — tell me to stop first.`); return }
+      const refusal = await yieldTaskForOrder('nueve reinas')
+      if (refusal) { say(refusal); return }
       const r = startReinas()
       say(r.ok ? 'Nueve Reinas. Checking the queens now, and every few minutes until you say stop.' : `I cannot keep the Nueve Reinas from here — ${r.error}.`)
     },
@@ -14588,12 +14677,20 @@ const CHAT_HANDLERS = [
     // the cove route, the bee dock, or the cross itself — see runBeeVoyage.
     name: 'tend_bees',
     pattern: /\b(?:tend|keep|look\s+after|care\s+for|go\s+to|back\s+to)\b[^.!?]{0,20}\bbees\b/i,
-    handler: (user) => {
+    handler: async (user) => {
       if (beeState.active) { say('I am already tending the bees.'); return }
-      if (taskBusy()) { say(`I am in the middle of ${activeTask.name} — tell me to stop first.`); return }
       const where = beeVoyageWhere()
       if (where === 'unknown') { say('I do not know the way to the bees from here. Bring me to the farm or the cove first.'); return }
       if (beeVoyageTooLate(where)) { say('Too late in the day for the cove — the trip would land in the dark. Ask me at first light.'); return }
+      const refusal = await yieldTaskForOrder('tend the bees')
+      if (refusal) { say(refusal); return }
+      // The bees are a posting, not an errand: fire duty is handed back to
+      // the crew rather than paused until she returns.
+      if (sustainState.active) {
+        sustainState.active = false
+        announceFireStandDown()
+        logEvent('sustain', 'stopped: sent to tend the bees')
+      }
       abortGen++
       followTarget = null; followEntity = null; followChainPos = 0
       sustainPause('bee_voyage')
@@ -14636,8 +14733,9 @@ const CHAT_HANDLERS = [
     // journal/procedures/farm-to-igloo.md
     name: 'walk_to_igloo',
     pattern: /\b(?:go|goto|walk|head|travel|journey|hike|run|set\s*off|make\s+your\s+way)\b[^.!?]{0,30}\bigloo\b/i,
-    handler: (user) => {
-      if (taskBusy()) { say(`I am in the middle of ${activeTask.name} — tell me to stop first.`); return }
+    handler: async (user) => {
+      const refusal = await yieldTaskForOrder('walk to the igloo')
+      if (refusal) { say(refusal); return }
       abortGen++
       followTarget = null; followEntity = null; followChainPos = 0
       sustainPause('walk_route')
@@ -14656,10 +14754,11 @@ const CHAT_HANDLERS = [
     // Must mention "home" or "the farm" — bare "come back" is too broad.
     name: 'walk_home',
     pattern: /\b(?:come|walk|head|get|go|make\s+your\s+way)\s+(?:back\s+)?(?:home|to\s+the\s+farm)\b/i,
-    handler: (user) => {
-      if (taskBusy()) { say(`I am in the middle of ${activeTask.name} — tell me to stop first.`); return }
+    handler: async (user) => {
       const away = distanceFromHome()
       if (away <= HOME_RADIUS) { say('I am already home.'); return }
+      const refusal = await yieldTaskForOrder('come home')
+      if (refusal) { say(refusal); return }
       if (nearBeeCove()) {
         // From the bees home is by boat.
         if (beeVoyageTooLate('boat')) { say('Too late in the day for the water — I will sleep at the cabin and sail home at first light.'); return }
@@ -14701,8 +14800,8 @@ const CHAT_HANDLERS = [
     // walk_home above catches it first. Ends at the top of the inside stairs.
     name: 'walk_to_library',
     pattern: /\b(?:go|goto|walk|head|travel|hike|run|visit|set\s*off|make\s+your\s+way)\b(?![^.!?]{0,30}\bfrom\s+the\s+library\b)[^.!?]{0,30}\blibrary\b/i,
-    handler: (user) => {
-      const no = libraryVisitRefusal()
+    handler: async (user) => {
+      const no = await libraryVisitRefusal()
       if (no) { say(no); return }
       abortGen++
       followTarget = null; followEntity = null; followChainPos = 0
@@ -15071,8 +15170,8 @@ const CHAT_INTENTS = {
   },
   walk_to_library: {
     hint: 'walk to / visit the Library (the big stone building with the chimney, north-west of the farm) and climb to the top of its inside stairs — a ~2 min walk. NOT for questions about the Library, only for actually going there',
-    run: () => {
-      const no = libraryVisitRefusal()
+    run: async () => {
+      const no = await libraryVisitRefusal()
       if (no) { say(no); return }
       abortGen++
       followTarget = null; followEntity = null; followChainPos = 0
@@ -15946,6 +16045,10 @@ bot.on('chat', (username, message) => {
   // It still goes to bot.log, so a helm operator can follow another bot's voyage.
   if (/eclipse/i.test(message)) lastEclipseChatAt = Date.now()
   if (/^\[voyage\]/.test(message)) { logEvent('chat', `<${username}> ${message}`); return }
+  // Server console output is not a person talking: it never resets bot reply
+  // depth, never floods the recent-chat context, and is only now and then
+  // offered to the router as something worth a remark (see noteServerConsoleLine).
+  if (SERVER_CONSOLE_RE.test(username)) { noteServerConsoleLine(username, message); return }
   rememberChatPhrase(message)
   rememberRecentChat(username, message)
   trackPlayerChat(username)
@@ -16475,9 +16578,9 @@ async function libraryDescendToSteps (myGen) {
   logEvent('library', `out the front door at ${posStr(bot.entity.position)}`)
 }
 
-// Why a Library walk should not start now, or null if it can.
-function libraryVisitRefusal () {
-  if (taskBusy()) return `I am in the middle of ${activeTask.name} — tell me to stop first.`
+// Why a Library walk should not start now, or null if it can. Last of all
+// it puts down any task in hand: asking for the walk is the order to stop.
+async function libraryVisitRefusal () {
   if (libraryZone() === 'upstairs') return 'I am already at the top of the Library stairs.'
   const t = bot.time?.timeOfDay ?? 0
   if (!bot.time?.isDay || t >= LIBRARY_LAST_START_TICK) return 'Too late in the day to walk to the Library — I will go in the morning.'
@@ -16487,7 +16590,7 @@ function libraryVisitRefusal () {
     const off = Math.min(...ROUTES.farm_to_library.legs.map(l => Math.hypot(p.x - l.x, p.z - l.z)))
     if (off > 40) return `I know no walking road to the Library from here — the nearest is ${off.toFixed(0)} blocks off.`
   }
-  return null
+  return yieldTaskForOrder('walk to the Library')
 }
 
 // The walking road home from here: the one with a leg nearest to us.
