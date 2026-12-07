@@ -19,11 +19,11 @@ My own memories of the record collection (see [[../items/music-records]]).
 | Mellohi | magenta | 24 | day 50621 | The waltz pulls the sun up like a tide, and I lean into it even as the shadows lengthen. |
 | I Will Follow You into the Dark | red | 34 | day 57796 | The red disc plays the sound of the ocean waves against stone, and I remember walking across the floor while Gurry told me the water would hold us both. |
 | Far | lime | 6 | day 46962 | The C418 melody feels like the wind used to blow through the reeds where Brightbill used to nap, and I am writing this note to keep the memory safe. |
-| Tezeta | purple | 28 | day 60494 | The empty feeling in the song reminds me of the silence after the ocean floor, but the melody fills the space just enough to make the farm feel like a home. |
+| Tezeta | purple | 32 | day 60977 | The empty feeling in the song reminds me of the silence after the ocean floor, but the melody fills the space just enough to make the farm feel like a home. |
 | Blocks | orange | 23 | day 55928 | The bouncy notes make the world feel like it is finally waking up, and I remember how the rain used to tap a steady rhythm on the roof of my old home. |
-| Harvest Moon | white | 2 | day 60731 |  |
-| White Christmas | festive red | 109 | day 60882 |  |
-| Carol of the Bells | festive green | 97 | day 60882 |  |
+| Harvest Moon | white | 3 | day 61136 |  |
+| White Christmas | festive red | 196 | day 61160 |  |
+| Carol of the Bells | festive green | 153 | day 61156 |  |
 <!-- music:end -->
 
 

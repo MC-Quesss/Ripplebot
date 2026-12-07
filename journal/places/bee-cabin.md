@@ -255,3 +255,7 @@ none at 00:42:58Z (day 59705, odd; 12.1 min after the 00:30 success). Even 8/8, 
   potatoes. It now counts cane at 1.5 per block. `open_container` now opens furnaces too and reports
   `type`, `burnTicksPerFuel`, `fuelLeft`, `progress` (the old "neither a block nor an entity" refusal is gone).
 - Not yet seen live: a chores pass that takes a stack from the chest (the chest has no spare yet).
+
+## Update (2026-12-05): the living rock is kept in the cabin chest
+
+The chest at (-403, 66, 238) holds Roz's Library keepsake, a block of living rock (item 8647:0), in **slot 49** (bottom row), put there at Dad's request. The chores leave it alone (columns 7–9 are cane, gold, charcoal). Do not move, build with or discard it. See [[library]].

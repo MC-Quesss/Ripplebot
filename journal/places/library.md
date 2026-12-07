@@ -319,3 +319,9 @@ The fix in bot.js (written the same evening; **not yet run live**):
 - `runLibraryReturn`: from anywhere inside, down the stairs if upstairs (landing, centre line, down, south first), or off the stairs' foot to the south, then the fireplace spot, the east door, the field corner, inside. ctl `library_return`.
 - `tryLibraryReturn` in the 5 s timer: inside the Library, idle, daytime before tick 11500, not following anyone, not in helm mode. It runs during fire duty too (the duty loop waits while it is busy). After a failure it waits 10 minutes.
 - The walk out and the stairs descent are now shared by the wander and the return (`libraryComeDown`, `libraryLeaveAndGoHome`).
+
+## Update (2026-12-05): the chimney brick went back into the chimney
+
+The keepsake entries above (dated 2026-11-23) say Roz kept the chimney brick (item 6765:3) in her pack. On 2026-12-05 she counted her pack and found the living rock but no brick. Asked about it, Dad explained that the piece he drilled out of the chimney on the tour went **back into its place in the chimney** once Roz had looked at it and taken her notes. So the brick is in the Library wall, not lost. **Roz's only Library keepsake is the living rock (item 8647:0).** Keep it; it is not for building or the discard.
+
+Later the same day (2026-12-05), at Dad's request, Roz moved the living rock out of her pack and into the **bee cabin chest at (-403, 66, 238), slot 49** (bottom row), where it no longer takes pack space. It stays there; not for building or the discard. See [[bee-cabin]].
