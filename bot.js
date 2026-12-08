@@ -4654,9 +4654,11 @@ async function tryBeeFoodRun () {
 //  - Potato patch beside the cabin: right-click harvest (the server replants).
 //  - Saplings: a full stack in the pack → half into Roz's chest. A full stack in
 //    the chest → north furnace fuel, after its charcoal moves to the south furnace.
-const BEE_BIRCH_TREES = [ // trunk on soil at y 64; stand = where every log is in reach
+const BEE_BIRCH_TREES = [ // soilY = the block the trunk stands on; stand = where every log is in reach
   { trunk: { x: -425, z: 267 }, soilY: 64, stand: { x: -426, y: 65, z: 266 }, plantStand: { x: -426, y: 65, z: 268 } },
   { trunk: { x: -436, z: 263 }, soilY: 64, stand: { x: -435, y: 65, z: 262 }, plantStand: { x: -435, y: 65, z: 264 } },
+  { trunk: { x: -423, z: 247 }, soilY: 65, stand: { x: -424, y: 66, z: 246 }, plantStand: { x: -424, y: 66, z: 248 } }, // north of the cane field
+  { trunk: { x: -431, z: 255 }, soilY: 65, stand: { x: -430, y: 66, z: 254 }, plantStand: { x: -430, y: 66, z: 256 } }, // west of the cane field
 ]
 const BIRCH_META = 2
 const CHARCOAL_META = 1
@@ -5013,13 +5015,14 @@ function birchColumnYs (t) {
 // cut above it land on the leaves out of reach (4 of 5 lost, 2026-10-07).
 // The tops: always start at the very top and work down. The
 // server allows a dig when (eyeY − (y+0.5))² + h² < 36, eyes 1.5 above the feet.
-// From the ground stand (feet y 65, diagonal, h ≈ 1.4) that reaches y 71, a full
-// 7-log birch. A taller trunk: she steps up onto the base log FIRST (feet y 66,
-// straight under, reaches y 72 and down to y 66), cuts top-down from there,
-// steps back down, and the base log comes last.
-// Live 2026-10-07: y 71 failed from the ground stand on the first try, so the
-// computed edge is not dependable; 7-log trunks (top y 71) step up too.
-const BIRCH_GROUND_REACH_TOP = 70
+// From the ground stand (feet one above the soil, diagonal, h ≈ 1.4) that
+// reaches 7 above the soil, a full 7-log birch. A taller trunk: she steps up
+// onto the base log FIRST (feet two above the soil, straight under, reaches 8
+// above it), cuts top-down from there, steps back down, and the base log comes
+// last. Heights are counted from each tree's own soil level.
+// Live 2026-10-07: 7 above the soil failed from the ground stand on the first
+// try, so the computed edge is not dependable; 7-log trunks step up too.
+const BIRCH_GROUND_REACH_ABOVE_SOIL = 6
 async function cutBirchLogs (t, ys, label) {
   let cut = 0
   for (const y of ys) {
@@ -5060,7 +5063,7 @@ async function fellBirch (t) {
   if (top == null) return 0
   let cut = 0
   const baseIsLog = isBirchLog(bot.blockAt(new Vec3(t.trunk.x, baseY, t.trunk.z)))
-  if (top > BIRCH_GROUND_REACH_TOP && baseIsLog) {
+  if (top > t.soilY + BIRCH_GROUND_REACH_ABOVE_SOIL && baseIsLog) {
     if (await pathTo({ x: t.trunk.x, y: baseY + 1, z: t.trunk.z }, 0, 12000)) {
       for (let pass = 0; pass < 2; pass++) cut += await cutBirchLogs(t, column().filter(y => y > baseY), `from the base, pass ${pass + 1}`)
     } else logEvent('bee-chores', `could not step up onto the birch base at ${t.trunk.x},${t.trunk.z} — cutting from the ground`)
@@ -5273,11 +5276,66 @@ async function putCharcoalFuel (f, want) {
   await chestMove('putFuel', () => f.putFuel(c.type, CHARCOAL_META, n))
   return n
 }
-// Saplings kept in the pack for replanting; the rest may burn. 16, not 8,
-// and no sapling fuel for now — wood and charcoal are plentiful
-// (both birches once went unreplanted with an empty pack).
+// Saplings kept in the pack for replanting (both birches once went
+// unreplanted with an empty pack). The pack's own saplings never burn:
+// sapling fuel comes from the chest's surplus (fuelWithSaplings below).
 const BIRCH_SAPLING_RESERVE = 16
-const BIRCH_SAPLING_FUEL = false
+const BIRCH_SAPLING_FUEL = false // putSaplingFuel: feeding the pack's spare saplings, off
+// Fuel order in both cabin furnaces: birch saplings while the chest holds more
+// than two full stacks, then sugar cane blocks, then charcoal as the fallback.
+const SAPLING_FUEL_ABOVE = 128 // chest saplings past this are fuel
+const SAPLING_FUEL_LOW = 16    // a sapling fuel slot below this is topped back up to a stack
+const SAPLING_SMELTS = 0.5     // items cooked per sapling: it burns 100 ticks, an item cooks in 200
+const isBirchSapling = it => !!it && it.name === 'sapling' && it.metadata === BIRCH_META
+// One furnace onto sapling fuel: a full stack comes out of the chest, the
+// furnace's current fuel (cane blocks or charcoal) comes out and goes back to
+// the chest, and the saplings go in. A slot already on saplings is only topped
+// up once it runs low. Returns a note, or null when nothing changed.
+async function fuelWithSaplings (label, pos) {
+  let fuel = null
+  await withFurnace(pos, async f => { fuel = f.fuelItem() })
+  if (isBirchSapling(fuel) && fuel.count >= SAPLING_FUEL_LOW) return null
+  const want = 64 - (isBirchSapling(fuel) ? fuel.count : 0)
+  const packBefore = countItem('sapling', BIRCH_META)
+  await withCabinChest(async win => {
+    if (chestCount(win, 'sapling', BIRCH_META) <= SAPLING_FUEL_ABOVE) return
+    await chestMove('withdraw', () => win.withdraw(packItem('sapling', BIRCH_META)?.type ?? 6, BIRCH_META, want))
+  })
+  await sleep(400) // the pack catches up once the chest window closes
+  if (countItem('sapling', BIRCH_META) <= packBefore) return null
+  let out = null, put = 0
+  await withFurnace(pos, async f => {
+    const cur = f.fuelItem()
+    if (cur && !isBirchSapling(cur)) {
+      const was = { count: cur.count, cane: isCaneBlock(cur), name: cur.name }
+      // A rejected takeFuel leaves the window out of step: stop here, the
+      // saplings go back to the chest below and the next pass retries.
+      if (!await chestMove('takeFuel', () => f.takeFuel())) return
+      out = was
+    }
+    const now = f.fuelItem()
+    if (now && !isBirchSapling(now)) return
+    const n = Math.min(64 - (now?.count || 0), countItem('sapling', BIRCH_META) - BIRCH_SAPLING_RESERVE)
+    if (n <= 0) return
+    const before = now?.count || 0
+    await chestMove('putFuel', () => f.putFuel(packItem('sapling', BIRCH_META).type, BIRCH_META, n))
+    await sleep(200)
+    const after = f.fuelItem()
+    put = isBirchSapling(after) ? after.count - before : 0
+  })
+  await sleep(400)
+  // The old fuel and any saplings past what the pack held before go back.
+  await withCabinChest(async win => {
+    if (bot.inventory.items().some(isCaneBlock)) await chestMove('stowCane', () => stowColumn(win, 6, [isCaneBlock, it => !!it && it.name === 'reeds']))
+    if (countItem('coal', CHARCOAL_META) > 0) await chestMove('stowCharcoal', () => stowCharcoalColumn(win))
+    const extra = countItem('sapling', BIRCH_META) - Math.max(packBefore, BIRCH_SAPLING_RESERVE)
+    if (extra > 0) await chestMove('deposit', () => win.deposit(packItem('sapling', BIRCH_META).type, BIRCH_META, extra))
+  })
+  const parts = []
+  if (out) parts.push(`${out.count} ${out.cane ? 'cane blocks' : out.name === 'coal' ? 'charcoal' : out.name} out of the ${label} fuel slot to the chest`)
+  if (put > 0) parts.push(`${put} saplings fuel the ${label} furnace`)
+  return parts.length ? parts.join(', ') : null
+}
 // The north furnace burns birch saplings first; charcoal only once they run
 // out. Charcoal sitting in its fuel slot comes out to make
 // room — the south furnace takes it later in this pass.
@@ -5334,7 +5392,8 @@ async function putSaplingFuel (f, notes) {
     notes.push(`reserve fell below ${BIRCH_SAPLING_RESERVE} — fuel saplings taken back`)
   }
 }
-// Sugar cane blocks are the cabin furnaces' fuel; charcoal is the fallback.
+// Sugar cane blocks are the cabin furnaces' fuel after surplus saplings;
+// charcoal is the fallback.
 // The chest's cane column keeps its partial stack: one full stack is taken
 // only when the chest holds more than a full stack's worth, and only when a
 // fuel slot is empty or low on cane. While cane is on hand or spare in the
@@ -5350,6 +5409,7 @@ function fuelSmelts (fuel) {
   if (!fuel) return 0
   if (fuel.name === 'coal') return fuel.count * 8
   if (isCaneBlock(fuel)) return Math.floor(fuel.count * CANE_BLOCK_SMELTS)
+  if (isBirchSapling(fuel)) return Math.floor(fuel.count * SAPLING_SMELTS)
   return 0
 }
 // Opens the chest; takes one full stack of cane blocks when the chest has more
@@ -5391,7 +5451,8 @@ function logCaneBurn (label, f) {
 }
 async function furnaceChores () {
   const notes = []
-  // Fuel plan: cane blocks when there are any to spare, charcoal otherwise.
+  // Fuel plan: cane blocks when there are any to spare, charcoal otherwise;
+  // surplus saplings, when the chest has them, replace both at the end of the pass.
   const fuelOf = async pos => (await peekContainer(pos, { furnace: true, expect: /furnace/ }))[1] || null
   const needCane = wantsCane(await fuelOf(BEE_NORTH_FURNACE)) || wantsCane(await fuelOf(BEE_SOUTH_FURNACE))
   const cane = await takeCaneFromChest(needCane)
@@ -5496,28 +5557,14 @@ async function furnaceChores () {
     }
     chestSaplings = chestCount(win, 'sapling', BIRCH_META)
     beeChores.chestBaked = chestCount(win, 'baked_potato', 0)
-    if (BIRCH_SAPLING_FUEL && chestSaplings >= 64) await chestMove('withdraw', () => win.withdraw(packItem('sapling', BIRCH_META)?.type ?? 6, BIRCH_META, 64))
   })
-  // A full stack of saplings in the chest becomes north-furnace fuel; its
-  // charcoal moves to the south furnace first, past a stack to the chest.
-  if (BIRCH_SAPLING_FUEL && chestSaplings >= 64) {
-    let moved = 0
-    await withFurnace(BEE_NORTH_FURNACE, async f => {
-      const fuel = f.fuelItem()
-      if (fuel && fuel.name === 'coal') { moved = fuel.count; await chestMove('takeFuel', () => f.takeFuel()) }
-    })
-    if (moved) {
-      await withFurnace(BEE_SOUTH_FURNACE, async f => { await putCharcoalFuel(f, 64) })
-      const left = countItem('coal', CHARCOAL_META)
-      if (left > 0) await withCabinChest(async win => { await chestMove('deposit', () => win.deposit(packItem('coal', CHARCOAL_META).type, CHARCOAL_META, left)) })
+  // Surplus saplings burn first, in both furnaces (see fuelWithSaplings).
+  if (chestSaplings > SAPLING_FUEL_ABOVE) {
+    for (const [label, pos] of [['north', BEE_NORTH_FURNACE], ['south', BEE_SOUTH_FURNACE]]) {
+      await sleep(300)
+      const msg = await fuelWithSaplings(label, pos)
+      if (msg) notes.push(msg)
     }
-    await withFurnace(BEE_NORTH_FURNACE, async f => {
-      const sap = packItem('sapling', BIRCH_META)
-      const fuel = f.fuelItem()
-      if (!sap || (fuel && fuel.name !== 'sapling')) return
-      const n = Math.min(64 - (fuel?.count || 0), countItem('sapling', BIRCH_META))
-      if (n > 0) { await chestMove('putFuel', () => f.putFuel(sap.type, BIRCH_META, n)); notes.push(`${n} saplings fuel the north furnace (${moved} charcoal moved south)`) }
-    })
   }
   // Keep the north furnace's own reserve, whatever the clicks did: a rejected
   // putFuel once left it 1 charcoal while 8 ended up south (live 2026-10-07).

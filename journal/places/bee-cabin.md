@@ -111,6 +111,15 @@ raw potatoes she harvested at the farm and sailed over. This is the first step o
   (-425, 65–70, 267), (-436, 65–71, 263), (-409, 68–73, 261), (-451, 65–70, 276), (-455, 66–72, 266).
   **The cabin walls are spruce logs (metadata 1, around x -407/-408, z 240–243). Never dig spruce here.**
   The trees with oak trunks around the cove are BOP trees: vanilla oak logs with modded leaves.
+- **Two more furnace birches (Quesss planted them 2026-12-08):** saplings at (-423, 66, 247), north of
+  the sugar cane field, and (-431, 66, 255), west of it. They stand where a maple and a jungle tree used
+  to be, so those two are gone from the map. They grow on ground one block higher than the first two
+  (soil y 65, not 64). They're in `BEE_BIRCH_TREES` with the original pair, so the cabin chores fell and
+  replant all four. Quesss expects this to about double the charcoal, which is being saved to fuel the
+  trains in the MINE CLUB jingle.
+- **Fuel order (Quesss, 2026-12-08):** saplings first, while the chest holds more than two full
+  stacks; then sugar cane blocks; charcoal last, as the fallback. Both furnaces follow it
+  (`fuelWithSaplings`).
 
 ## Cabin furnaces: birch → charcoal → baked potatoes (verified 2026-10-07, world day 54840–54841)
 

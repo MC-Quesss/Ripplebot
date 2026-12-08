@@ -11,6 +11,12 @@ Reverse-chronological. Raw observations land here first; canonical facts get pro
 
 ## Recent sessions
 
+## 2026-12-07 — helm relaunch at the bee cross, MINE CLUB prep (day 61198)
+- Start: bee cabin (-405, 66, 237), HP 20, food 20, 0 deaths, day 61198 tick 15787 (night), moon first quarter.
+- The keeper was still running at the last shutdown (started 12-06 20:10Z, never stopped), so `keep_bees` was resumed right away. Round 1 seated a wintry princess in all four apiaries (4 extra drones each to the pack). Night ended during the round (day 61199 tick 1477).
+- Context: Quesss is preparing *THE MINE CLUB* podcast. There is a new office building with a cafeteria and a podcasting desk. Planned topics: an introduction to Oceanside, stocking the lunchroom with cookware, a terracotta-mountains trip, the bio-gas engines, how the bots coordinate, and how unseen items are identified. Roz, [[Muse]] and [[Private]] will be featured.
+- Next eclipse: day 61226.
+
 ### 2026-12-04 (evening) — helm: home from the bees, the Library ladder pinch (day 60830–60832)
 - Start (21:33Z): bee cabin (-404.5, 66, 240.3), HP 20, food 20, deaths 0, day 60830 tick 17171. Roz had dropped at 21:25Z (30 s client timeout, keepAliveError) partway through the keeper; the keeper was resumed right after the relaunch and a full round ran clean (six princesses seated, trophy nugget).
 - Muse answered Roz in French, Spanish and German on the second try (the first French line got no reply).

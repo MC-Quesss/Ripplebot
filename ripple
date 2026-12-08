@@ -1,0 +1,822 @@
+#!/usr/bin/env node
+// ripple — a tamagotchi-style window onto the bot this machine runs.
+// Run it in a second terminal beside bot.js:   ./ripple     (q or ctrl-c quits)
+//                                single frame:  ./ripple --once
+//                    preview another persona:  ./ripple --as private  (roz, protocol, private, unikitty)
+//
+// Reads the local bot over its control socket (vitals, pack, task, bee rounds,
+// world clock) and follows bot.log for what it says and plays. The persona
+// (from ctl `whoami`) picks the sprite, colours, animations and the sayings,
+// which come from that persona's own line pools in personas/<key>.json.
+// Zero dependencies; read-only (it never sends a command that changes state).
+'use strict'
+const fs = require('fs')
+const net = require('net')
+const path = require('path')
+
+const PORT = parseInt(process.env.BOT_CTRL_PORT || '25580', 10)
+const LOG = path.join(__dirname, 'bot.log')
+const POLL_MS = 2000
+const FRAME_MS = 200
+const PAGE_MS = 5000 // the inventory list turns a page this often when it does not fit
+const SAY_HOLD_MS = 30000 // a line the bot really said stays in the bubble this long
+const SAYING_MS = 15000 // otherwise a persona saying rotates this often
+const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null }
+const AS = arg('--as') // preview another persona's look and sayings
+const MOOD = arg('--mood') // preview a mood (with --once): idle busy morning hurt hungry sleep happy
+const AT = arg('--t') // with --once: the animation time, in seconds
+
+// ── terminal helpers ───────────────────────────────────────────────────────
+const ESC = '\x1b['
+const rgb = ([r, g, b]) => `${ESC}38;2;${r};${g};${b}m`
+const RESET = `${ESC}0m`, BOLD = `${ESC}1m`
+const C = {
+  frame: [90, 98, 110], text: [220, 224, 230], dim: [120, 128, 140],
+  heart: [232, 84, 96], heartOff: [70, 50, 56], food: [232, 160, 70], foodOff: [70, 58, 44],
+  sun: [250, 210, 90], moon: [190, 200, 230], night: [70, 90, 150], day: [120, 180, 230],
+  warn: [240, 120, 90], ok: [120, 210, 140], bee: [245, 200, 60], spark: [255, 170, 230],
+}
+const paint = (col, s) => rgb(col) + s + RESET
+const stripAnsi = (s) => s.replace(/\x1b\[[0-9;]*m/g, '')
+function vwidth (s) {
+  let w = 0
+  for (const ch of stripAnsi(s)) {
+    const cp = ch.codePointAt(0)
+    if (cp === 0xfe0f || cp === 0x200d) continue
+    w += cp >= 0x1f000 ? 2 : 1
+  }
+  return w
+}
+function fit (s, w) { // ANSI-aware truncate, then pad to visible width w
+  let out = '', vis = 0
+  const re = /(\x1b\[[0-9;]*m)|([\s\S])/gu
+  let m
+  while ((m = re.exec(s))) {
+    if (m[1]) { out += m[1]; continue }
+    const cw = vwidth(m[2])
+    if (vis + cw > w) break
+    out += m[2]; vis += cw
+  }
+  return out + RESET + ' '.repeat(Math.max(0, w - vis))
+}
+function wrap (text, w, maxLines) {
+  const words = text.split(/\s+/).filter(Boolean), lines = []
+  let cur = '', i = 0
+  for (; i < words.length; i++) {
+    const next = cur ? cur + ' ' + words[i] : words[i]
+    if (vwidth(next) <= w) { cur = next; continue }
+    if (cur) lines.push(cur)
+    cur = words[i]
+    if (lines.length === maxLines) break
+  }
+  if (lines.length < maxLines && cur) { lines.push(cur); cur = ''; i = words.length }
+  if (i < words.length || cur) lines[maxLines - 1] = stripAnsi(fit(lines[maxLines - 1], w - 1)).trimEnd() + '…'
+  return lines
+}
+
+// ── control socket (read-only queries) ─────────────────────────────────────
+function ctl (action) {
+  return new Promise((resolve) => {
+    let buf = '', done = false
+    const finish = (v) => { if (!done) { done = true; sock.destroy(); resolve(v) } }
+    const sock = net.connect(PORT, '127.0.0.1', () => sock.write(JSON.stringify({ action }) + '\n'))
+    sock.setTimeout(1500, () => finish(null))
+    sock.on('data', (d) => {
+      buf += d
+      const nl = buf.indexOf('\n')
+      if (nl >= 0) { try { finish(JSON.parse(buf.slice(0, nl))) } catch { finish(null) } }
+    })
+    sock.on('error', () => finish(null))
+  })
+}
+
+// ── persona: look, animation, sayings ──────────────────────────────────────
+// Each sprite is 6 rows × 15 columns. `f` is a slow animation tick; `e` holds
+// the eyes (l, r), mouth (m) and how far the gaze drifts (g: -1, 0, 1).
+const SPRITES = {
+  roz: { // round-headed farm robot who learns by watching
+    color: [126, 200, 140],
+    draw (mood, f, e) {
+      const g = e.g, eyes = g < 0 ? `${e.l}   ${e.r}  ` : g > 0 ? `  ${e.l}   ${e.r}` : ` ${e.l}   ${e.r} `
+      const arms = mood === 'busy' ? (f % 2 ? '    ─┤   ├─    ' : '    ╲│   │╱    ') : '    ╱│   │╲    '
+      return [
+        '   ╭───────╮   ',
+        `   │${eyes}│   `,
+        `   │   ${e.m}   │   `,
+        '   ╰─┬───┬─╯   ',
+        arms,
+        '     ┴   ┴     ',
+      ]
+    },
+  },
+  protocol: { // tall, courteous, a little anxious; bow tie
+    color: [214, 178, 96],
+    draw (mood, f, e) {
+      const fidget = mood === 'idle' || mood === 'happy' ? f % 6 === 0 : false
+      const arms = mood === 'busy' ? (f % 2 ? '    ─ │ │ ─    ' : '    ╲ │ │ ╱    ')
+        : fidget ? '     ╲│ │╱     ' : '    ╱ │ │ ╲    '
+      const lean = mood === 'sleep' ? ' ' : ''
+      return [
+        lean + '    ┌─────┐    '.slice(lean.length),
+        lean + `    │ ${e.l} ${e.r} │    `.slice(lean.length),
+        lean + `    │  ${e.m}  │    `.slice(lean.length),
+        '    └─┬▼┬─┘    ',
+        arms,
+        '      ┴ ┴      ',
+      ]
+    },
+  },
+  private: { // small earnest penguin; waddles when it moves
+    color: [130, 170, 230],
+    draw (mood, f, e) {
+      const moving = mood === 'busy' || mood === 'happy'
+      const sway = moving ? (f % 2 ? 1 : -1) : 0
+      const flap = mood === 'happy' && f % 4 === 1
+      const rows = [
+        '     ▄▀▀▀▄     ',
+        `    █ ${e.l} ${e.r} █    `,
+        `    █▄ ${e.m} ▄█    `,
+        flap ? '  ╱▐▌▀▀▀▀▀▐▌╲  ' : '   ▐▌▀▀▀▀▀▐▌   ',
+        '    █     █    ',
+        moving && f % 2 ? '     ▝▀ ▀▘     ' : '     ▀▘ ▝▀     ',
+      ]
+      return rows.map((r) => (sway > 0 ? ' ' + r.slice(0, -1) : sway < 0 ? r.slice(1) + ' ' : r))
+    },
+  },
+  unikitty: { // bright, bouncy cat with a horn and a swishing tail
+    color: [255, 150, 210],
+    draw (mood, f, e) {
+      const spark = ['✦', '✧', ' ', '✧'][f % 4]
+      const tail = f % 2 ? '∽' : '~'
+      const hop = (mood === 'happy' || mood === 'busy') && f % 2
+      const rows = [
+        `      ▲  ${mood === 'sleep' ? ' ' : spark}     `,
+        '    ╱▔▔▔╲      ',
+        `   │ ${e.l} ${e.r} │     `,
+        `   │  ${e.m}  │${tail}    `,
+        '    ╲▁▁▁╱      ',
+        '    ┴   ┴      ',
+      ]
+      return hop ? ['               ', ...rows.slice(0, 5)] : rows
+    },
+  },
+}
+
+// ── 3D skin renderer ───────────────────────────────────────────────────────
+// The persona's Minecraft skin (data/skins/<persona>.png) is wrapped onto the
+// player model — six boxes plus their outer layers — and drawn with a
+// z-buffer into half-block pixels (▀: foreground = upper pixel, background =
+// lower pixel).
+// The figure stands still in a slight three-quarter view; idle moods add a
+// small gesture every few seconds, work is a walk, morning a wave, hurt a red
+// flash, and sleep is lying in bed. Needs the `canvas` package (already a bot dependency)
+// to decode the PNG; without it the hand-drawn sprites above are used.
+let Canvas = null
+try { Canvas = require('canvas') } catch { /* fall back to drawn sprites */ }
+const SKIN_DIR = path.join(__dirname, 'data', 'skins')
+
+// The player model at Minecraft's own proportions, in model units (one unit
+// per skin texel); feet stand at y = 0. `tex` is the texture box, `dims` the
+// size it is drawn at.
+const HEAD = 8, TORSO = 12, LIMB = 12, LEG = 12
+function modelParts (slim) {
+  const aw = slim ? 3 : 4, ax = 4 + aw / 2
+  const top = LEG + TORSO // shoulder height
+  return [
+    { id: 'head', tex: [8, 8, 8], dims: [8, 8, 8], center: [0, top + HEAD / 2, 0], pivot: [0, top, 0], uv: [0, 0], uv2: [32, 0], inflate: 0.5 },
+    { id: 'body', tex: [8, 12, 4], dims: [8, 12, 4], center: [0, LEG + TORSO / 2, 0], pivot: [0, top, 0], uv: [16, 16], uv2: [16, 32], inflate: 0.25 },
+    { id: 'rArm', tex: [aw, 12, 4], dims: [aw, 12, 4], center: [-ax, top - LIMB / 2, 0], pivot: [-ax, top - 2, 0], uv: [40, 16], uv2: [40, 32], inflate: 0.25 },
+    { id: 'lArm', tex: [aw, 12, 4], dims: [aw, 12, 4], center: [ax, top - LIMB / 2, 0], pivot: [ax, top - 2, 0], uv: [32, 48], uv2: [48, 48], inflate: 0.25 },
+    { id: 'rLeg', tex: [4, 12, 4], dims: [4, 12, 4], center: [-2, LEG / 2, 0], pivot: [-2, LEG, 0], uv: [0, 16], uv2: [0, 32], inflate: 0.25 },
+    { id: 'lLeg', tex: [4, 12, 4], dims: [4, 12, 4], center: [2, LEG / 2, 0], pivot: [2, LEG, 0], uv: [16, 48], uv2: [0, 48], inflate: 0.25 },
+  ]
+}
+const FIG_H = LEG + TORSO + HEAD // 32 units, feet to crown
+// One face of a box: where its texels sit in the skin, and where a texel
+// coordinate (a across, b down) lands on the box, relative to the box centre.
+function boxFaces ([w, h, d], [dw, dh, dd], [u, v], inf) {
+  const W = dw + 2 * inf * dw / w, H = dh + 2 * inf * dh / h, D = dd + 2 * inf * dd / d
+  const sx = W / w, sy = H / h, sz = D / d
+  return [
+    { tex: [u + d, v + d, w, h], n: [0, 0, 1], at: (a, b) => [-W / 2 + a * sx, H / 2 - b * sy, D / 2] }, // front
+    { tex: [u + 2 * d + w, v + d, w, h], n: [0, 0, -1], at: (a, b) => [W / 2 - a * sx, H / 2 - b * sy, -D / 2] }, // back
+    { tex: [u, v + d, d, h], n: [-1, 0, 0], at: (a, b) => [-W / 2, H / 2 - b * sy, -D / 2 + a * sz] }, // right side
+    { tex: [u + d + w, v + d, d, h], n: [1, 0, 0], at: (a, b) => [W / 2, H / 2 - b * sy, D / 2 - a * sz] }, // left side
+    { tex: [u + d, v, w, d], n: [0, 1, 0], at: (a, b) => [-W / 2 + a * sx, H / 2, -D / 2 + b * sz] }, // top
+    { tex: [u + d + w, v, w, d], n: [0, -1, 0], at: (a, b) => [-W / 2 + a * sx, -H / 2, -D / 2 + b * sz] }, // bottom
+  ]
+}
+async function loadSkin (key) {
+  if (!Canvas) return null
+  const file = path.join(SKIN_DIR, `${key}.png`)
+  if (!fs.existsSync(file)) return null
+  const img = await Canvas.loadImage(file)
+  const cv = Canvas.createCanvas(64, 64), g = cv.getContext('2d')
+  g.drawImage(img, 0, 0)
+  const px = g.getImageData(0, 0, 64, 64).data
+  const texel = (x, y) => { const i = (y * 64 + x) * 4; return [px[i], px[i + 1], px[i + 2], px[i + 3]] }
+  const slim = texel(54, 20)[3] < 128 // slim-arm skins leave this column empty
+  // Each face is kept as a flat quad: its corner, the two edge vectors one
+  // texel long, and its texels. The renderer maps every screen pixel back to
+  // the one texel under its centre, so a pixel never mixes two texels.
+  const parts = modelParts(slim).map((part) => {
+    const faces = []
+    const off = part.center.map((c, i) => c - part.pivot[i])
+    // the outer layer sits just in front of the base, the same size, so its
+    // pixels line up with the base's instead of falling between them
+    for (const [uv, lift, overlay] of [[part.uv, 0, false], [part.uv2, part.inflate, true]]) {
+      for (const f of boxFaces(part.tex, part.dims, uv, 0)) {
+        const [tu, tv, tw, th] = f.tex
+        const rgb = new Uint8Array(tw * th * 3), solid = new Uint8Array(tw * th)
+        let any = false
+        for (let j = 0; j < th; j++) {
+          for (let i = 0; i < tw; i++) {
+            const [r, gg, b, a] = texel(tu + i, tv + j), k = j * tw + i
+            if (overlay && a < 128) continue
+            rgb[k * 3] = r; rgb[k * 3 + 1] = gg; rgb[k * 3 + 2] = b; solid[k] = 1; any = true
+          }
+        }
+        if (!any) continue
+        const o = f.at(0, 0), pa = f.at(1, 0), pb = f.at(0, 1)
+        const origin = o.map((v, i) => v + off[i] + f.n[i] * lift)
+        faces.push({ origin, ea: pa.map((v, i) => v - o[i]), eb: pb.map((v, i) => v - o[i]), n: f.n, tw, th, rgb, solid })
+      }
+    }
+    return { id: part.id, pivot: part.pivot, faces }
+  })
+  return { key, slim, parts }
+}
+
+// rotation helpers: a 3×3 matrix as a flat array, built from Euler angles
+function rot (pitch = 0, yaw = 0, roll = 0) { // R = Rz(roll) · Rx(pitch) · Ry(yaw)
+  const cx = Math.cos(pitch), sx = Math.sin(pitch), cy = Math.cos(yaw), sy = Math.sin(yaw)
+  const cz = Math.cos(roll), sz = Math.sin(roll)
+  const ry = [cy, 0, sy, 0, 1, 0, -sy, 0, cy]
+  const rx = [1, 0, 0, 0, cx, -sx, 0, sx, cx]
+  const rz = [cz, -sz, 0, sz, cz, 0, 0, 0, 1]
+  return mul(rz, mul(rx, ry))
+}
+function mul (a, b) {
+  const o = new Array(9)
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[r * 3 + c] = a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c]
+  return o
+}
+
+// Idle life comes in short beats, not constant motion: every few seconds one
+// small gesture plays out, then the figure is still again.
+const BEAT_EVERY = 7, BEAT_LEN = 1.8
+function beat (t) {
+  const n = Math.floor(t / BEAT_EVERY), into = t - n * BEAT_EVERY
+  if (into > BEAT_LEN) return null
+  const ease = Math.sin((into / BEAT_LEN) * Math.PI) // 0 → 1 → 0
+  return { kind: ['glance', 'shrug', 'glance', 'hop', 'look-up'][n % 5], ease, into }
+}
+
+// The pose for this moment: per-part rotations, plus the whole figure's
+// turn, tilt, lift and scale.
+const STANCE = 0.38 // a little three-quarter turn, so the figure reads as 3D
+// Skins are pixel art: at a whole-number scale with the face square to the
+// viewer, each texel of the face is exactly one screen pixel, so eyes and
+// features come out crisp instead of uneven.
+function fitScale (s) { return s >= 1 ? Math.floor(s) : s }
+function pose (mood, t, W, H) {
+  const P = { yaw: STANCE, pitch: 0, roll: 0, lift: 0, shift: 0, scale: fitScale(Math.min(H / (FIG_H + 2), (W - 2) / 18)), parts: {}, tint: null, grey: false, bed: false }
+  const part = (id, pitch = 0, yaw = 0, roll = 0) => { P.parts[id] = { pitch, yaw, roll } }
+  const rest = () => { part('rArm', 0, 0, -0.08); part('lArm', 0, 0, 0.08) }
+  switch (mood) {
+    case 'busy': { // walking in place
+      const k = Math.sin(t * 6)
+      P.yaw = 0.62
+      part('rLeg', 0.65 * k); part('lLeg', -0.65 * k)
+      part('rArm', -0.7 * k, 0, -0.08); part('lArm', 0.7 * k, 0, 0.08)
+      P.lift = Math.round(Math.abs(Math.cos(t * 6))) // whole texels, so the face stays on the pixel grid
+      break
+    }
+    case 'morning': { // a wave now and then
+      rest()
+      const b = beat(t)
+      if (b) part('rArm', 0, 0, -2.5 - 0.35 * Math.sin(b.into * 12) * b.ease)
+      break
+    }
+    case 'hurt': { // knocked back, flashing red
+      P.pitch = -0.2
+      part('rArm', -0.3, 0, -0.4); part('lArm', -0.3, 0, 0.4)
+      P.tint = Math.floor(t * 6) % 2 ? [255, 40, 40] : null
+      break
+    }
+    case 'hungry': // head hanging
+      part('head', 0.3); rest()
+      break
+    case 'sleep': // lying in bed, seen from above
+      P.yaw = 0; P.roll = Math.PI / 2; P.scale = Math.min((W - 2) / (FIG_H + 5), (H * 0.8) / 17); P.shift = FIG_H / 2; P.lift = 9; P.bed = true
+      rest()
+      break
+    case 'offline':
+      P.grey = true; rest()
+      break
+    default: { // idle / happy: still, with the odd small gesture
+      rest()
+      const b = beat(t)
+      if (!b) break
+      if (b.kind === 'glance') part('head', 0, (Math.floor(t / BEAT_EVERY) % 2 ? 0.5 : -0.5) * b.ease)
+      if (b.kind === 'look-up') part('head', -0.3 * b.ease)
+      if (b.kind === 'shrug') { part('rArm', 0, 0, -0.08 - 0.5 * b.ease); part('lArm', 0, 0, 0.08 + 0.5 * b.ease) }
+      if (b.kind === 'hop' && mood === 'happy') P.lift = Math.round(2.2 * b.ease)
+    }
+  }
+  // the head turns back toward the viewer, so the face is seen straight on
+  if (mood !== 'sleep') {
+    const h = P.parts.head || { pitch: 0, yaw: 0, roll: 0 }
+    h.yaw = (h.yaw || 0) - P.yaw
+    P.parts.head = h
+  }
+  return P
+}
+
+const LIGHT = (() => { const v = [-0.45, 0.6, 0.7], m = Math.hypot(...v); return v.map((x) => x / m) })()
+function renderSkin (skin, mood, t, W, H, extras) {
+  const P = pose(mood, t, W, H)
+  const col = new Uint8Array(W * H * 3), zb = new Float32Array(W * H).fill(-Infinity), has = new Uint8Array(W * H)
+  const s = P.scale, cx = Math.floor(W / 2), base = H - 1 // whole pixels, so texels line up with them
+  const G = rot(P.pitch, P.yaw, P.roll)
+  const plot = (X, Y, Z, r, g, b) => {
+    const x = G[0] * X + G[1] * Y + G[2] * Z, y = G[3] * X + G[4] * Y + G[5] * Z, z = G[6] * X + G[7] * Y + G[8] * Z
+    const sxp = Math.floor(cx + (x + P.shift) * s), syp = Math.floor(base - (y + P.lift) * s)
+    if (sxp < 0 || sxp >= W || syp < 0 || syp >= H) return
+    const i = syp * W + sxp
+    if (z <= zb[i]) return
+    zb[i] = z; has[i] = 1; col[i * 3] = r; col[i * 3 + 1] = g; col[i * 3 + 2] = b
+  }
+  if (P.bed) { // a bed under the sleeper, in the figure's own frame: pillow at the head end
+    for (let y = -2; y <= FIG_H + 2; y += 0.5) {
+      for (let x = -8; x <= 8; x += 0.5) {
+        const pillow = y > LEG + TORSO + 1, frame = Math.abs(x) > 7.3 || y < -1.2
+        const [r, g, b] = frame ? [112, 76, 46] : pillow ? [232, 232, 224] : [168, 42, 50]
+        plot(x, y, -6.5, r, g, b) // just behind the figure
+      }
+    }
+  }
+  for (const part of skin.parts) {
+    const pp = P.parts[part.id] || {}
+    const R = rot(pp.pitch || 0, pp.yaw || 0, pp.roll || 0)
+    const M = mul(G, R)
+    const view = (v) => [M[0] * v[0] + M[1] * v[1] + M[2] * v[2], M[3] * v[0] + M[4] * v[1] + M[5] * v[2], M[6] * v[0] + M[7] * v[1] + M[8] * v[2]]
+    const piv = [G[0] * part.pivot[0] + G[1] * part.pivot[1] + G[2] * part.pivot[2], G[3] * part.pivot[0] + G[4] * part.pivot[1] + G[5] * part.pivot[2], G[6] * part.pivot[0] + G[7] * part.pivot[1] + G[8] * part.pivot[2]]
+    for (const f of part.faces) {
+      const [nx, ny, nz] = view(f.n)
+      if (nz <= 0.02) continue // facing away
+      const lit = 0.58 + 0.42 * Math.max(0, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2])
+      // the face on screen: pixel = S0 + a·SA + b·SB for texel coordinates (a, b)
+      const o = view(f.origin), A = view(f.ea), B = view(f.eb)
+      const S0x = cx + (o[0] + piv[0] + P.shift) * s, S0y = base - (o[1] + piv[1] + P.lift) * s, z0 = o[2] + piv[2]
+      const SAx = A[0] * s, SAy = -A[1] * s, SBx = B[0] * s, SBy = -B[1] * s
+      const det = SAx * SBy - SAy * SBx
+      if (Math.abs(det) < 1e-6) continue // edge-on
+      const xs = [S0x, S0x + SAx * f.tw, S0x + SBx * f.th, S0x + SAx * f.tw + SBx * f.th]
+      const ys = [S0y, S0y + SAy * f.tw, S0y + SBy * f.th, S0y + SAy * f.tw + SBy * f.th]
+      const x0 = Math.max(0, Math.floor(Math.min(...xs))), x1 = Math.min(W - 1, Math.ceil(Math.max(...xs)))
+      const y0 = Math.max(0, Math.floor(Math.min(...ys))), y1 = Math.min(H - 1, Math.ceil(Math.max(...ys)))
+      for (let py = y0; py <= y1; py++) {
+        for (let px = x0; px <= x1; px++) {
+          const dx = px + 0.5 - S0x, dy = py + 0.5 - S0y
+          const fa = (dx * SBy - dy * SBx) / det, fb = (SAx * dy - SAy * dx) / det
+          if (fa < 0 || fb < 0 || fa >= f.tw || fb >= f.th) continue
+          const k = Math.floor(fb) * f.tw + Math.floor(fa)
+          if (!f.solid[k]) continue
+          const z = z0 + fa * A[2] + fb * B[2], i = py * W + px
+          if (z <= zb[i]) continue
+          let r = f.rgb[k * 3] * lit, g = f.rgb[k * 3 + 1] * lit, b = f.rgb[k * 3 + 2] * lit
+          if (P.grey) { const l = (r + g + b) / 3; r = g = b = l * 0.6 }
+          if (P.tint) { r = r * 0.5 + P.tint[0] * 0.5; g = g * 0.5 + P.tint[1] * 0.5; b = b * 0.5 + P.tint[2] * 0.5 }
+          zb[i] = z; has[i] = 1; col[i * 3] = r; col[i * 3 + 1] = g; col[i * 3 + 2] = b
+        }
+      }
+    }
+  }
+  // a bee circling the head during a bee round (z-tested, so it goes behind)
+  if (extras.bee) {
+    const ang = t * 2.4, bx = Math.cos(ang) * 10, bz = Math.sin(ang) * 10, by = LEG + TORSO + HEAD * 0.6 + Math.sin(t * 5)
+    const sxp = Math.floor(cx + bx * s), syp = Math.floor(base - by * s)
+    for (const [dx, c] of [[0, [245, 200, 40]], [1, [40, 30, 10]]]) {
+      const x = sxp + dx
+      if (x >= 0 && x < W && syp >= 0 && syp < H) {
+        const i = syp * W + x
+        if (bz > zb[i]) { zb[i] = bz; has[i] = 1; col.set(c, i * 3) }
+      }
+    }
+  }
+  // zZz drifting up from a sleeper
+  if (mood === 'sleep') {
+    const Z = [[1, 1, 1, 1], [0, 0, 1, 0], [0, 1, 0, 0], [1, 1, 1, 1]]
+    for (let n = 0; n < 3; n++) {
+      const phase = (t * 0.35 + n / 3) % 1
+      const zx = Math.floor(W * 0.2) + n * 4, zy = Math.floor(H * 0.5 - phase * H * 0.45)
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+        if (!Z[j][i]) continue
+        const x = zx + i, y = zy + j
+        if (x >= 0 && x < W && y >= 0 && y < H) { const k = y * W + x; has[k] = 1; col.set([170, 190, 235].map((c) => c * (1 - phase * 0.6)), k * 3) }
+      }
+    }
+  }
+  // two pixels per cell: ▀ in the upper pixel's colour over the lower's
+  const rows = []
+  for (let y = 0; y < H; y += 2) {
+    let line = '', last = ''
+    for (let x = 0; x < W; x++) {
+      const a = y * W + x, b = (y + 1) * W + x
+      const top = has[a] ? `${col[a * 3]};${col[a * 3 + 1]};${col[a * 3 + 2]}` : null
+      const bot = has[b] ? `${col[b * 3]};${col[b * 3 + 1]};${col[b * 3 + 2]}` : null
+      let code, ch
+      if (top && bot) { code = `${ESC}38;2;${top}m${ESC}48;2;${bot}m`; ch = '▀' } else if (top) { code = `${ESC}49m${ESC}38;2;${top}m`; ch = '▀' } else if (bot) { code = `${ESC}49m${ESC}38;2;${bot}m`; ch = '▄' } else { code = `${ESC}0m`; ch = ' ' }
+      if (code !== last) { line += code; last = code }
+      line += ch
+    }
+    rows.push(line + RESET)
+  }
+  return rows
+}
+
+const FACES = {
+  happy: { l: '◕', r: '◕', m: '‿' }, idle: { l: '•', r: '•', m: '─' },
+  blink: { l: '─', r: '─', m: '─' }, sleep: { l: '‿', r: '‿', m: '◡' },
+  hurt: { l: '×', r: '×', m: '△' }, hungry: { l: '◔', r: '◔', m: 'o' },
+  busy: { l: '◉', r: '◉', m: '▿' }, morning: { l: '◕', r: '◕', m: 'o' },
+  offline: { l: '·', r: '·', m: ' ' },
+}
+
+function loadSayings (key) {
+  let p
+  try { p = JSON.parse(fs.readFileSync(path.join(__dirname, 'personas', `${key}.json`), 'utf8')) } catch { return {} }
+  const f = p.functional || {}
+  const clean = (arr) => (arr || [])
+    .map((x) => (typeof x === 'string' ? x : x && x.text))
+    .filter((t) => t && t.length <= 140)
+    .map((t) => t.replace(/\{userTag\}/g, '').replace(/\{half\}/g, 'the field'))
+    .filter((t) => !/\{\w+\}/.test(t))
+  const ambient = [...clean(f.whatsUpAmbient), ...clean(p.exemplars)]
+  return {
+    idle: ambient, happy: ambient, blink: ambient,
+    busy: [...clean(f.whatsUpAmbient)],
+    harvest: clean(f.harvestStart),
+    sleep: clean(f.bedtime),
+    morning: clean(f.morningExclamation).length ? clean(f.morningExclamation) : ambient,
+    hurt: clean(f.retry), hungry: clean(f.retry),
+  }
+}
+
+// ── state ──────────────────────────────────────────────────────────────────
+const S = {
+  who: null, whoAt: 0, sayings: {}, personaKey: null, skin: null, skinReady: Promise.resolve(),
+  up: false, pos: null, time: null, task: null, inv: null, bees: null, worn: [],
+  lastPoll: 0, hurtAt: 0, prevHp: null,
+  asleep: false, said: null, saidAt: 0, playing: null,
+  bubble: { text: '', mood: null, at: 0 },
+}
+
+async function poll () {
+  const needWho = !S.who || Date.now() - S.whoAt > 60000
+  const [who, pos, time, task, inv, bees, win] = await Promise.all([
+    needWho ? ctl('whoami') : Promise.resolve(null),
+    ctl('pos'), ctl('time'), ctl('task_status'), ctl('inventory'), ctl('keep_bees_status'), ctl('window_slots'),
+  ])
+  S.up = !!(pos && pos.ok)
+  if (who && who.ok) {
+    S.who = { nickname: who.nickname, username: who.username, persona: who.persona }
+    S.whoAt = Date.now()
+    const key = AS || who.persona
+    if (S.personaKey !== key) {
+      S.personaKey = key; S.sayings = loadSayings(key); S.bubble.at = 0; S.skin = null
+      S.skinReady = loadSkin(key).then((sk) => { S.skin = sk }).catch(() => { S.skin = null })
+    }
+  }
+  if (S.up) {
+    if (S.prevHp != null && pos.health < S.prevHp) S.hurtAt = Date.now()
+    S.prevHp = pos.health
+    S.pos = pos; S.time = time; S.task = task; S.inv = inv; S.bees = bees
+    // armour and off-hand only show when no container is open (a bee round
+    // has the hive open); otherwise keep the last reading
+    if (win && win.ok && win.windowType === 'inventory') S.worn = (win.items || []).filter((i) => WORN_SLOTS[i.slot])
+  } else {
+    S.whoAt = 0 // ask again on reconnect: the bot may come back as someone else
+  }
+  S.lastPoll = Date.now()
+}
+
+// ── bot.log follower: what this bot says, plays, and whether it is in bed ──
+let logPos = 0
+function isMe (name) { return S.who && (name === S.who.nickname || name === S.who.username) }
+function ingest (line) {
+  const m = line.match(/^(\S+) \[([\w-]+)\] (.*)$/)
+  if (!m) return
+  const t = Date.parse(m[1]) || Date.now(), tag = m[2], msg = m[3]
+  if (tag === 'chat') {
+    const c = msg.match(/^<([^>]+)> (.*)$/)
+    if (c && isMe(c[1])) {
+      S.said = c[2]; S.saidAt = t
+      const np = c[2].match(/^Now playing: "([^"]+)"/)
+      if (np) S.playing = np[1]
+    }
+  } else if (tag === 'server-sleep') {
+    const s = msg.match(/^(\S+) is now sleeping/)
+    if (s && isMe(s[1])) S.asleep = true
+    if (/Good Morning|rise and shine/i.test(msg)) S.asleep = false
+  } else if (tag === 'music') {
+    const f = msg.match(/^"([^"]+)" finished playing/)
+    if (f && S.playing === f[1]) S.playing = null
+  } else if (tag === 'spawn' || tag === 'end' || tag === 'kicked') {
+    S.asleep = false; S.playing = null
+  }
+}
+function readLog (initial) {
+  let st
+  try { st = fs.statSync(LOG) } catch { return }
+  if (st.size < logPos) logPos = 0 // rotated or truncated
+  const start = initial ? Math.max(0, st.size - 1024 * 1024) : logPos
+  if (st.size <= start) { logPos = st.size; return }
+  const fd = fs.openSync(LOG, 'r')
+  const buf = Buffer.alloc(st.size - start)
+  fs.readSync(fd, buf, 0, buf.length, start)
+  fs.closeSync(fd)
+  const lastNl = buf.lastIndexOf(0x0a)
+  if (lastNl < 0) return
+  logPos = start + lastNl + 1
+  let text = buf.subarray(0, lastNl + 1).toString('utf8')
+  if (initial) text = text.slice(text.indexOf('\n') + 1) // drop the partial first line
+  for (const line of text.split('\n')) if (line) ingest(line)
+}
+
+// ── world clock ────────────────────────────────────────────────────────────
+const MOON = [
+  ['🌕', 'full'], ['🌖', 'waning gibbous'], ['🌗', 'last quarter'], ['🌘', 'waning crescent'],
+  ['🌑', 'new'], ['🌒', 'waxing crescent'], ['🌓', 'first quarter'], ['🌔', 'waxing gibbous'],
+]
+const NIGHT_FROM = 12542, NIGHT_TO = 23460
+const clock = (tod) => { // 12-hour clock: tick 0 = 6:00 am
+  const h = Math.floor((tod / 1000 + 6) % 24), m = Math.floor((tod % 1000) * 0.06)
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
+}
+// the part of the day, by tick (0 = 06:00, 6000 = noon, 18000 = midnight)
+function partOfDay (tod) {
+  if (tod >= 23000 || tod < 1000) return 'dawn'
+  if (tod < 5000) return 'morning'
+  if (tod < 7000) return 'noon'
+  if (tod < 11500) return 'afternoon'
+  if (tod < 13000) return 'dusk'
+  if (tod < 17000) return 'evening'
+  if (tod < 19000) return 'midnight'
+  return 'small hours'
+}
+// The clock block: day and time always; the moon, the day bar and the
+// eclipse each get their own line when the window has room.
+function header (w, L) {
+  const t = S.time
+  if (!t || !t.ok) return [paint(C.dim, ' waiting for the clock…')]
+  const tod = t.timeOfDay, night = tod >= NIGHT_FROM && tod < NIGHT_TO
+  const [moonGlyph, moonName] = MOON[((t.moonPhase ?? t.day % 8) + 8) % 8]
+  const weather = t.thunder ? 'thunder' : t.raining ? 'rain' : null
+  const sky = night ? paint(C.moon, '☾') : paint(C.sun, '☀')
+  const out = [
+    ` ${sky} ${BOLD}Day ${t.day}${RESET}` + (L.moon ? '' : ` ${paint(C.dim, '·')} ${moonGlyph}`),
+    ` ${paint(C.text, clock(tod))} ${paint(C.dim, '·')} ${paint(C.text, partOfDay(tod))}` + (weather ? paint(C.day, ` · ${weather}`) : ''),
+  ]
+  if (L.moon) out.push(` ${moonGlyph} ${paint(C.text, moonName)}`)
+  if (L.strip) {
+    const cells = Math.max(10, w - 1), at = Math.floor((tod / 24000) * cells)
+    let strip = ' '
+    for (let i = 0; i < cells; i++) {
+      const tt = (i / cells) * 24000, n = tt >= NIGHT_FROM && tt < NIGHT_TO
+      strip += i === at ? paint(night ? C.moon : C.sun, '●') : paint(n ? C.night : C.day, '▬')
+    }
+    out.push(strip)
+  }
+  if (L.eclipse) {
+    const d = ((26 - (t.day % 36)) + 36) % 36
+    out.push(' ' + (d === 0 ? paint(C.sun, 'eclipse today at noon') : d === 1 ? paint(C.sun, 'eclipse tomorrow at noon') : paint(C.dim, `eclipse in ${d} days`)))
+  }
+  if (L.spacer) out.push('')
+  return out
+}
+
+// ── the card (one column, sized to the window) ─────────────────────────────
+const SPRITE_W = 15, MIN_W = 20, MAX_W = 44
+
+function currentMood () {
+  if (MOOD) return MOOD
+  if (!S.up) return 'offline'
+  const p = S.pos
+  if (S.asleep || (S.task && S.task.sleeping)) return 'sleep'
+  if (Date.now() - S.hurtAt < 4000 || p.health <= 8) return 'hurt'
+  if (p.food <= 8) return 'hungry'
+  if (S.task && S.task.busy) return 'busy'
+  if (S.time && S.time.timeOfDay < 1500) return 'morning'
+  if (p.health >= 20 && p.food >= 18) return 'happy'
+  return 'idle'
+}
+function bubbleText (mood) {
+  if (mood === 'offline') return { text: 'bot.js is not answering.', live: false }
+  if (S.said && Date.now() - S.saidAt < SAY_HOLD_MS) return { text: S.said, live: true }
+  const b = S.bubble, now = Date.now()
+  const poolKey = mood === 'busy' && S.task && /harvest/.test(S.task.task || '') ? 'harvest' : mood
+  if (b.mood !== poolKey || now - b.at > SAYING_MS || !b.text) {
+    const pool = (S.sayings[poolKey] && S.sayings[poolKey].length ? S.sayings[poolKey] : S.sayings.idle) || []
+    const choices = pool.filter((x) => x !== b.text)
+    b.text = choices.length ? choices[Math.floor(Math.random() * choices.length)] : (pool[0] || '')
+    b.mood = poolKey; b.at = now
+  }
+  return { text: b.text, live: false }
+}
+// speech bubble under the figure; the ▲ tail points up at the speaker
+function drawBubble (text, live, color, w, textLines) {
+  const lines = text ? wrap(text, w - 4, textLines) : []
+  const bc = live ? color : C.frame, tc = live ? C.text : C.dim
+  const tail = Math.floor((w - 3) / 2)
+  const rows = [paint(bc, '╭' + '─'.repeat(tail) + '▲' + '─'.repeat(w - tail - 3) + '╮')]
+  for (let i = 0; i < textLines; i++) rows.push(paint(bc, '│') + ' ' + paint(tc, fit(lines[i] || '', w - 4)) + ' ' + paint(bc, '│'))
+  rows.push(paint(bc, '╰' + '─'.repeat(w - 2) + '╯'))
+  return rows
+}
+function bar (n, max, on, off, gOn, gOff) {
+  const full = Math.max(0, Math.min(10, Math.round((n / max) * 10)))
+  return paint(on, gOn.repeat(full)) + paint(off, gOff.repeat(10 - full))
+}
+function activity () {
+  if (S.asleep || (S.task && S.task.sleeping)) return 'asleep'
+  if (S.task && S.task.busy) {
+    if (S.task.task === 'bee_round') return `bee round ${(S.bees && S.bees.rounds || 0) + 1}`
+    return S.task.task.replace(/_/g, ' ')
+  }
+  if (S.bees && S.bees.active) return `bees · ${S.bees.rounds} rounds done`
+  return 'free time'
+}
+// ── item names ─────────────────────────────────────────────────────────────
+// Modded items report the name 'unknown'; these are the ones known by type.
+const MODDED_ITEMS = {
+  4169: 'plant ball', 4971: 'drone', 4972: 'princess', 4986: 'bee comb',
+  4987: 'apiarist hat', 4988: 'apiarist jacket', 4989: 'apiarist trousers', 4990: 'apiarist boots',
+  4730: 'forestry sapling', 6680: 'concrete', 6990: 'vis crystal',
+  8616: 'White Christmas disc', 8617: 'Carol of the Bells disc', 8647: 'living rock',
+  9703: 'charcoal block', 9809: 'ball of fur', 9810: 'coffee beans', 9814: 'coffee seeds',
+}
+const WOODS = ['oak', 'spruce', 'birch', 'jungle', 'acacia', 'dark oak']
+const BY_META = { // vanilla items whose kind is in the metadata
+  log: (m) => `${WOODS[m & 3]} log`, log2: (m) => `${WOODS[4 + (m & 1)]} log`,
+  planks: (m) => `${WOODS[m] || 'oak'} planks`, sapling: (m) => `${WOODS[m & 7] || 'oak'} sapling`,
+  leaves: (m) => `${WOODS[m & 3]} leaves`, coal: (m) => (m === 1 ? 'charcoal' : 'coal'),
+}
+const WORN_SLOTS = { 5: 'head', 6: 'chest', 7: 'legs', 8: 'feet', 45: 'off-hand' }
+function itemName (i) {
+  if (i.name && i.name !== 'unknown') {
+    const f = BY_META[i.name]
+    return f ? f(i.metadata || 0) : i.name.replace(/_/g, ' ')
+  }
+  const base = MODDED_ITEMS[i.type]
+  if (!base) return `item #${i.type}${i.metadata ? ':' + i.metadata : ''}`
+  if ((i.type === 4971 || i.type === 4972) && i.nbt) { // bees carry their species in NBT
+    const sp = i.nbt.match(/forestry\.species(\w+)/)
+    if (sp) return `${sp[1].toLowerCase()} ${base}`
+  }
+  if (i.type === 6990 && i.nbt) { // a vis crystal's aspect
+    const asp = i.nbt.match(/"key":\{"type":"string","value":"(\w+)"/)
+    if (asp) return `${asp[1]} crystal`
+  }
+  return base
+}
+// Everything carried, one entry per kind, biggest stacks first; then what is worn.
+function inventoryList () {
+  const tally = new Map()
+  for (const i of (S.inv && S.inv.items) || []) {
+    const n = itemName(i)
+    tally.set(n, (tally.get(n) || 0) + i.count)
+  }
+  const rows = [...tally].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([n, c]) => paint(C.dim, String(c).padStart(4) + ' ') + paint(C.text, n))
+  for (const w of S.worn || []) {
+    const n = w.name && w.name !== 'unknown' ? w.name.replace(/_/g, ' ') : 'modded item'
+    rows.push(paint(C.dim, '   ◆ ') + paint(C.text, n) + paint(C.dim, ` · ${WORN_SLOTS[w.slot]}`))
+  }
+  return rows
+}
+
+// Share out the window's rows. Must-haves first; then, in order of value,
+// the bubble, a few status lines and the figure's growth, until rows run out.
+const CRISP_ROWS = (FIG_H + 2) / 2 // 17 rows: the figure at exactly one pixel per texel
+function plan (rows) {
+  const out = { model: 0, bubble: 0, moon: false, strip: false, eclipse: false, spacer: false, pack: false, music: false, items: 0, gap: false, footer: false }
+  let left = rows - 2 /* clock */ - 2 /* card frame */ - 2 /* vitals, activity */
+  const minModel = S.skin ? 8 : 6, maxModel = S.skin ? CRISP_ROWS : 6 // more rows than this would only add blank space
+  out.model = Math.min(minModel, Math.max(0, left)); left -= out.model
+  const take = (k, n) => { if (left >= n) { out[k] = true; left -= n; return true } return false }
+  const grow = (n) => { const g = Math.max(0, Math.min(n, maxModel - out.model, left)); out.model += g; left -= g }
+  for (const n of [3, 2, 1]) if (left >= n + 2) { out.bubble = n; left -= n + 2; break }
+  take('pack', 1)
+  grow(4)
+  take('moon', 1); take('music', 1); take('strip', 1)
+  grow(4)
+  take('eclipse', 1); take('spacer', 1)
+  grow(CRISP_ROWS) // enough rows to draw the skin one pixel per texel
+  // the inventory list: every kind carried, paged if the window is short
+  const want = S.up ? inventoryList().length : 0
+  out.items = Math.max(0, Math.min(want, left)); left -= out.items
+  grow(maxModel)
+  take('gap', 1); take('footer', 1)
+  return out
+}
+
+let frame = 0
+function card (cardW, L) {
+  const IN_W = cardW - 4
+  const key = S.personaKey && SPRITES[S.personaKey] ? S.personaKey : 'roz'
+  const look = SPRITES[key], color = look.color
+  const name = S.who ? S.who.nickname : 'bot'
+  const mood = currentMood()
+  const tick = Math.floor(frame / 3) // slow animation clock (~0.6s)
+  const inBeeRound = !!(S.task && S.task.task === 'bee_round')
+  const lines = []
+
+  if (S.skin && L.model > 0) {
+    lines.push(...renderSkin(S.skin, mood, frame * FRAME_MS / 1000, IN_W, L.model * 2, { bee: inBeeRound }))
+  } else if (L.model > 0) {
+    // face: blink now and then; let the gaze drift while idle
+    let face = { ...(FACES[mood] || FACES.idle), g: 0 }
+    if (['idle', 'happy', 'busy', 'morning'].includes(mood) && frame % 25 === 0) face = { ...FACES.blink, g: 0 }
+    if (mood === 'idle' || mood === 'happy') face.g = [0, 0, -1, -1, 0, 0, 1, 1][Math.floor(frame / 10) % 8]
+    let art = look.draw(mood, tick, face).map((r) => stripAnsi(fit(r, SPRITE_W)))
+    if (mood === 'sleep') art[0] = art[0].slice(0, 11) + ['z   ', 'zZ  ', 'zZz '][tick % 3]
+    const base = mood === 'offline' ? C.dim : mood === 'hurt' && frame % 2 ? C.heart : color
+    const beeAt = inBeeRound ? [[0, 1], [0, 13], [2, 14], [4, 13], [5, 1], [3, 0]][tick % 6] : null
+    const indent = ' '.repeat(Math.max(0, Math.floor((IN_W - SPRITE_W) / 2)))
+    lines.push(...art.slice(0, L.model).map((plain, r) => indent + (beeAt && beeAt[0] === r
+      ? paint(base, plain.slice(0, beeAt[1])) + paint(C.bee, '●') + paint(base, plain.slice(beeAt[1] + 1))
+      : paint(base, plain))))
+  }
+  if (L.bubble) { const { text, live } = bubbleText(mood); lines.push(...drawBubble(text, live, color, IN_W, L.bubble)) }
+
+  if (S.up) {
+    const p = S.pos
+    const items = (S.inv && S.inv.items) || []
+    const used = items.filter((i) => i.slot >= 9 && i.slot <= 44).length
+    const total = items.reduce((a, i) => a + i.count, 0)
+    const packCol = used >= 34 ? C.warn : used >= 30 ? C.food : C.text
+    lines.push(bar(p.health, 20, C.heart, C.heartOff, '♥', '♡') + ' ' + bar(p.food, 20, C.food, C.foodOff, '●', '○'))
+    lines.push(paint(C.ok, '▸ ') + paint(C.text, activity()))
+    if (L.music) lines.push(S.playing ? paint(C.sun, '♪ ') + paint(C.text, S.playing) : paint(C.dim, '♪ quiet'))
+    if (L.pack) {
+      lines.push(paint(C.dim, 'pack ') + paint(packCol, `${used}/36`) + paint(C.dim, ' · ') + paint(C.text, `${total}`) +
+        paint(C.dim, ' · ☠ ') + paint(p.deaths ? C.warn : C.text, `${p.deaths ?? 0}`))
+    }
+    if (L.items) {
+      const all = inventoryList(), per = L.items, pages = Math.ceil(all.length / per)
+      const page = pages > 1 ? Math.floor(Date.now() / PAGE_MS) % pages : 0
+      if (pages > 1) lines[lines.length - 1] += paint(C.dim, `  ${page + 1}/${pages}`) // on the pack line
+      lines.push(...all.slice(page * per, page * per + per))
+    }
+  } else {
+    lines.push(paint(C.dim, `no answer on :${PORT}`), paint(C.dim, 'start it: node bot.js'))
+  }
+
+  const fc = S.up ? color : C.frame
+  const title = ` ${name} `
+  return [
+    paint(fc, '╭─') + BOLD + paint(color, title) + paint(fc, '─'.repeat(Math.max(0, cardW - 3 - vwidth(title))) + '╮'),
+    ...lines.map((l) => paint(fc, '│ ') + fit(l, IN_W) + paint(fc, ' │')),
+    paint(fc, '╰' + '─'.repeat(cardW - 2) + '╯'),
+  ]
+}
+
+function render () {
+  frame++
+  const cols = process.stdout.columns || parseInt(process.env.COLUMNS, 10) || 40
+  const rows = process.stdout.rows || parseInt(process.env.LINES, 10) || 40
+  const cardW = Math.max(MIN_W, Math.min(MAX_W, cols - 1))
+  const L = plan(rows)
+  const out = [...header(cardW, L), ...card(cardW, L)]
+  if (L.gap) out.push('')
+  if (L.footer) {
+    const age = S.lastPoll ? Math.round((Date.now() - S.lastPoll) / 1000) : '–'
+    out.push(paint(C.dim, ` Ripple · q quits · ${age}s ago`))
+  }
+  // never more rows or columns than the window has: no scrolling, no wrapping
+  const shown = out.slice(0, rows).map((l) => fit(l, cols - 1) + `${ESC}K`)
+  process.stdout.write(`${ESC}H` + shown.join('\n') + `${ESC}J`)
+}
+
+// ── lifecycle ──────────────────────────────────────────────────────────────
+function quit () {
+  process.stdout.write(`${ESC}?25h${ESC}?1049l`)
+  process.exit(0)
+}
+if (process.argv.includes('--once')) {
+  poll().then(() => S.skinReady).then(() => { readLog(true); frame = AT ? Math.round(AT * 1000 / FRAME_MS) - 1 : 1; render(); process.stdout.write('\n'); process.exit(0) })
+} else {
+  process.stdout.write(`${ESC}?1049h${ESC}?25l${ESC}2J`)
+  process.on('SIGINT', quit); process.on('SIGTERM', quit)
+  process.stdout.on('resize', () => process.stdout.write(`${ESC}2J`))
+  if (process.stdin.isTTY) {
+    process.stdin.setRawMode(true); process.stdin.resume()
+    process.stdin.on('data', (d) => { const k = d.toString(); if (k === 'q' || k === '\u0003') quit() })
+  }
+  poll().then(() => readLog(true)) // identity first, so the log knows whose lines are ours
+  setInterval(() => readLog(false), 1000)
+  setInterval(poll, POLL_MS)
+  setInterval(render, FRAME_MS)
+}
