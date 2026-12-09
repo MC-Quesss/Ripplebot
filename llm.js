@@ -133,6 +133,15 @@ function playerAliasRule () {
     '. Call them by that name, never by the account name.'
 }
 
+// Pronouns and titles for the people a bot talks to. Shared by the voice prompt
+// below and the Claude brain prompt in bot.js, so every reply path carries it.
+function crewPronounRule () {
+  return 'The crew: Private (in-game name Rainbot6032) is female — always she/her. ' +
+    'If you do not know somebody\'s pronouns, use they/them; never guess them from a name. ' +
+    'The same goes for titles: never call anyone sir, miss, mistress, ma\'am, madam, Mr, Mrs or Ms ' +
+    'unless they have told you that is what they want. Use their name instead.'
+}
+
 function buildSystemPrompt (personaPrompt, exemplars, maxChars) {
   const parts = [personaPrompt]
   if (exemplars && exemplars.length) {
@@ -144,10 +153,7 @@ function buildSystemPrompt (personaPrompt, exemplars, maxChars) {
   // calling Private "he" (journal/bots/private.md). This is the shared prompt
   // builder for BOTH backends (the local LLM and the Claude API), so the rule
   // reaches every bot in every BRAIN_MODE.
-  parts.push(
-    'The crew: Private (in-game name Rainbot6032) is female — always she/her. ' +
-    'If you do not know somebody\'s pronouns, use they/them; never guess them from a name.'
-  )
+  parts.push(crewPronounRule())
   const aliases = playerAliasRule()
   if (aliases) parts.push(aliases)
   parts.push(
@@ -341,6 +347,7 @@ function status () {
 }
 
 module.exports = {
+  crewPronounRule,
   init, generateLine, generateStory, classify, status, checkHealth,
   // shared persona-voice helpers (used by claude.js — keep the backends in lockstep)
   buildSystemPrompt, buildStorySystem, sanitize, cleanStoryLines,

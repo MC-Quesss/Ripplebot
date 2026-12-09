@@ -137,4 +137,23 @@ Fixes (uncommitted; Private and Muse need them, then a restart):
 - the prompt says the histories are the crew's, many of them Roz's
 - `claude.js` voice lines get 1024 tokens and drop any line cut off at max_tokens
 
+**First full show (day 61452, commit f976dd3).** Roz invited Private from the lobby door, which made Roz the host.
+- Private's own walk stalled in the doorway again, at x -292.4. The open door panel sits on the east side of the right door, and the gap is barely wider than a body. Private also keeps a permanent crouch pose, which the server sees as sneaking.
+- Quesss then ordered "Private, walk to the office". The order reached the reflex on air (fix from the practice run), and Private went through the door, up the elevator and into the host chair. Roz took the guest place.
+- The show ran about three minutes, all lines whole:
+  - Private answered how a robot learns to farm, where the wheat goes (bio-fuel), and a story it picked (rock, paper, scissors).
+  - It also took a listener question by name.
+  - Roz pressed the east jingle for a segment change and the west jingle at the wrap.
+- "That is a wrap" didn't match the wrap pattern (only "that's a wrap" did), and neither did Quesss's "thank you for being our guest". Roz's "That's a wrap." ended it, and Private walked home through the elevator.
+- Muse kept talking all show. Either it isn't running the new code or it's in helm mode, which is never held.
+
+Fixes after the show (uncommitted):
+- the door line moved to x -292.6, the middle of the gap, with a stricter alignment (within 0.12, one retry)
+- Private stands up (drops the crouch pose) for every door ghost walk
+- the wrap pattern also takes "that is a wrap", "we are off the air" and "thank you for being our guest", and any player may wrap
+- a guest in the office walks home at the wrap however it got there
+- a show with a player as guest (ABBYO, same day) did not hold Muse and Private: nothing in it named a crewmate. An opening line now puts the show on air for every bot with no bot as guest: "welcome to The Mine Club", "welcome back to the botcast", "we're on air", "we're live" or "the botcast is live".
+
+**Listening:** `./ripple --narrate`, or press **n** in ripple, reads each new chat line aloud with the macOS `say` command. Roz speaks as Samantha, Muse as Daniel and Private as Reed (UK); other players get a voice picked from a small pool by their name. The speaker's name is read only when the speaker changes. Fire-duty codes and voyage traces are skipped, and a burst of more than 6 lines drops its oldest.
+
 Related: [[house]], [[coffee-field]], [[yaw-convention]].

@@ -15931,6 +15931,7 @@ function buildClaudeBrainSystemPrompt () {
 
     `You are a Minecraft farm robot named ${myNames.join(' (also known as ')}${myNames.length > 1 ? ')' : ''} on a modded 1.12.2 Forge server.`,
     others.length ? `Other robots on this server: ${others.join(', ')}. Anyone else speaking is a human player.` : null,
+    llm.crewPronounRule(),
     llm.playerAliasRule(),
 
     'You can perform these actions when asked (use exactly these intent keys):\n' + catalog,
@@ -16867,7 +16868,9 @@ async function libraryVisitRefusal () {
 // out first steps east onto the gap's centre line.
 const OFFICE = {
   front: { x: -292.5, y: 67, z: 496.5 },
-  doorLine: -292.5,                       // the right door's centre line
+  // Walk line through the right door: the middle of the gap between the west
+  // jamb (x -293) and the open panel on the east side (x -292.19).
+  doorLine: -292.6,
   door: { x: -293, y: 67, z: 490 },
   doorPlate: { x: -293, y: 67, z: 489 },
   outsideZ: 491.6,
@@ -16921,8 +16924,15 @@ async function withGhostBlocks (ghosts, fn) {
   }
   try { return await fn() } finally { bot.world.getBlock = orig }
 }
-function ghostWalk (myGen, ghosts, yaw, axis, target, direction, maxMs = 4000) {
-  return withGhostBlocks(ghosts, () => libraryWalk(myGen, axis, target, direction, yaw, { maxMs }))
+// Walks through a doorway standing up: a crouching body (Private's pose) is
+// still a sneaking player to the server.
+async function ghostWalk (myGen, ghosts, yaw, axis, target, direction, maxMs = 4000) {
+  if (bot._privatePoseOff) { bot._privatePoseOff(); await sleep(150) }
+  try {
+    return await withGhostBlocks(ghosts, () => libraryWalk(myGen, axis, target, direction, yaw, { maxMs }))
+  } finally {
+    if (bot._privatePoseOn) bot._privatePoseOn()
+  }
 }
 
 function officeElevatorPlate (y) { return { x: -291, y, z: 482 } }
@@ -16961,6 +16971,16 @@ function officeDoorOpen () {
   const d = bot.blockAt(new Vec3(OFFICE.door.x, OFFICE.door.y, OFFICE.door.z))
   return !!d && /door/.test(d.name) && (d.metadata & 4) !== 0
 }
+// The gap past the open door panel is only a few hundredths wider than a body:
+// line up within 0.12 of the door line (one more step if the first is short).
+async function officeDoorAlign () {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    await libraryAlign('x', OFFICE.doorLine)
+    if (Math.abs(bot.entity.position.x - OFFICE.doorLine) <= 0.12) return
+    await sleep(300)
+  }
+  throw new Error(`could not line up on the door (x ${bot.entity.position.x.toFixed(2)})`)
+}
 const OFFICE_DOOR_GHOSTS = [OFFICE.door, { ...OFFICE.door, y: OFFICE.door.y + 1 }, OFFICE.doorPlate]
 
 // From in front of the doors (or the lobby) up to the desk on floor three.
@@ -16969,7 +16989,7 @@ async function officeArrive (myGen) {
     if (officeZone() !== 'lobby') {
       await pathTo({ x: -293, y: 67, z: 496 }, 0, 15000)
       checkAbort(myGen)
-      await libraryAlign('x', OFFICE.doorLine)
+      await officeDoorAlign()
       await libraryWalk(myGen, 'z', OFFICE.outsideZ, 'lte', 0, { maxMs: 4000 })
       if (!officeDoorOpen()) {
         await bot.activateBlock(bot.blockAt(new Vec3(OFFICE.door.x, OFFICE.door.y, OFFICE.door.z)))
@@ -17026,7 +17046,7 @@ async function officeLeave (myGen) {
   if (inOfficeElevator()) await officeLeaveElevator(myGen)
   await pathTo(OFFICE.lobbyDoorSide, 0, 15000)
   checkAbort(myGen)
-  await libraryAlign('x', OFFICE.doorLine)
+  await officeDoorAlign()
   // The plate just inside opens the door; it shuts itself behind.
   await ghostWalk(myGen, OFFICE_DOOR_GHOSTS, Math.PI, 'z', OFFICE.outsideZ, 'gte', 3000)
   await libraryWalk(myGen, 'z', OFFICE.front.z - 0.2, 'gte', Math.PI, { maxMs: 4000 })
@@ -17090,7 +17110,9 @@ try { botcastBank = JSON.parse(fs.readFileSync(BOTCAST_BANK_FILE, 'utf8')) } cat
 const BOTCAST_BURST_MS = 2500
 const BOTCAST_ORDER_REFLEXES = new Set(['stop', 'stand_down', 'follow', 'walk_home', 'walk_to_office'])
 const BOTCAST_INVITE_RE = /\b(?:guest|join\s+(?:me|us)|come\s+on(?:\s+air)?|be\s+on|on\s+air\s+with)\b[^.!?]{0,40}\b(?:botcast|bot\s*cast|podcast|mine\s+club|the\s+show)\b/i
-const BOTCAST_WRAP_RE = /\b(?:that'?s\s+a\s+wrap|end\s+of\s+(?:the\s+)?(?:show|botcast|episode)|we'?re\s+off\s+(?:the\s+)?air|thanks?\b[^.!?]{0,40}\bfor\s+(?:being|coming)\s+on\s+(?:the\s+)?(?:show|botcast|mine\s+club))/i
+const BOTCAST_WRAP_RE = /\b(?:that(?:'?s|\s+is)\s+a\s+wrap|end\s+of\s+(?:the\s+)?(?:show|botcast|episode)|we(?:'?re|\s+are)\s+off\s+(?:the\s+)?air|thank(?:s|\s+you)?\b[^.!?]{0,40}\bfor\s+(?:being|coming)\s+(?:on\s+(?:the\s+)?(?:show|botcast|mine\s+club)|(?:our|my|the)\s+guest))/i
+// A show opening with a player as guest (or no guest): every bot listens.
+const BOTCAST_OPEN_RE = /\b(?:welcome\s+(?:back\s+)?to\s+(?:the\s+)?(?:mine\s+club|botcast)|we(?:'?re|\s+are)\s+(?:on\s+(?:the\s+)?air|live)\b|(?:the\s+)?(?:botcast|mine\s+club)\s+is\s+(?:on\s+(?:the\s+)?air|live))/i
 const BOTCAST_TOPIC_ASK_RE = /\b(?:topic|story|vignette|tell\s+(?:us|me|the\s+listeners)|what'?s\s+on\s+your\s+mind|anything\s+(?:else|new)|pick\s+something|next\s+segment)\b/i
 
 function botcastLive () {
@@ -17125,12 +17147,25 @@ function botcastHear (username, message, fromBot) {
     if (CHAT_HANDLERS.some(r => BOTCAST_ORDER_REFLEXES.has(r.name) && r.pattern.test(stripped))) return false
   }
   if (!botcastLive()) {
+    if (BOTCAST_OPEN_RE.test(message) && !(BOTCAST_INVITE_RE.test(message) && botcastInviteNamesBot(message))) {
+      const now = Date.now()
+      botcast = { host: username, me: false, studio: false, startedAt: now, lastHostAt: now, topicId: null, usedTopics: new Set(), turns: 0, pending: [], timer: null }
+      logEvent('botcast', `on air: ${username} opened the show`)
+      return false
+    }
     if (!BOTCAST_INVITE_RE.test(message) || !botcastInviteNamesBot(message)) return false
     const now = Date.now()
     botcast = { host: username, me: false, studio: false, startedAt: now, lastHostAt: now, topicId: null, usedTopics: new Set(), turns: 0, pending: [], timer: null }
     logEvent('botcast', `on air: ${username} is hosting${namesMe ? ' and invited me' : ''}`)
     if (namesMe && canGuest) { startGuestSpot(message); return true }
     return false
+  }
+  // A player may wrap the show as well as the host.
+  if (username !== botcast.host && !fromBot && BOTCAST_WRAP_RE.test(message)) {
+    const wasGuest = botcast.me
+    if (wasGuest) wrapGuestSpot().catch(e => logEvent('botcast', `wrap failed: ${e.message}`))
+    else endBotcast(`${username} wrapped the show`)
+    return wasGuest
   }
   // Besides the host, anyone may put a question to the guest by name.
   if (username !== botcast.host) {
@@ -17280,7 +17315,7 @@ async function goToStudioAsGuest () {
 }
 
 async function wrapGuestSpot () {
-  const inStudio = !!botcast?.studio && officeZone() !== null
+  const inStudio = officeZone() !== null // however the guest got there
   await botcastGuestLine(botcastSituation(
     `${botcast.host} is wrapping up the show. Thank the host and the listeners in one short line, in your own voice.`
   ))

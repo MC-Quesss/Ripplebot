@@ -3,13 +3,17 @@
 // Run it in a second terminal beside bot.js:   ./ripple     (q or ctrl-c quits)
 //                                single frame:  ./ripple --once
 //                    preview another persona:  ./ripple --as private  (roz, protocol, private, unikitty)
+//                  read chat aloud (macOS say):  ./ripple --narrate   (or press n to toggle)
 //
 // Reads the local bot over its control socket (vitals, pack, task, bee rounds,
 // world clock) and follows bot.log for what it says and plays. The persona
 // (from ctl `whoami`) picks the sprite, colours, animations and the sayings,
 // which come from that persona's own line pools in personas/<key>.json.
 // Zero dependencies; read-only (it never sends a command that changes state).
+// Narration speaks each new chat line with the macOS `say` command, one voice
+// per speaker, so a botcast can be listened to rather than read.
 'use strict'
+const { spawn, execFileSync } = require('child_process')
 const fs = require('fs')
 const net = require('net')
 const path = require('path')
@@ -502,15 +506,67 @@ async function poll () {
   S.lastPoll = Date.now()
 }
 
+// ── narration: chat read aloud, one voice per speaker ─────────────────────
+const CAN_SAY = process.platform === 'darwin'
+const VOICES = (() => {
+  if (!CAN_SAY) return new Set()
+  try { return new Set(execFileSync('say', ['-v', '?'], { encoding: 'utf8' }).split('\n').map(l => (l.match(/^(.*?)\s+\S+\s+#/) || [])[1]).filter(Boolean)) } catch { return new Set() }
+})()
+const CREW_VOICES = { roz: 'Samantha (English (US))', muse: 'Daniel', private: 'Reed (English (UK))' }
+const VOICE_POOL = ['Moira', 'Karen', 'Tessa', 'Flo (English (US))', 'Eddy (English (UK))', 'Sandy (English (US))', 'Shelley (English (UK))', 'Rocko (English (US))', 'Grandma (English (UK))']
+const NARRATE_QUEUE_MAX = 6 // a burst longer than this drops its oldest lines
+const NARRATE_SKIP_NAME = /^\[?(server|console|rcon)\]?$/i
+const narr = { on: CAN_SAY && process.argv.includes('--narrate'), queue: [], proc: null, lastSpeaker: null }
+function voiceFor (name) {
+  const crew = CREW_VOICES[name.toLowerCase()]
+  if (crew && VOICES.has(crew)) return crew
+  const pool = VOICE_POOL.filter(v => VOICES.has(v))
+  if (!pool.length) return null
+  let h = 0
+  for (const ch of name.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return pool[h % pool.length]
+}
+function narrate (name, text) {
+  if (!narr.on || NARRATE_SKIP_NAME.test(name)) return
+  if (/^\[/.test(text) || /^\.[a-z]\b/.test(text)) return // voyage traces and fire-duty codes
+  const spoken = text.replace(/[^\x20-\x7e\u00a0-\u00ff]+/g, ' ').trim()
+  if (!spoken) return
+  narr.queue.push({ name, text: spoken })
+  while (narr.queue.length > NARRATE_QUEUE_MAX) narr.queue.shift()
+  narrateNext()
+}
+function narrateNext () {
+  if (narr.proc || !narr.on || !narr.queue.length) return
+  const { name, text } = narr.queue.shift()
+  // The speaker's name is read when the speaker changes.
+  const line = name === narr.lastSpeaker ? text : `${name}: ${text}`
+  narr.lastSpeaker = name
+  const voice = voiceFor(name)
+  narr.proc = spawn('say', voice ? ['-v', voice, line] : [line], { stdio: 'ignore' })
+  const done = () => { narr.proc = null; narrateNext() }
+  narr.proc.on('exit', done)
+  narr.proc.on('error', done)
+}
+function toggleNarration () {
+  if (!CAN_SAY) return
+  narr.on = !narr.on
+  if (!narr.on) {
+    narr.queue.length = 0
+    if (narr.proc) narr.proc.kill()
+  }
+  narr.lastSpeaker = null
+}
+
 // ── bot.log follower: what this bot says, plays, and whether it is in bed ──
 let logPos = 0
 function isMe (name) { return S.who && (name === S.who.nickname || name === S.who.username) }
-function ingest (line) {
+function ingest (line, initial) {
   const m = line.match(/^(\S+) \[([\w-]+)\] (.*)$/)
   if (!m) return
   const t = Date.parse(m[1]) || Date.now(), tag = m[2], msg = m[3]
   if (tag === 'chat') {
     const c = msg.match(/^<([^>]+)> (.*)$/)
+    if (c && !initial) narrate(c[1], c[2])
     if (c && isMe(c[1])) {
       S.said = c[2]; S.saidAt = t
       const np = c[2].match(/^Now playing: "([^"]+)"/)
@@ -542,7 +598,7 @@ function readLog (initial) {
   logPos = start + lastNl + 1
   let text = buf.subarray(0, lastNl + 1).toString('utf8')
   if (initial) text = text.slice(text.indexOf('\n') + 1) // drop the partial first line
-  for (const line of text.split('\n')) if (line) ingest(line)
+  for (const line of text.split('\n')) if (line) ingest(line, initial)
 }
 
 // ── world clock ────────────────────────────────────────────────────────────
@@ -783,17 +839,34 @@ function card (cardW, L) {
   ]
 }
 
+// The narration button: one row under the clock, clicked with the mouse (or n).
+// render() records where it was drawn so a click can be matched to it.
+let narrateButton = null // { row, x0, x1 } in 1-based terminal cells
+function buttonRow () {
+  const label = narr.on ? ' ■ narrating · click to stop ' : ' ▶ narrate chat aloud '
+  const face = narr.on ? `${ESC}48;2;60;110;70m` : `${ESC}48;2;55;60;70m`
+  return { text: ' ' + face + paint(C.text, label) + RESET, x0: 2, x1: 1 + vwidth(label) }
+}
+
 function render () {
   frame++
   const cols = process.stdout.columns || parseInt(process.env.COLUMNS, 10) || 40
   const rows = process.stdout.rows || parseInt(process.env.LINES, 10) || 40
   const cardW = Math.max(MIN_W, Math.min(MAX_W, cols - 1))
-  const L = plan(rows)
-  const out = [...header(cardW, L), ...card(cardW, L)]
+  const L = plan(CAN_SAY ? rows - 1 : rows)
+  const head = header(cardW, L)
+  const out = [...head]
+  narrateButton = null
+  if (CAN_SAY) {
+    const b = buttonRow()
+    out.push(b.text)
+    narrateButton = { row: out.length, x0: b.x0, x1: b.x1 }
+  }
+  out.push(...card(cardW, L))
   if (L.gap) out.push('')
   if (L.footer) {
     const age = S.lastPoll ? Math.round((Date.now() - S.lastPoll) / 1000) : '–'
-    out.push(paint(C.dim, ` Ripple · q quits · ${age}s ago`))
+    out.push(paint(C.dim, ` Ripple · q quits${CAN_SAY ? ' · n narrates' : ''} · ${age}s ago`))
   }
   // never more rows or columns than the window has: no scrolling, no wrapping
   const shown = out.slice(0, rows).map((l) => fit(l, cols - 1) + `${ESC}K`)
@@ -802,18 +875,30 @@ function render () {
 
 // ── lifecycle ──────────────────────────────────────────────────────────────
 function quit () {
-  process.stdout.write(`${ESC}?25h${ESC}?1049l`)
+  if (narr.proc) narr.proc.kill()
+  process.stdout.write(`${ESC}?1000l${ESC}?1006l${ESC}?25h${ESC}?1049l`)
   process.exit(0)
 }
 if (process.argv.includes('--once')) {
   poll().then(() => S.skinReady).then(() => { readLog(true); frame = AT ? Math.round(AT * 1000 / FRAME_MS) - 1 : 1; render(); process.stdout.write('\n'); process.exit(0) })
 } else {
-  process.stdout.write(`${ESC}?1049h${ESC}?25l${ESC}2J`)
+  process.stdout.write(`${ESC}?1049h${ESC}?25l${ESC}2J` + (CAN_SAY ? `${ESC}?1000h${ESC}?1006h` : '')) // mouse clicks, SGR form
   process.on('SIGINT', quit); process.on('SIGTERM', quit)
   process.stdout.on('resize', () => process.stdout.write(`${ESC}2J`))
   if (process.stdin.isTTY) {
     process.stdin.setRawMode(true); process.stdin.resume()
-    process.stdin.on('data', (d) => { const k = d.toString(); if (k === 'q' || k === '\u0003') quit() })
+    process.stdin.on('data', (d) => {
+      const k = d.toString()
+      // A left-button press inside the narration button toggles it.
+      for (const m of k.matchAll(/\x1b\[<(\d+);(\d+);(\d+)([Mm])/g)) {
+        const [btn, x, y, kind] = [+m[1], +m[2], +m[3], m[4]]
+        const b = narrateButton
+        if (kind === 'M' && btn === 0 && b && y === b.row && x >= b.x0 && x <= b.x1) { toggleNarration(); render() }
+      }
+      if (k.startsWith('\x1b')) return
+      if (k === 'q' || k === '\u0003') quit()
+      if (k === 'n') { toggleNarration(); render() }
+    })
   }
   poll().then(() => readLog(true)) // identity first, so the log knows whose lines are ours
   setInterval(() => readLog(false), 1000)
