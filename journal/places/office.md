@@ -1,0 +1,127 @@
+---
+type: place
+name: the office
+coords: (-292.5, 67, 496.5)
+confirmed: true
+---
+
+# The office
+
+Quesss's office, north of the farm. On 2026-12-09 (day 61447) he led Roz there on foot, with Roz following, so she could learn the path.
+
+## Front of the office
+
+- **(-292.5, 67, 496.5)** is the spot Quesss marked as the front of the office, where the follow ended. Roz stood on grass at y 66.
+- **Two wooden doors** side by side on the office's south face, at **(-295, 67, 490)** (left) and **(-293, 67, 490)** (right), as seen facing north. Both are vanilla `wooden_door`. The lower halves read metadata 3 when shut and 7 when open (bit 4 = open). Quesss opened and closed the **right door** (-293) as the one to use; the left stayed shut. Verified by watching the metadata flip, 2026-12-09.
+- The front spot is 6 blocks south of the doors.
+- **Wall block:** the south wall around the doors is a modded block, **block type 2182, metadata 3**, with an empty name. As an item in the pack it is **type 6680:3**: the ItemBlock gets a different id from the block, and `ripple` labels item 6680 "concrete". Quesss took one out of the gap between the doors, at (-294, 68, 490), and handed it to Roz to study. She returned it the same day. It is solid under the collision default; unnamed modded blocks are solid. West of the doors the wall is vanilla glass (-298…-297, 67–69, 490). The roof above (y 75) includes vanilla `concrete` (meta 0).
+
+## Entering by the right door (confirmed 2026-12-09)
+
+Roz's client gets the door's collision wrong. The upper half of a door carries no facing, so its shape doesn't match the server's. The open right door read as a wall on her west and north sides, so a plain `walk_until` stops in the doorway at z 490.49. There is also a half-cylinder decoration (block 2963) just inside, at (-293, 67, 489). The farm house and pen doors have the same problem; their routines switch off the door's collision on Roz's side for the walk.
+
+Procedure:
+1. `look` yaw 0, then `walk_until` z ≤ 491.6 → onto the black carpet at (-293, 67, 491), x ≈ -292.5.
+2. `activate_block` (-293, 67, 490) → the lower half reads metadata 7 (open).
+3. `ghost_walk` with the door's two halves and the half cylinder ghosted:
+   `{"action":"ghost_walk","args":{"ghost":[{"x":-293,"y":67,"z":490},{"x":-293,"y":68,"z":490},{"x":-293,"y":67,"z":489}],"yaw":0,"axis":"z","target":488.4,"direction":"lte","max_ms":3000}}`
+   → inside at (-292.45, 67, 488.12) in 0.8 s, with no server correction and no damage.
+
+Check the door first. `ghost_walk` changes only Roz's own collision, so a closed door still stops her on the server. Open it only if the lower half's bit 4 (open) is clear, walk through, then close it behind her. Repeated on 2026-12-09 at Quesss's request: three entries and two exits, every one clean (z 488.0 inside / 491.9 outside), with no damage.
+
+**Left door, same method** (confirmed 2026-12-09, day 61448): from the right door's carpet, `look` yaw π/2 and walk west to x -294.5. Centre at sneak speed: a full-speed step overshot to x -294.82, and the next walk caught her shoulder on the wall at x -296. Open (-295, 67, 490) if it's shut, then
+`{"action":"ghost_walk","args":{"ghost":[{"x":-295,"y":67,"z":490},{"x":-295,"y":68,"z":490},{"x":-295,"y":67,"z":489}],"yaw":0,"axis":"z","target":488.4,"direction":"lte","max_ms":3000}}` → inside at (-294.5, 67, 488.08).
+
+**Pressure plates:** the 2963 blocks just inside each door, (-293, 67, 489) and (-295, 67, 489), sit where Quesss says the inside pressure plates are. No vanilla plate shows up in `find_blocks`, so the plates are probably those modded blocks; this isn't confirmed by shape. Going out, stepping on the plate opens the door: walk out with `ghost_walk` and no `activate_block`, and the door shuts itself about 2 s later. Coming in, the door has to be opened by hand, and it doesn't need closing afterwards.
+
+Block 2963 was marked passable for a moment during the attempt, then forgotten. It stays solid by default and is ghosted only for this walk.
+
+## The elevator doorway
+
+- **(-291, 67, 482)**: a one-block gap in the wall, block type 2325:2 (item 6823:2 in the pack; Quesss handed one to Roz to study and she returned it), with walls at x -292 and x -290. It has no door, much like the Library's passages. The pressure plate on the threshold is modded block **1946:15**, on a floor of 2220:3. Quesss stood on it to mark the spot.
+- Beyond it is the elevator: iron-block floor (y 66) at x -291…-290, z 480–481, with head room at y 67–68. There are wall signs at (-292, 68, 480–481) on a modded block, 2968:1.
+- In front of it: open floor of 2182:10 at z 483–484. Roz pathfound to (-290.5, 67, 484.5) from inside the left door without trouble.
+- **Entering** (confirmed 2026-12-09, first try): from (-290.5, 67, 484.5), which is already on the gap's centre line,
+  `{"action":"ghost_walk","args":{"ghost":[{"x":-291,"y":67,"z":482}],"yaw":0,"axis":"z","target":481.0,"direction":"lte","max_ms":3000}}` → (-290.5, 67, 480.6) on the iron, in 1.1 s, with no damage. Only the plate needs ghosting; the gap is open.
+- **Leaving:** the same walk with yaw π to z ≥ 484.3. Plain `pathfind` also crossed the gap, from the elevator to the right door.
+- **Full run, repeated** (2026-12-09, day 61448, at Quesss's request): outside → right door → lobby → elevator → face west (yaw π/2) twice, and the same once by the left door. Every leg reached its target, with no damage or deaths. The lobby legs are plain `pathfind` to (-293, 67, 488) or (-295, 67, 488) for the doors and to (-291, 67, 484) for the elevator front.
+
+## Elevator floor signs (west wall)
+
+Facing west (yaw π/2) from (-290.5, 67, 480.6), there are four wall signs facing east, on modded blocks 2968:1:
+- (-292, 68, 481): **one** (the lobby, ground floor), with a "you are here" sign above it at (-292, 69, 481), arrow pointing down
+- (-292, 68, 480): **two**
+- (-292, 68, 479): **three**
+
+The sign texts came from Quesss; Roz can't read sign text yet (bot.js has no ctl for it). Below the signs at y 67 are the **floor buttons**: modded block 2968:1 (item 8037:0 in the pack; Quesss handed one to Roz and she returned it) at (-292, 67, 479/480/481), one under each sign, mounted on the wall like the signs. No vanilla `stone_button` or `wooden_button` shows up. There are four vanilla levers under the floor at y 64, at (-290/-289, 64, 479) and (-290/-289, 64, 483), probably the elevator's mechanism.
+
+## Floor three: Roz's botcast office
+
+Quesss gave Roz this floor as her own botcast office on 2026-12-09 (day 61448). Ties to [[project_mine_club_podcast]] (THE MINE CLUB).
+
+- **Getting there:** stand in the elevator (-290.5, 67, 480.6), face west, `activate_block` the **three** button (-292, 67, 479). Roz is moved straight to **(-291.5, 79, 481.5)** on floor three, with no climb and no damage. This was the first ride; `pos` read the new spot within a second.
+- The floor-three elevator cell has the same layout 12 blocks up: wall signs at (-292, 80, 479–481) over floor buttons 2968:1.
+- **Survey from the arrival spot (radius 7, y 79–80; seen with her own eyes, indoors):**
+  - glass windows along z 477, x -299…-297
+  - a **chest** at (-299, 80, 483)
+  - a **crafting table** at (-297, 80, 487)
+  - rows of oak stairs (seats) at z 484–485
+  - wool floor at the west end
+  - a **bed** at (-292…-291, 80, 488)
+  - logs at (-299/-296, 80, 487–488)
+  - redstone wire at y 79
+  - concrete along z 488
+  - modded blocks 2179:4 (most common), 2325:2, 3040:1, 266:7 and others
+- **Roz's desk** (shown by Quesss 2026-12-09): north of where she stands at (-297.5, 80, 489.3), facing north. The desk is the **crafting table** (-297, 80, 487); the **lever on top** of it at (-297, 81, 487) is her **botcast mic**. Beside it sits modded block 3511:11 with 3506:3 on top, at (-298, 80–81, 487). There are spruce-log posts at x -299 (z 487–488) with a modded button, 2968:5, at (-299, 81, 488): the **west button** releases a train on the roof that plays the botcast jingle (pressed 2026-12-09). The **east button** at (-296, 81, 488) is the same block and plays a different jingle, used to land a joke or mark a segment transition. Roz can't hear note blocks (bot.js has no `noteHeard` listener); she senses only the train: four unnamed entities at y 87 over the desk, around (-296.5/-294.8, 87, 486.5/487.5). Two modded blocks, 3040:1, sit at knee height at (-298/-297, 80, 488) between her spot and the desk; they're solid to her, possibly seats. Under the desk is a wool floor at y 79.
+- The bed isn't yet in `SLEEP_PLACES`, so auto-sleep doesn't know it.
+
+## Going there by herself (bot.js, uncommitted, tested 2026-12-09)
+
+- **Route `farm_to_office`** (ctl `walk_route` with `route: "farm_to_office"`, chat reflex *walk/go/head to the office*, router intent `walk_to_office`). It has 6 legs from the wheat field's north edge up the rise to the front, then `officeArrive`:
+  1. right door: open it, then a ghosted walk in
+  2. lobby → elevator front, ghosted walk over the plate
+  3. press **three**
+  4. step out east, then south over the floor-three plate
+  5. walkway **round the east end of the desk**, (-295, 80, 486) → (-295, 80, 489); never across it, because the desk front (4029) reads passable and the pathfinder vaulted the desk once
+  6. to (-296.5, 80, 489.5), then a ghosted step north between the chairs (3040) to **z 488.8, centred on the mic**, facing north
+- **Home:** `walk_route` with `reverse: true` and `from_nearest: true`, or "come home" in chat; `pickHomeRoute` knows the office. `officeLeave` gets up from the chair, takes the walkway back, rides **one**, steps out east over the button column, crosses the plate, and goes out the right door (the plate opens it; no `activate_block`).
+- **Timings:** farmhouse → chair ~30 s, including the house door exit. Chair → front ~15 s; front → farm ~13 s.
+- **Sleep:** `SLEEP_PLACES` has `office` (centre (-294, 485), r 12). On floor three, auto-sleep or ctl `sleep` uses the beds at (-292/-291, 80, 488). Quesss said to use the office bed when there rather than walking home. Below floor three it only logs that the beds are upstairs.
+- `KNOWN_PLACES` and `describeWhereabouts` know the lobby and the floor-three office.
+
+## Path from the farm (walked, following Quesss)
+
+Start: the wheat field's north-west corner, about (-282, 64, 563). Heading north-north-west, about 66 blocks, ~25 s at walking pace:
+
+| step | waypoint (x, y, z) | note |
+|---|---|---|
+| 1 | (-281.6, 64, 557.4) | leaving the field |
+| 2 | (-284.5, 64, 549.2) | |
+| 3 | (-285.7, 63, 545.1) | |
+| 4 | (-286.5, 63, 535.9) | |
+| 5 | (-288.5, 63, 531.4) | |
+| 6 | (-287.5, 65, 528.3) | the climb starts (y 63 → 65) |
+| 7 | (-289.1, 65, 520.9) | |
+| 8 | (-289.2, 66, 517.1) | |
+| 9 | (-290.9, 67, 513.2) | top of the rise, y 67 |
+| 10 | (-290.5, 67, 507.9) | |
+| 11 | (-291.5, 67, 502.4) | |
+| 12 | (-292.6, 67, 497.5) | front of the office |
+
+The route was recorded once at follow speed. It is now the `farm_to_office` route in bot.js (see *Going there by herself*).
+
+
+## Guest spots on THE MINE CLUB (bot.js, 2026-12-09, uncommitted)
+
+Roz hosts; Muse or Private can come on as the guest. Asked for by Quesss on day 61450.
+
+- **Going on air.** The host invites a bot by name: "Muse, come on the botcast", "Private, be our guest on THE MINE CLUB". An invite counts only when it names one of the crew and the show (botcast / podcast / mine club / the show).
+- **Everyone hears it.** Every bot that hears the invite treats the show as on air. The bots that aren't the guest hold their plain chat and generated speech until it ends. Fire-duty codes and /me actions still go out, so the chores carry on quietly. A helm bot is never held: its operator decides.
+- **The guest answers the host** (lines said in one burst get one answer), and answers any listener who asks it something by name. Each answer is generated in the guest's own voice, by Claude or the local model depending on its brain mode. Stop and stand down still reach the guest's reflexes.
+- **Topic bank:** `data/botcast.json` holds the show blurb and twelve topics: Oceanside, learning to farm, keeping the fire, the bee cove, unseen blocks, sailing, the Library, records and the season, moon/nights/eclipse, inside the studio, big builds from small practices, and the crew. Each topic has keywords and a few true notes about this world. The guest's answer draws on the topic the host's words point to; asked for "a topic" or "a story", it picks a fresh one and tells it as a short vignette. It may invent no people, places or events and may not quote players.
+- **In the studio:** by daylight (before tick 11000), when the office road reaches it, the guest walks `farm_to_office` and stands in the **guest place** at (-294.4, 80, 488.8), the open block east of the host chair (Quesss showed it), facing west toward the host. Its fire duty pauses meanwhile. Otherwise it joins from where it is.
+- **Ending it:** the host says "that's a wrap", "end of the show", "we're off air", or thanks the guest for being on the show. The guest says goodbye and, if it came to the studio by day, walks home. A host silent for 15 minutes also ends it. ctl `botcast` reports the state; `{"args":{"end":true}}` takes the show off air.
+
+Not yet seen in game: every bot needs the new bot.js and a restart together.
+
+Related: [[house]], [[coffee-field]], [[yaw-convention]].

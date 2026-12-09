@@ -818,6 +818,10 @@ async function keepNightWatch (place) {
 async function goToBedside (place) {
   if (!place) return false
   if (place.name === 'bee-cabin') return beeCabinToBedside()
+  if (place.name === 'office') {
+    if (officeZone() !== 'three') return false
+    return await pathTo(OFFICE.bedApproach, 1, 10000).then(r => r !== false).catch(() => false)
+  }
   if (place.name === 'cabin') {
     if (!insideCabinBedroom()) await cabinDockToBedroom()
     return insideCabinBedroom()
@@ -1413,6 +1417,9 @@ const SLEEP_PLACES = [
   // east bee house out and bedtime there did nothing, 2026-10-01), not the dock
   // (~49). Outside, beeCabinSleep walks to the door only while keeping bees.
   { name: 'bee-cabin', center: { x: -404, z: 243 }, radius: 22, sleep: beeCabinSleep },
+  // The office: covers the whole building, every floor. The beds are on
+  // floor three; below it officeSleep only notes that the bed is upstairs.
+  { name: 'office', center: { x: -294, z: 485 }, radius: 12, sleep: officeSleep },
   // Igloo removed 2026-09-26: its beds sit up modded stairs (type 4029,
   // zero collision) that the bot cannot climb. Re-add once beds are reachable:
   // { name: 'igloo', center: { x: -325, z: 796 }, radius: 16, sleep: iglooSleep },
@@ -6517,10 +6524,16 @@ function expressiveGateOpen (kind) {
 // would run as a command: speech never starts with "/" (llm.js strips a leading
 // slash too; this catches every other source). Slash commands, /me actions and
 // fire-duty dot-codes go through sendCommand() on purpose.
-function say (line) {
+// While a botcast is on air (see THE MINE CLUB below), plain chat from every
+// bot is held except the guest's on-air lines. /me actions and fire-duty codes
+// go through sendCommand and are never held.
+let botcast = null
+const BOTCAST_IDLE_END_MS = 15 * 60_000
+function say (line, { onAir = false } = {}) {
   const text = String(line ?? '').replace(/[\u0000-\u001f\u007f\u00a7]/g, ' ').replace(/\s+/g, ' ').trim()
   if (!text) return false
   if (text.startsWith('/')) { logEvent('say', `refused a command-like line: ${text.slice(0, 60)}`); return false }
+  if (!onAir && botcastHolds()) { logEvent('botcast', `held while on air: ${text.slice(0, 80)}`); return false }
   bot.chat(text)
   return true
 }
@@ -6610,6 +6623,8 @@ const KNOWN_PLACES = [
   { name: 'the ocean cabin', x: -125, y: 65, z: 332 },
   { name: 'the igloo', x: -325, y: 65, z: 796 },
   { name: 'the Library (fireplace and bookshelves; east door on its east side)', x: -345, y: 65, z: 500 },
+  { name: 'the office building (THE MINE CLUB; two doors on its south side, the elevator inside the lobby)', x: -293, y: 67, z: 493 },
+  { name: 'your botcast office, floor three of the office building (your desk with the lever mic, the two jingle buttons, a bed)', x: -295, y: 80, z: 486 },
 ]
 function compassFrom (dx, dz) {
   const names = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest']
@@ -6639,6 +6654,9 @@ function describeWhereabouts () {
   if (insideLibrary()) return libraryUpstairs()
     ? 'inside the Library, upstairs among the bookshelves, about 90 blocks northwest of the farmhouse; the way home is down the stairs and out the east door'
     : 'inside the Library, on the ground floor (the fireplace is on the south wall), about 90 blocks northwest of the farmhouse; the way home is out the east door'
+  const oz = officeZone()
+  if (oz === 'three') return 'in your botcast office on floor three of the office building (THE MINE CLUB): your desk with the lever mic, the two jingle buttons and a bed; the way home is the elevator down, out the front door and south down the rise'
+  if (oz === 'lobby') return 'in the lobby of the office building (THE MINE CLUB), north of the farm; your office is on floor three, up the elevator'
   if (distanceFromHome() > HOME_RADIUS) {
     const near = knownPlacesFromHere()[0]
     const wet = bot.entity?.isInWater ? 'in the water, ' : ''
@@ -6819,12 +6837,21 @@ function buildExpressiveContext (situation) {
   // you running?" or "do you keep a journal?" get truthful in-voice answers
   // instead of confabulation.
   parts.push(`About yourself: your voice and chat-understanding currently run in "${brainMode}" brain mode (local = your own small model on the farm; claude = a large cloud model for chat while the small model handles idle voice; claude-super = the large cloud model does everything, including your idle voice and diary; claude-private = the large cloud model, and you only speak when spoken to; remote = driven by an outside operator; helm = the operator is directly at the controls, all autonomous behaviors off). The farm keeps a journal — a shared vault of notes on places, procedures, recipes, and observations that the operator maintains — and you write your own diary entry in it each night at bedtime. You may talk about your brain mode, the journal, and your diary plainly when asked.`)
-  // The five biggest stacks, plus every disc: a disc is a single item and
-  // would never make the top five by count.
-  const packItems = (bot.inventory?.items() || []).sort((a, b) => b.count - a.count)
-  const invItems = packItems.slice(0, 5)
-  for (const it of packItems.slice(5)) if (isRecordItem(it)) invItems.push(it)
-  const inv = invItems.map(i => `${i.count}× ${itemLabel(i)}`)
+  // The five biggest kinds by total count, plus every disc: a disc is a single
+  // item and would never make the top five. Stacks are summed per kind first,
+  // so items that stack to 16 (eggs, snowballs) or 1 report their real total
+  // instead of losing their smaller stacks to the cut.
+  const kinds = new Map()
+  for (const it of (bot.inventory?.items() || [])) {
+    const label = itemLabel(it)
+    const k = kinds.get(label) || { label, count: 0, disc: isRecordItem(it) }
+    k.count += it.count
+    kinds.set(label, k)
+  }
+  const byCount = [...kinds.values()].sort((a, b) => b.count - a.count)
+  const invKinds = byCount.slice(0, 5)
+  for (const k of byCount.slice(5)) if (k.disc) invKinds.push(k)
+  const inv = invKinds.map(k => `${k.count}× ${k.label}`)
   parts.push(inv.length ? `Carrying: ${inv.join(', ')}.` : 'Your pockets are empty.')
   if (activeTask.name) parts.push(`You are in the middle of: ${activeTask.name}.`)
   const musicEntries = Object.entries(musicMemory).filter(([, m]) => m.timesHeard > 0)
@@ -6917,6 +6944,7 @@ function asActionText (line) {
 // being down means silence. Returns whether a line was spoken.
 async function impulseExpressive (kind, situation, { me = false, delayMs = 0, skipGate = false } = {}) {
   if (quietMode) return false // quiet hours: no generated speech, no API calls
+  if (botcastHolds()) return false // someone is on air
   if (!claudeAmbientAllowed(kind)) return false // API-cost musings: special circumstances only
   if (!skipGate && !expressiveGateOpen(kind)) return false
   if (delayMs) {
@@ -14956,10 +14984,12 @@ const CHAT_HANDLERS = [
       sustainPause('walk_route')
       say(road.name === 'farm_to_library'
         ? `On my way home from the Library — ${away.toFixed(0)} blocks, round the west side and down the long grass.`
-        : `On my way home — ${away.toFixed(0)} blocks, over the roof and down to the field.`)
+        : road.name === 'farm_to_office'
+          ? `On my way home from the office — down the elevator, out the front door and down the rise, ${away.toFixed(0)} blocks.`
+          : `On my way home — ${away.toFixed(0)} blocks, over the roof and down to the field.`)
       runWalkRoute(road.name, { reverse: true, fromNearest: true })
         .then((r) => {
-          if (r.ok) say(road.name === 'farm_to_library' ? 'Home again, at the corner of the wheat field.' : 'Home again, standing in the wheat field.')
+          if (r.ok) say(road.name === 'farm_to_igloo' ? 'Home again, standing in the wheat field.' : 'Home again, at the edge of the wheat field.')
           else say(`I got stuck coming home — ${r.error}, at leg ${r.leg ?? '?'}.`)
         })
         .catch(e => logEvent('route', `chat walk home failed: ${e.message}`))
@@ -14983,6 +15013,26 @@ const CHAT_HANDLERS = [
       runWalkRoute('farm_to_library', { fromNearest: true })
         .then((r) => say(r.ok ? 'I am at the top of the Library stairs.' : `I did not get there — ${r.error}${r.leg ? `, at leg ${r.leg}` : ''}.`))
         .catch(e => logEvent('route', `chat walk to library failed: ${e.message}`))
+        .finally(() => sustainResume('walk_route ended'))
+    },
+  },
+  {
+    // "Roz, go to your office" / "head up to the office" / "walk to the
+    // botcast office". Needs a movement verb, so talk about the office sends
+    // nobody anywhere; "from the office" is a trip home. Ends at the desk on
+    // floor three.
+    name: 'walk_to_office',
+    pattern: /\b(?:go|goto|walk|head|travel|run|visit|set\s*off|make\s+your\s+way)\b(?![^.!?]{0,30}\bfrom\s+(?:the|your)\s+office\b)[^.!?]{0,30}\b(?:office|botcast\s+studio|mine\s+club)\b/i,
+    handler: async (user) => {
+      const no = await officeVisitRefusal()
+      if (no) { say(no); return }
+      abortGen++
+      followTarget = null; followEntity = null; followChainPos = 0
+      sustainPause('walk_route')
+      say('Off to my office — up the rise, in the front door, and the elevator to floor three.')
+      runWalkRoute('farm_to_office', { fromNearest: true })
+        .then((r) => say(r.ok ? 'At my desk on floor three.' : `I did not get there — ${r.error}${r.leg ? `, at leg ${r.leg}` : ''}.`))
+        .catch(e => logEvent('route', `chat walk to office failed: ${e.message}`))
         .finally(() => sustainResume('walk_route ended'))
     },
   },
@@ -15349,6 +15399,16 @@ const CHAT_INTENTS = {
       abortGen++
       followTarget = null; followEntity = null; followChainPos = 0
       return runWalkRoute('farm_to_library', { fromNearest: true })
+    },
+  },
+  walk_to_office: {
+    hint: 'walk to / go to your botcast office (THE MINE CLUB office building just north of the farm, floor three: your desk and mic) — a ~1 min walk, door and elevator included. NOT for questions about the office, only for actually going there',
+    run: async () => {
+      const no = await officeVisitRefusal()
+      if (no) { say(no); return }
+      abortGen++
+      followTarget = null; followEntity = null; followChainPos = 0
+      return runWalkRoute('farm_to_office', { fromNearest: true })
     },
   },
   harvest_potatoes: {
@@ -15927,6 +15987,7 @@ function buildClaudeChatHistory () {
 async function routeChat (username, message, { namedMe, fromBot }) {
   if (quietMode) return // quiet hours: no LLM/API engagement at all
   if (brainMode === 'helm') return // operator drives all chat from the terminal
+  if (botcastHolds()) return // someone is on air: the guest answers the host, everyone else listens
   if (fromBot && !botExchangeAllows(username)) return
 
   if (brainMode === 'remote') {
@@ -16348,6 +16409,9 @@ bot.on('chat', (username, message) => {
     snoozeWheatReadyAlerts(username)
   }
 
+  // THE MINE CLUB: an invite puts the show on air; the guest answers the host.
+  if (botcastHear(username, message)) return
+
   // Human-RPS throw capture: while a match with a player waits on their
   // throw, their plain-chat "rock/paper/scissors" (or a call to quit) is
   // consumed here — before the reflex tier and the router — so game moves
@@ -16656,6 +16720,25 @@ const ROUTES = {
     arrive: (myGen) => libraryClimbToLanding(myGen),
     leave: (myGen) => libraryDescendToSteps(myGen),
   },
+  // Farm ↔ the office (THE MINE CLUB). North-north-west from the wheat
+  // field and up the rise to the lobby doors; every y is from a followed
+  // walk. The legs end in front of the doors. Indoors — the door, the lobby,
+  // the elevator and floor three — is the arrive/leave hooks' work
+  // (officeArrive / officeLeave). journal/places/office.md has the details.
+  farm_to_office: {
+    label: 'farm → office',
+    legs: [
+      { x: -282, y: 64, z: 557, range: 2, note: 'wheat field, north edge' },
+      { x: -286, y: 63, z: 541, range: 2, note: 'north of the field' },
+      { x: -288, y: 63, z: 531, range: 2, note: 'foot of the rise' },
+      { x: -289, y: 66, z: 517, range: 2, note: 'up the rise' },
+      { x: -291, y: 67, z: 503, range: 2, note: 'top of the rise' },
+      { x: -292.5, y: 67, z: 496.5, range: 1, note: 'in front of the office doors' },
+    ],
+    atFarEnd: () => officeZone() !== null,
+    arrive: (myGen) => officeArrive(myGen),
+    leave: (myGen) => officeLeave(myGen),
+  },
 }
 
 // ── The Library: front steps, lobby and stairs ───────────────────────────
@@ -16773,16 +16856,441 @@ async function libraryVisitRefusal () {
   return yieldTaskForOrder('walk to the Library')
 }
 
+// ── The office: THE MINE CLUB botcast floor ──────────────────────────────
+// The lobby doors are real doors whose collision the client places wrongly
+// (the upper half carries no facing), so each is walked with its blocks
+// ghosted; a pressure plate just inside opens it from within. The elevator is
+// a one-block gap with a pressure plate, the same on every floor. A button
+// under each floor sign on the elevator's west wall moves a body straight to
+// that floor, landing at x -291.5 — in the button column, so the walk back
+// out first steps east onto the gap's centre line.
+const OFFICE = {
+  front: { x: -292.5, y: 67, z: 496.5 },
+  doorLine: -292.5,                       // the right door's centre line
+  door: { x: -293, y: 67, z: 490 },
+  doorPlate: { x: -293, y: 67, z: 489 },
+  outsideZ: 491.6,
+  insideZ: 488.4,
+  lobbyDoorSide: { x: -293, y: 67, z: 488 },
+  elevLine: -290.5,                       // the elevator gap's centre line
+  elevFrontZ: 484.3,
+  elevInsideZ: 481.0,
+  floorY: { one: 67, three: 79 },         // feet y inside the elevator
+  buttonZ: { one: 481, two: 480, three: 479 },
+  desk: { x: -297, y: 80, z: 489 },        // behind the chair in front of the mic
+  guestSeat: { x: -294.4, z: 488.8 },      // the guest's place at the desk, east of the host (no chair)
+  // The walkway to the desk: round its east end, never across it. The desk
+  // front (4029, x -299…-296, z 486) reads passable, so a plain path to the
+  // chair goes over the desk.
+  deskWalk: [{ x: -295, y: 80, z: 486 }, { x: -295, y: 80, z: 489 }],
+  // The chairs (3040) between the desk and the spot behind it. Seated is a
+  // step and a half north of the spot, at z 488.8, centred on the mic
+  // (x -296.5) and facing it.
+  chairs: [{ x: -298, y: 80, z: 488 }, { x: -297, y: 80, z: 488 }],
+  seatedZ: 488.8,
+  bedApproach: { x: -292, y: 80, z: 487 },
+}
+const OFFICE_BEDS = [{ x: -292, y: 80, z: 488 }, { x: -291, y: 80, z: 488 }]
+// Which chair officeArrive ends in: the host's, or the guest chair beside it.
+let officeSeat = 'host'
+
+function officeZone () {
+  const p = bot.entity?.position
+  if (!p || p.x < -301 || p.x > -286 || p.z < 476 || p.z > 493) return null
+  if (p.y >= 78.5 && p.y < 86) return 'three'
+  if (p.y >= 66 && p.y < 72 && p.z < 490) return 'lobby'
+  return null
+}
+function inOfficeElevator () {
+  const p = bot.entity?.position
+  return !!p && p.x >= -292 && p.x <= -289.9 && p.z >= 478.9 && p.z <= 481.95
+}
+
+// Runs fn with the listed blocks given no collision on this client.
+async function withGhostBlocks (ghosts, fn) {
+  const keys = new Set(ghosts.map(g => `${Math.floor(g.x)},${Math.floor(g.y)},${Math.floor(g.z)}`))
+  const orig = bot.world.getBlock.bind(bot.world)
+  bot.world.getBlock = (pos) => {
+    const b = orig(pos)
+    if (b && keys.has(`${Math.floor(pos.x)},${Math.floor(pos.y)},${Math.floor(pos.z)}`)) {
+      b.boundingBox = 'empty'
+      b.shapes = []
+    }
+    return b
+  }
+  try { return await fn() } finally { bot.world.getBlock = orig }
+}
+function ghostWalk (myGen, ghosts, yaw, axis, target, direction, maxMs = 4000) {
+  return withGhostBlocks(ghosts, () => libraryWalk(myGen, axis, target, direction, yaw, { maxMs }))
+}
+
+function officeElevatorPlate (y) { return { x: -291, y, z: 482 } }
+function officeButtonCells (y) { return [479, 480, 481].map(z => ({ x: -292, y, z })) }
+
+// From the floor in front of the elevator gap (any floor) into the car.
+async function officeEnterElevator (myGen, y) {
+  if (inOfficeElevator()) return
+  await pathTo({ x: -291, y, z: 484 }, 0, 15000)
+  checkAbort(myGen)
+  await libraryAlign('x', OFFICE.elevLine)
+  await ghostWalk(myGen, [officeElevatorPlate(y)], 0, 'z', OFFICE.elevInsideZ, 'lte', 3000)
+}
+// From inside the car out through the gap, onto the floor in front of it.
+async function officeLeaveElevator (myGen) {
+  const y = Math.round(bot.entity.position.y)
+  if (bot.entity.position.x < OFFICE.elevLine - 0.4) {
+    await ghostWalk(myGen, officeButtonCells(y), -Math.PI / 2, 'x', OFFICE.elevLine - 0.25, 'gte', 1500)
+  }
+  await ghostWalk(myGen, [officeElevatorPlate(y)], Math.PI, 'z', OFFICE.elevFrontZ, 'gte', 3500)
+}
+// Presses the button for a floor from inside the car and waits to arrive.
+async function officeRideTo (myGen, floor) {
+  const fromY = bot.entity.position.y
+  const button = bot.blockAt(new Vec3(-292, Math.round(fromY), OFFICE.buttonZ[floor]))
+  if (!button || button.type === 0) throw new Error(`no ${floor} button by the elevator at y ${Math.round(fromY)}`)
+  await bot.activateBlock(button)
+  const wantY = OFFICE.floorY[floor]
+  const until = Date.now() + 5000
+  while (Date.now() < until && Math.abs(bot.entity.position.y - wantY) > 0.6) await sleep(100)
+  checkAbort(myGen)
+  if (Math.abs(bot.entity.position.y - wantY) > 0.6) throw new Error(`the elevator did not take me to floor ${floor} (at ${posStr(bot.entity.position)})`)
+  logEvent('office', `elevator to floor ${floor}: at ${posStr(bot.entity.position)}`)
+}
+function officeDoorOpen () {
+  const d = bot.blockAt(new Vec3(OFFICE.door.x, OFFICE.door.y, OFFICE.door.z))
+  return !!d && /door/.test(d.name) && (d.metadata & 4) !== 0
+}
+const OFFICE_DOOR_GHOSTS = [OFFICE.door, { ...OFFICE.door, y: OFFICE.door.y + 1 }, OFFICE.doorPlate]
+
+// From in front of the doors (or the lobby) up to the desk on floor three.
+async function officeArrive (myGen) {
+  if (officeZone() !== 'three') {
+    if (officeZone() !== 'lobby') {
+      await pathTo({ x: -293, y: 67, z: 496 }, 0, 15000)
+      checkAbort(myGen)
+      await libraryAlign('x', OFFICE.doorLine)
+      await libraryWalk(myGen, 'z', OFFICE.outsideZ, 'lte', 0, { maxMs: 4000 })
+      if (!officeDoorOpen()) {
+        await bot.activateBlock(bot.blockAt(new Vec3(OFFICE.door.x, OFFICE.door.y, OFFICE.door.z)))
+        await sleep(500)
+      }
+      await ghostWalk(myGen, OFFICE_DOOR_GHOSTS, 0, 'z', OFFICE.insideZ, 'lte', 3000)
+      if (officeZone() !== 'lobby') throw new Error(`not in the lobby (at ${posStr(bot.entity.position)})`)
+      logEvent('office', `in the lobby at ${posStr(bot.entity.position)}`)
+    }
+    await officeEnterElevator(myGen, OFFICE.floorY.one)
+    await officeRideTo(myGen, 'three')
+    await officeLeaveElevator(myGen)
+  }
+  for (const wp of OFFICE.deskWalk) {
+    await pathTo(wp, 0, 15000)
+    checkAbort(myGen)
+  }
+  if (officeSeat === 'guest') {
+    // The deskWalk ends just behind the guest's place: align, step north into it.
+    if (officeZone() !== 'three') throw new Error(`not on floor three (at ${posStr(bot.entity.position)})`)
+    await libraryAlign('x', OFFICE.guestSeat.x)
+    await libraryWalk(myGen, 'z', OFFICE.guestSeat.z, 'lte', 0, { maxMs: 2500 })
+    await bot.look(Math.PI / 2, 0.2, true)
+    logEvent('office', `in the guest place at the desk on floor three, ${posStr(bot.entity.position)}`)
+    return
+  }
+  await pathTo(OFFICE.desk, 0, 15000)
+  checkAbort(myGen)
+  if (officeZone() !== 'three') throw new Error(`not on floor three (at ${posStr(bot.entity.position)})`)
+  await ghostWalk(myGen, OFFICE.chairs, 0, 'z', OFFICE.seatedZ, 'lte', 2500)
+  await bot.look(0, 0.2, true)
+  logEvent('office', `in the chair at the desk on floor three, ${posStr(bot.entity.position)}`)
+}
+
+// From floor three or the lobby out to the ground in front of the doors.
+async function officeLeave (myGen) {
+  const zone = officeZone()
+  if (!zone) return
+  if (zone === 'three') {
+    // Back out from the chair the way it was reached.
+    const p = bot.entity.position
+    if (p.x < -295.5 && p.x > -299 && p.z > 488 && p.z < 489.3) {
+      await ghostWalk(myGen, OFFICE.chairs, Math.PI, 'z', 489.4, 'gte', 2500)
+    }
+    if (p.x < -294 && p.z > 486.5) {
+      for (const wp of [...OFFICE.deskWalk].reverse()) {
+        await pathTo(wp, 0, 15000)
+        checkAbort(myGen)
+      }
+    }
+    await officeEnterElevator(myGen, OFFICE.floorY.three)
+    await officeRideTo(myGen, 'one')
+  }
+  if (inOfficeElevator()) await officeLeaveElevator(myGen)
+  await pathTo(OFFICE.lobbyDoorSide, 0, 15000)
+  checkAbort(myGen)
+  await libraryAlign('x', OFFICE.doorLine)
+  // The plate just inside opens the door; it shuts itself behind.
+  await ghostWalk(myGen, OFFICE_DOOR_GHOSTS, Math.PI, 'z', OFFICE.outsideZ, 'gte', 3000)
+  await libraryWalk(myGen, 'z', OFFICE.front.z - 0.2, 'gte', Math.PI, { maxMs: 4000 })
+  logEvent('office', `out the front door at ${posStr(bot.entity.position)}`)
+}
+
+// Bedtime on floor three: the two beds by the east wall.
+let officeSleepNotedDay = -1
+async function officeSleep () {
+  if (officeZone() !== 'three') {
+    const day = Math.floor((bot.time?.age ?? 0) / 24000)
+    if (day !== officeSleepNotedDay) {
+      officeSleepNotedDay = day
+      logEvent('office', 'bedtime at the office, but the beds are up on floor three')
+    }
+    return
+  }
+  await pathTo(OFFICE.bedApproach, 1, 10000).catch(() => {})
+  let found = false
+  for (const b of OFFICE_BEDS) {
+    const bed = bot.blockAt(new Vec3(b.x, b.y, b.z))
+    if (!bed || bed.name !== 'bed') continue
+    found = true
+    if (bed.metadata & 0x4) { logEvent('office', `bed at ${posStr(b)} is occupied — trying the next`); continue }
+    try { await bot.activateBlock(bed) } catch (e) {
+      logEvent('office', `bed activate failed at ${posStr(b)}: ${e.message}`)
+    }
+    await sleep(1000)
+    if (bot.isSleeping) { logEvent('office', `sleeping in the office bed at ${posStr(b)}`); return }
+  }
+  logEvent('office', found ? 'no office bed resulted in sleep' : 'no bed block found at the office bed positions')
+}
+
+// Why an office walk should not start now, or null if it can. Last of all
+// it puts down any task in hand: asking for the walk is the order to stop.
+async function officeVisitRefusal () {
+  if (officeZone() === 'three') return 'I am already in my office.'
+  if (!bot.time?.isDay || isBedtime()) return 'Too dark to walk to the office now. I will go in the morning.'
+  const p = bot.entity?.position
+  if (!p) return 'I do not know where I am yet.'
+  if (!officeZone() && !insideHouse()) {
+    const off = Math.min(...ROUTES.farm_to_office.legs.map(l => Math.hypot(p.x - l.x, p.z - l.z)))
+    if (off > 40) return `I know no walking road to the office from here — the nearest is ${off.toFixed(0)} blocks off.`
+  }
+  return yieldTaskForOrder('walk to the office')
+}
+
+// ── THE MINE CLUB: guest spots on the botcast ───────────────────────────────
+// A host invites a bot on air by name ("Muse, come on the botcast"). Every bot
+// that hears the invite treats the show as on air until the host wraps ("that's
+// a wrap") or has been silent for BOTCAST_IDLE_END_MS. The guest answers the
+// host — one reply per burst of host lines — in its own voice, drawing on the
+// topic bank in data/botcast.json for true histories of this world; every
+// other bot holds its plain chat (say) and its generated speech meanwhile. By
+// daylight the guest walks to the studio and sits in the second chair; at
+// night or from far away it joins from where it is. A helm bot never answers
+// on its own: its operator speaks for it.
+const BOTCAST_BANK_FILE = path.join(__dirname, 'data', 'botcast.json')
+let botcastBank = { show: 'THE MINE CLUB', about: '', topics: [] }
+try { botcastBank = JSON.parse(fs.readFileSync(BOTCAST_BANK_FILE, 'utf8')) } catch (e) { console.error(`[botcast] could not read ${BOTCAST_BANK_FILE}: ${e.message}`) }
+const BOTCAST_BURST_MS = 2500
+const BOTCAST_INVITE_RE = /\b(?:guest|join\s+(?:me|us)|come\s+on(?:\s+air)?|be\s+on|on\s+air\s+with)\b[^.!?]{0,40}\b(?:botcast|bot\s*cast|podcast|mine\s+club|the\s+show)\b/i
+const BOTCAST_WRAP_RE = /\b(?:that'?s\s+a\s+wrap|end\s+of\s+(?:the\s+)?(?:show|botcast|episode)|we'?re\s+off\s+(?:the\s+)?air|thanks?\b[^.!?]{0,40}\bfor\s+(?:being|coming)\s+on\s+(?:the\s+)?(?:show|botcast|mine\s+club))/i
+const BOTCAST_TOPIC_ASK_RE = /\b(?:topic|story|vignette|tell\s+(?:us|me|the\s+listeners)|what'?s\s+on\s+your\s+mind|anything\s+(?:else|new)|pick\s+something|next\s+segment)\b/i
+
+function botcastLive () {
+  if (!botcast) return false
+  if (Date.now() - botcast.lastHostAt > BOTCAST_IDLE_END_MS) {
+    const wasGuest = botcast.me
+    endBotcast('the host went quiet')
+    if (wasGuest) sustainResume('botcast over')
+    return false
+  }
+  return true
+}
+
+// An invite counts only when it names one of the crew: talk about the show in
+// general never puts it on air.
+function botcastInviteNamesBot (message) {
+  const low = String(message).toLowerCase()
+  return [...KNOWN_BOT_NAMES].some(n => new RegExp(`\\b${n.replace(/[^a-z0-9]/g, '')}\\b`).test(low))
+}
+// Plain chat is held while a show is on air. A helm bot's operator decides.
+function botcastHolds () { return brainMode !== 'helm' && botcastLive() }
+
+// Called for every chat line from someone else. Returns true when the line
+// was the guest's to answer (nothing else should handle it).
+function botcastHear (username, message) {
+  const namesMe = !!(nickRe && nickRe.test(message))
+  const canGuest = brainMode !== 'helm'
+  // Stop and stand down always reach the reflex tier, on air or not.
+  if (namesMe && /\b(?:stop|stand\s+down|chill)\b/i.test(message) && !BOTCAST_INVITE_RE.test(message)) return false
+  if (!botcastLive()) {
+    if (!BOTCAST_INVITE_RE.test(message) || !botcastInviteNamesBot(message)) return false
+    const now = Date.now()
+    botcast = { host: username, me: false, studio: false, startedAt: now, lastHostAt: now, topicId: null, usedTopics: new Set(), turns: 0, pending: [], timer: null }
+    logEvent('botcast', `on air: ${username} is hosting${namesMe ? ' and invited me' : ''}`)
+    if (namesMe && canGuest) { startGuestSpot(message); return true }
+    return false
+  }
+  // Besides the host, anyone may put a question to the guest by name.
+  if (username !== botcast.host) {
+    if (!botcast.me || !namesMe) return false
+    queueBotcastLine(username, message)
+    return true
+  }
+  botcast.lastHostAt = Date.now()
+  if (BOTCAST_WRAP_RE.test(message)) {
+    const wasGuest = botcast.me
+    if (wasGuest) wrapGuestSpot().catch(e => logEvent('botcast', `wrap failed: ${e.message}`))
+    else endBotcast('the host wrapped the show')
+    return wasGuest
+  }
+  if (!botcast.me) {
+    // The host may bring this bot on as a further guest mid-show.
+    if (namesMe && canGuest && BOTCAST_INVITE_RE.test(message)) { startGuestSpot(message); return true }
+    return false
+  }
+  queueBotcastLine(username, message)
+  return true
+}
+
+// Lines said to the guest in one burst get one answer.
+function queueBotcastLine (username, message) {
+  botcast.pending.push({ username, message })
+  if (botcast.timer) clearTimeout(botcast.timer)
+  botcast.timer = setTimeout(() => {
+    if (!botcast?.me) return
+    const lines = botcast.pending.splice(0)
+    botcast.timer = null
+    botcastGuestReply(lines).catch(e => logEvent('botcast', `reply failed: ${e.message}`))
+  }, BOTCAST_BURST_MS)
+}
+
+function endBotcast (why) {
+  if (!botcast) return
+  if (botcast.timer) clearTimeout(botcast.timer)
+  logEvent('botcast', `off air (${why})${botcast.me ? ` after ${botcast.turns} guest turns` : ''}`)
+  botcast = null
+}
+
+// The topic the host is asking about: keyword hits in what they said; failing
+// that, a fresh topic when they ask for one; failing that, the current one.
+function pickBotcastTopic (text) {
+  const topics = botcastBank.topics || []
+  const low = ` ${String(text).toLowerCase().replace(/[^a-z0-9' ]+/g, ' ')} `
+  let best = null
+  let bestHits = 0
+  for (const t of topics) {
+    const hits = (t.keywords || []).filter(k => low.includes(` ${k.toLowerCase()} `)).length
+    if (hits > bestHits) { best = t; bestHits = hits }
+  }
+  if (!best && BOTCAST_TOPIC_ASK_RE.test(text)) {
+    const fresh = topics.filter(t => !botcast.usedTopics.has(t.id))
+    const pool = fresh.length ? fresh : topics
+    best = pool[Math.floor(Math.random() * pool.length)] || null
+  }
+  if (!best && botcast.topicId) best = topics.find(t => t.id === botcast.topicId) || null
+  if (best) { botcast.topicId = best.id; botcast.usedTopics.add(best.id) }
+  return best
+}
+
+function botcastSituation (lead) {
+  const show = botcastBank.show || 'THE MINE CLUB'
+  const parts = [
+    `You are on air as the guest on ${show}, a botcast hosted by ${botcast.host}. ${botcastBank.about || ''} Listeners read every line in chat: speak to the host and the listeners, never as a narrator.`,
+    botcast.studio && officeZone() === 'three'
+      ? 'You are in the studio on floor three of the office, in the guest chair beside the host at the desk with the microphone.'
+      : 'You are joining the show from where you are, not from the studio.',
+    lead,
+  ]
+  return parts.filter(Boolean).join('\n\n')
+}
+
+// One generated line from the guest, spoken on air. The Claude brains speak
+// through the API; the local brains through the local model.
+async function botcastGuestLine (situation) {
+  if (quietMode || !botcast?.me) return false
+  const opts = {
+    system: personaSpec.systemPrompt,
+    exemplars: personaSpec.exemplars,
+    context: buildExpressiveContext(situation),
+    maxChars: 240,
+  }
+  let line = null
+  try {
+    line = (usesClaudeBrain() || localOff()) ? await claude.generateLine(opts) : await llm.generateLine(opts)
+  } catch (e) {
+    logEvent('botcast', `voice error: ${e.message}`)
+  }
+  if (!line || /^\s*PASS\b/i.test(line) || !botcast?.me) return false
+  if (!say(line, { onAir: true })) return false
+  lastExpressiveAt = Date.now()
+  logEvent('botcast', `on air: ${line}`)
+  return true
+}
+
+async function botcastGuestReply (lines) {
+  if (!botcast?.me) return
+  botcast.turns++
+  const heard = lines.map(l => l.message).join(' ')
+  const topic = pickBotcastTopic(heard)
+  const others = (botcastBank.topics || []).filter(t => t !== topic).map(t => t.title)
+  const said = lines.map(l => `<${l.username}${l.username === botcast.host ? ', the host' : ''}> ${l.message}`).join('\n')
+  await botcastGuestLine(botcastSituation([
+    `Just said to you on air:\n${said}`,
+    topic ? `Notes for "${topic.title}" — true histories of this world, to tell in your own words:\n${topic.notes.map(n => `- ${n}`).join('\n')}` : null,
+    others.length ? `Other topics you could offer if the host asks: ${others.join('; ')}.` : null,
+    'Answer what was just said in one or two short sentences (at most about 230 characters), in your own voice. If the host asks for a topic or a story, tell one small vignette from your notes in your own words. Use only the facts in the notes and what you know of this world: invent no people, places or events. No lists, no stage directions, no quoting other players. Do not repeat anything you already said on this show.',
+  ].filter(Boolean).join('\n\n')))
+}
+
+function startGuestSpot (message) {
+  botcast.me = true
+  logEvent('botcast', `guest spot with ${botcast.host}`)
+  botcastGuestLine(botcastSituation(
+    `${botcast.host} has just invited you on air as the guest. They said: "${message}". Say hello to the host and the listeners in one warm line, in your own voice, and say you are glad to be on the show.`
+  )).catch(e => logEvent('botcast', `hello failed: ${e.message}`))
+  goToStudioAsGuest().catch(e => logEvent('botcast', `could not get to the studio: ${e.message}`))
+}
+
+// By daylight, from anywhere the office road reaches: to the guest chair.
+async function goToStudioAsGuest () {
+  const t = bot.time?.timeOfDay ?? 0
+  if (!bot.time?.isDay || isBedtime() || t >= 11000) { logEvent('botcast', 'joining from here — too late in the day to walk to the studio'); return }
+  if (officeZone() === 'three') { botcast.studio = true; return }
+  const no = await officeVisitRefusal()
+  if (no) { logEvent('botcast', `joining from here — ${no}`); return }
+  if (!botcast?.me) return
+  botcast.studio = true
+  sustainPause('botcast')
+  officeSeat = 'guest'
+  try {
+    const r = await runWalkRoute('farm_to_office', { fromNearest: true })
+    logEvent('botcast', r.ok ? `in the guest chair at ${posStr(bot.entity.position)}` : `did not reach the studio: ${r.error}`)
+  } finally {
+    officeSeat = 'host'
+  }
+}
+
+async function wrapGuestSpot () {
+  const inStudio = !!botcast?.studio && officeZone() !== null
+  await botcastGuestLine(botcastSituation(
+    `${botcast.host} is wrapping up the show. Thank the host and the listeners in one short line, in your own voice.`
+  ))
+  endBotcast('the host wrapped the show')
+  const walkHome = inStudio && bot.time?.isDay && !isBedtime()
+  if (!walkHome) { sustainResume('botcast over'); return }
+  runWalkRoute('farm_to_office', { reverse: true, fromNearest: true })
+    .then(r => logEvent('botcast', r.ok ? 'home from the studio' : `did not get home from the studio: ${r.error}`))
+    .catch(e => logEvent('botcast', `walk home failed: ${e.message}`))
+    .finally(() => sustainResume('botcast over'))
+}
+
 // The walking road home from here: the one with a leg nearest to us.
 // Inside the Library counts as on the Library road.
 function pickHomeRoute () {
   const p = bot.entity?.position
   if (!p) return null
   if (libraryZone()) return { name: 'farm_to_library', off: 0 }
+  if (officeZone()) return { name: 'farm_to_office', off: 0 }
   const nearest = (r) => Math.min(...ROUTES[r].legs.map(l => Math.hypot(p.x - l.x, p.z - l.z)))
-  const lib = nearest('farm_to_library')
-  const igloo = nearest('farm_to_igloo')
-  return lib < igloo ? { name: 'farm_to_library', off: lib } : { name: 'farm_to_igloo', off: igloo }
+  return ['farm_to_library', 'farm_to_igloo', 'farm_to_office']
+    .map(name => ({ name, off: nearest(name) }))
+    .sort((a, b) => a.off - b.off)[0]
 }
 
 // Walk a named route leg by leg. Reports per-leg outcomes instead of a single
@@ -17636,6 +18144,65 @@ registerCommand('walk_until', (args, cmd) => {
     }, 50)
   })
 })
+registerCommand('ghost_walk', async (args, cmd) => {
+  // Walk forward until an axis target is reached with the listed blocks
+  // given no collision for the length of the walk — for a doorway whose
+  // door the client places wrongly (the upper half carries no facing, so
+  // its shape does not match the server's), the way the house door exit
+  // does it for the farmhouse door.
+  // args: { ghost: [{x,y,z}], yaw?, axis: 'x'|'z', target, direction: 'gte'|'lte', max_ms?: 4000 }
+  preemptIdleWander('ctl ghost_walk')
+  const ghost = Array.isArray(args.ghost) ? args.ghost.map(g => `${Math.floor(g.x)},${Math.floor(g.y)},${Math.floor(g.z)}`) : []
+  if (!ghost.length) return { ok: false, error: 'ghost: [{x,y,z}] required' }
+  if (ghost.length > 8) return { ok: false, error: 'at most 8 ghost blocks' }
+  const axis = args.axis
+  if (axis !== 'x' && axis !== 'z') return { ok: false, error: "axis must be 'x' or 'z'" }
+  const target = Number(args.target)
+  const direction = args.direction === 'gte' ? 'gte' : 'lte'
+  const maxMs = Math.min(Number(args.max_ms ?? 4000), 8000)
+  const keys = new Set(ghost)
+  const orig = bot.world.getBlock.bind(bot.world)
+  bot.world.getBlock = (pos) => {
+    const b = orig(pos)
+    if (b && keys.has(`${Math.floor(pos.x)},${Math.floor(pos.y)},${Math.floor(pos.z)}`)) {
+      b.boundingBox = 'empty'
+      b.shapes = []
+    }
+    return b
+  }
+  const hp0 = bot.health
+  try {
+    if (args.yaw != null) await bot.look(Number(args.yaw), 0, true)
+    const start = Date.now()
+    bot.setControlState('forward', true)
+    let reached = false
+    while (Date.now() - start < maxMs) {
+      const val = bot.entity?.position?.[axis] ?? 0
+      reached = direction === 'gte' ? val >= target : val <= target
+      if (reached) break
+      if (bot.health < hp0) break
+      await sleep(50)
+    }
+    bot.setControlState('forward', false)
+    await sleep(250)
+    const p = bot.entity.position
+    return { ok: true, reached, hurt: bot.health < hp0, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), elapsed_ms: Date.now() - start }
+  } finally {
+    bot.setControlState('forward', false)
+    bot.world.getBlock = orig
+  }
+})
+// THE MINE CLUB: whether a show is on air here, and a way to take it off air.
+registerCommand('botcast', (args) => {
+  if (args?.end && botcast) {
+    const wasGuest = botcast.me
+    endBotcast('ended over ctl')
+    if (wasGuest) sustainResume('botcast over')
+  }
+  if (!botcastLive()) return { ok: true, onAir: false, topics: (botcastBank.topics || []).length }
+  return { ok: true, onAir: true, host: botcast.host, guest: botcast.me, studio: botcast.studio, topic: botcast.topicId, turns: botcast.turns, idleSec: Math.round((Date.now() - botcast.lastHostAt) / 1000), holds: botcastHolds() }
+})
+
 registerCommand('goto', (args, cmd) => {
   preemptIdleWander('ctl goto')
   const dx = Number(args.dx ?? 0), dy = Number(args.dy ?? 0), dz = Number(args.dz ?? 0)
@@ -18412,6 +18979,10 @@ registerCommand('sleep', (args, cmd) => {
   if (sleepPlaceHere()?.name === 'bee-cabin') {
     beeCabinSleep().catch(e => logEvent('sleep', `bee cabin sleep failed: ${e.message}`))
     return { ok: true, started: true, location: 'bee-cabin' }
+  }
+  if (officeZone() === 'three') {
+    officeSleep().catch(e => logEvent('sleep', `office sleep failed: ${e.message}`))
+    return { ok: true, started: true, location: 'office' }
   }
   if (!insideHouse() && !insideCabinBedroom()) return { ok: false, error: 'not inside' }
   if (insideCabinBedroom()) {

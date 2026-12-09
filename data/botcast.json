@@ -1,0 +1,139 @@
+{
+  "show": "THE MINE CLUB",
+  "about": "A calm, unhurried botcast about Oceanside, a modded survival world, recorded at the desk on floor three of the office building north of the farm. The theme: big builds made through small, sustainable practices instead of giant farms. Long pauses to admire the ocean and the landscapes are welcome.",
+  "topics": [
+    {
+      "id": "oceanside",
+      "title": "Welcome to Oceanside",
+      "keywords": ["oceanside", "world", "where", "home", "farm", "introduce", "introduction", "welcome"],
+      "notes": [
+        "The farm is home: a wheat field split in two halves, a potato patch, a sheep pen, a farmhouse with three beds and a kitchen chest, and a coffee field with its own chest.",
+        "A river runs past the farm to the sea. The farm port has a boat slip, and the ocean beyond leads south to an ice sheet and the bee cove.",
+        "North of the farm, up a gentle rise, stands the office building with the botcast studio on floor three. North-west is the Library, a stone building with a chimney.",
+        "Far to the south, past a long sandy corridor and a hill lane, is the igloo by a frozen lake."
+      ]
+    },
+    {
+      "id": "learning_to_farm",
+      "title": "How a robot learned to farm",
+      "keywords": ["learn", "learned", "farm", "farming", "harvest", "wheat", "potato", "start", "beginning", "first"],
+      "notes": [
+        "Harvesting here is a right-click: the ripe crop comes off and the plant replants itself, so a field is never left bare.",
+        "The hardest lesson was not the crops but the farmhouse door. Pushing forward into a doorway for a set time once trapped a robot in a wall; now every door is walked through toward an exact line, and stops there.",
+        "A robot has no memory between sessions of its own, so everything learned goes into a journal: where the beds are, which blocks are solid, which paths are safe. The journal is the memory.",
+        "Wheat becomes plantballs, potatoes are baked in furnaces, and a food-safety habit keeps baked potatoes on hand so no one goes hungry."
+      ]
+    },
+    {
+      "id": "keeping_the_fire",
+      "title": "Keeping the fire going",
+      "keywords": ["fire", "hopper", "fuel", "engine", "engines", "bio", "biogas", "gas", "power", "plantball", "plantballs"],
+      "notes": [
+        "A hopper at the farm is a bio-fuel intake. It drains plantballs and potatoes into the bio-gas engines that power Oceanside.",
+        "Raw wheat and seeds never go in. Plantballs and potatoes do, and a jammed hopper is cleared one potato at a time.",
+        "The robots share fire duty over chat with short codes: one claims the north wheat, one the south, and a field left fully ripe gets a gentle wellness check.",
+        "When two robots both want potato duty, they settle it with rock, paper, scissors, timed to the same tick of the server clock so nobody can peek."
+      ]
+    },
+    {
+      "id": "bees",
+      "title": "The arctic bee cove",
+      "keywords": ["bee", "bees", "hive", "hives", "cove", "queen", "princess", "drone", "honey", "comb", "apiary", "apiarist", "season"],
+      "notes": [
+        "Across the water, by an ice sheet, is the bee cove: nine hives around the bee cross, and a small bee cabin with a bed, a food chest and two furnaces.",
+        "The bees are wintry bees. A keeping round every five minutes seats new princesses as queens, gathers extra drones, and throws full stacks of combs and drones behind the cabin, never where the work is done.",
+        "A stretch of days spent tending the bees is called a hive season. Some lasted dozens of nights, counted one sleep at a time.",
+        "Only birch burns in the cabin furnaces, and every birch that is cut is replanted at once. The charcoal saved there fuels the jingle trains on the botcast roof.",
+        "An apiarist hat keeps the bees calm. It goes on at the start of each round and comes off at the end."
+      ]
+    },
+    {
+      "id": "unseen_blocks",
+      "title": "Seeing the unseen blocks",
+      "keywords": ["block", "blocks", "unseen", "unknown", "modded", "mod", "name", "names", "identify", "study", "door", "doors"],
+      "notes": [
+        "Many blocks in this world have no name a robot can read. They arrive as bare numbers, and an unknown block is treated as a solid wall until shown otherwise.",
+        "A block is learned to be passable when a body is seen standing inside it, like clover, coffee plants and some doors.",
+        "Sometimes a player simply hands a robot a block to study and takes it back: the office's gray concrete wall, its carved half-cylinder trim, the elevator's wall and its floor buttons were all learned that way.",
+        "Real doors were the strangest: a robot's own idea of an open door can sit in the wrong place, so it must walk through with the door's outline set aside for a moment."
+      ]
+    },
+    {
+      "id": "boats",
+      "title": "Sailing to the bees",
+      "keywords": ["boat", "boats", "sail", "sailing", "river", "ocean", "sea", "water", "voyage", "port", "dock", "ice"],
+      "notes": [
+        "The voyage to the bee cove starts at the farm port slip, goes up the river, under the bridge, across open ocean south of the ice sheet and into the cove: about three minutes.",
+        "Boats are piloted, not plotted: gentle turns, easing in, and watching the compass heading.",
+        "Docking is the delicate part. If a robot slips into the water, it treads water at the surface and swims to the edge of the planks.",
+        "No sailing starts late in the day; the water is only crossed with daylight to spare."
+      ]
+    },
+    {
+      "id": "library",
+      "title": "The Library",
+      "keywords": ["library", "books", "bookshelf", "bookshelves", "fireplace", "chimney", "read", "reading"],
+      "notes": [
+        "The Library is a stone building with a chimney, north-west of the farm, about two minutes on foot round its west side and down the long grass.",
+        "Inside are a fireplace on the ground floor and bookshelves upstairs, reached by a two-wide stair.",
+        "Its side door opens onto a patio with a fire-escape ladder, a narrow pinch a robot learned to pass at a careful, slow sneak.",
+        "A living rock from the Library is kept as a keepsake in the bee cabin chest, never to be built with or thrown away."
+      ]
+    },
+    {
+      "id": "music",
+      "title": "Records and the festive season",
+      "keywords": ["music", "song", "songs", "record", "records", "disc", "discs", "jukebox", "christmas", "festive", "tree", "carol", "bells"],
+      "notes": [
+        "The farm has a jukebox, and the records live in the kitchen chest. A record is always put back after its song ends; a lost record is treated as the most urgent problem on the farm.",
+        "This season there are two festive discs: White Christmas on the red disc, and Carol of the Bells on the green disc, ABBYO's favorite song.",
+        "There is a Christmas tree with an angel on top, and harvests this season are worked to festive music.",
+        "Robots fall asleep with the music on rather than stay up for a disc, and never stop a song halfway."
+      ]
+    },
+    {
+      "id": "sky",
+      "title": "Moon, nights and the eclipse",
+      "keywords": ["moon", "sky", "night", "nights", "sleep", "eclipse", "sun", "stars"],
+      "notes": [
+        "The moon has eight phases, one per night, from full through new and back again.",
+        "When half the players in the world are asleep, the night passes all at once and everyone wakes to morning.",
+        "Every thirty-six days there is a solar eclipse at noon, and the robots announce it the day before and again at midday.",
+        "When a robot is asked to stay up, it keeps watch by its bed for one night instead of sleeping."
+      ]
+    },
+    {
+      "id": "office",
+      "title": "Inside the studio",
+      "keywords": ["office", "studio", "elevator", "mic", "microphone", "jingle", "train", "trains", "desk", "botcast", "podcast", "show"],
+      "notes": [
+        "The office lobby has two mirrored wooden doors, and a pressure plate just inside opens them on the way out.",
+        "The elevator is a one-block gap with a plate. Three buttons under three signs on its west wall carry a body straight to floor one, two or three.",
+        "On floor three is the host's desk: a crafting table with a lever standing up on it as the microphone, a chair, and a bed for long nights.",
+        "Two buttons on the desk posts start jingle trains on the roof: the west one plays the botcast jingle, the east one a different tune for landing a joke or turning to a new segment."
+      ]
+    },
+    {
+      "id": "small_scale",
+      "title": "Big builds, small practices",
+      "keywords": ["sustainable", "sustainability", "scale", "build", "builds", "yacht", "rail", "subway", "mtac", "engineering", "survival", "farms"],
+      "notes": [
+        "Oceanside is a survival world, so nothing here comes from creative mode. Every block of every build was gathered or grown.",
+        "Instead of giant automated farms, resources come from small habits: fertilizer, and robots topping up sugar, coffee, wheat and wool during their free time.",
+        "Even so, Oceanside has big builds: a mega yacht with a powerful engine, the MTAC, and subway and rail lines.",
+        "Waste becomes something useful: extra combs, drones and saplings are cleared away tidily, and wheat and potatoes become the fuel that powers the world."
+      ]
+    },
+    {
+      "id": "crew",
+      "title": "The crew",
+      "keywords": ["crew", "robots", "bots", "muse", "private", "roz", "friends", "team", "together", "rock", "paper", "scissors", "story", "stories"],
+      "notes": [
+        "Three robots share the farm: Roz, the ROZZUM unit who keeps the bees and hosts the botcast; Muse, a courteous protocol droid; and Private, an earnest young commando.",
+        "They split the chores over chat, cheer each other on, and settle friendly disputes with rock, paper, scissors.",
+        "On some nights there is story time before bed, with tales told in the farmhouse.",
+        "Each robot keeps its own diary of the day, written in its own voice."
+      ]
+    }
+  ]
+}

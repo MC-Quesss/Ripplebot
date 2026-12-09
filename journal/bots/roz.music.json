@@ -154,51 +154,39 @@
     ]
   },
   "botania_gaia1": {
-    "timesHeard": 221,
-    "lastHeardDay": 61349,
-    "lastHeardAt": "2026-12-09T03:29:02.861Z",
+    "timesHeard": 226,
+    "lastHeardDay": 61450,
+    "lastHeardAt": "2026-12-09T22:24:11.142Z",
     "notes": [],
     "memories": [
       {
-        "day": 61290,
-        "snap": "dusk; put on by someone else"
+        "day": 61439,
+        "snap": "dusk; during bee_round; put on by someone else"
       },
       {
-        "day": 61301,
-        "snap": "daytime; put on by someone else"
+        "day": 61443,
+        "snap": "daytime; during bee_round; put on by someone else"
       },
       {
-        "day": 61308,
-        "snap": "dusk; put on by someone else"
-      },
-      {
-        "day": 61313,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 61349,
+        "day": 61446,
         "snap": "dawn; put on by someone else"
+      },
+      {
+        "day": 61447,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 61450,
+        "snap": "daytime; put on by someone else"
       }
     ]
   },
   "botania_gaia2": {
-    "timesHeard": 167,
-    "lastHeardDay": 61304,
-    "lastHeardAt": "2026-12-08T15:34:38.914Z",
+    "timesHeard": 170,
+    "lastHeardDay": 61448,
+    "lastHeardAt": "2026-12-09T22:07:30.615Z",
     "notes": [],
     "memories": [
-      {
-        "day": 61277,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 61283,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 61286,
-        "snap": "daytime; put on by someone else"
-      },
       {
         "day": 61288,
         "snap": "daytime; put on by someone else"
@@ -206,6 +194,18 @@
       {
         "day": 61304,
         "snap": "dusk; during bee_round; put on by someone else"
+      },
+      {
+        "day": 61437,
+        "snap": "daytime; during voyage; put on by someone else"
+      },
+      {
+        "day": 61440,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 61448,
+        "snap": "daytime; put on by someone else"
       }
     ]
   }
