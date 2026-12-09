@@ -6989,6 +6989,7 @@ let ambientActionTimerId = null
 
 async function tryAmbientAction () {
   if (activeTask.name !== null) return
+  if (botcastLive()) return // no games, music questions or musings while a show is on air
   if (bot.isSleeping) return
   if (goInsideBusy || penTraversalBusy) return
   if (!idleWanderEnabled) return // "stand down" silences ambient chatter too
@@ -9465,7 +9466,7 @@ function trackFireCoordination (username, message) {
         rpsFunChallengeResolve = null
         resolve('withdrew')
       }
-    } else if (!activeTask.name && !rpsState && !rpsFunBusy && idleWanderEnabled) {
+    } else if (!activeTask.name && !rpsState && !rpsFunBusy && idleWanderEnabled && !botcastLive()) {
       const now = Date.now()
       if (now - rpsFunLastJ < 5000) {
         logEvent('rps-fun', `ignoring ${username}'s .j — echo of recent challenge`)
@@ -16410,7 +16411,7 @@ bot.on('chat', (username, message) => {
   }
 
   // THE MINE CLUB: an invite puts the show on air; the guest answers the host.
-  if (botcastHear(username, message)) return
+  if (botcastHear(username, message, fromBot)) return
 
   // Human-RPS throw capture: while a match with a player waits on their
   // throw, their plain-chat "rock/paper/scissors" (or a call to quit) is
@@ -17087,6 +17088,7 @@ const BOTCAST_BANK_FILE = path.join(__dirname, 'data', 'botcast.json')
 let botcastBank = { show: 'THE MINE CLUB', about: '', topics: [] }
 try { botcastBank = JSON.parse(fs.readFileSync(BOTCAST_BANK_FILE, 'utf8')) } catch (e) { console.error(`[botcast] could not read ${BOTCAST_BANK_FILE}: ${e.message}`) }
 const BOTCAST_BURST_MS = 2500
+const BOTCAST_ORDER_REFLEXES = new Set(['stop', 'stand_down', 'follow', 'walk_home', 'walk_to_office'])
 const BOTCAST_INVITE_RE = /\b(?:guest|join\s+(?:me|us)|come\s+on(?:\s+air)?|be\s+on|on\s+air\s+with)\b[^.!?]{0,40}\b(?:botcast|bot\s*cast|podcast|mine\s+club|the\s+show)\b/i
 const BOTCAST_WRAP_RE = /\b(?:that'?s\s+a\s+wrap|end\s+of\s+(?:the\s+)?(?:show|botcast|episode)|we'?re\s+off\s+(?:the\s+)?air|thanks?\b[^.!?]{0,40}\bfor\s+(?:being|coming)\s+on\s+(?:the\s+)?(?:show|botcast|mine\s+club))/i
 const BOTCAST_TOPIC_ASK_RE = /\b(?:topic|story|vignette|tell\s+(?:us|me|the\s+listeners)|what'?s\s+on\s+your\s+mind|anything\s+(?:else|new)|pick\s+something|next\s+segment)\b/i
@@ -17113,11 +17115,15 @@ function botcastHolds () { return brainMode !== 'helm' && botcastLive() }
 
 // Called for every chat line from someone else. Returns true when the line
 // was the guest's to answer (nothing else should handle it).
-function botcastHear (username, message) {
+function botcastHear (username, message, fromBot) {
   const namesMe = !!(nickRe && nickRe.test(message))
   const canGuest = brainMode !== 'helm'
-  // Stop and stand down always reach the reflex tier, on air or not.
-  if (namesMe && /\b(?:stop|stand\s+down|chill)\b/i.test(message) && !BOTCAST_INVITE_RE.test(message)) return false
+  // Orders by name (stop, stand down, follow, walk to the office or home)
+  // always reach the reflex tier, on air or not.
+  if (namesMe && !fromBot && !BOTCAST_INVITE_RE.test(message)) {
+    const stripped = extractMySegment(message).replace(nickRe, ' ').trim()
+    if (CHAT_HANDLERS.some(r => BOTCAST_ORDER_REFLEXES.has(r.name) && r.pattern.test(stripped))) return false
+  }
   if (!botcastLive()) {
     if (!BOTCAST_INVITE_RE.test(message) || !botcastInviteNamesBot(message)) return false
     const now = Date.now()
@@ -17232,7 +17238,7 @@ async function botcastGuestReply (lines) {
   const said = lines.map(l => `<${l.username}${l.username === botcast.host ? ', the host' : ''}> ${l.message}`).join('\n')
   await botcastGuestLine(botcastSituation([
     `Just said to you on air:\n${said}`,
-    topic ? `Notes for "${topic.title}" — true histories of this world, to tell in your own words:\n${topic.notes.map(n => `- ${n}`).join('\n')}` : null,
+    topic ? `Notes for "${topic.title}" — true histories of this world, to tell in your own words:\n${topic.notes.map(n => `- ${n}`).join('\n')}\nThese are the crew's shared histories, and many of them happened to Roz, not to you. Tell them as stories of the farm; claim one as your own only if you know you were there yourself.` : null,
     others.length ? `Other topics you could offer if the host asks: ${others.join('; ')}.` : null,
     'Answer what was just said in one or two short sentences (at most about 230 characters), in your own voice. If the host asks for a topic or a story, tell one small vignette from your notes in your own words. Use only the facts in the notes and what you know of this world: invent no people, places or events. No lists, no stage directions, no quoting other players. Do not repeat anything you already said on this show.',
   ].filter(Boolean).join('\n\n')))
@@ -17259,8 +17265,15 @@ async function goToStudioAsGuest () {
   sustainPause('botcast')
   officeSeat = 'guest'
   try {
-    const r = await runWalkRoute('farm_to_office', { fromNearest: true })
-    logEvent('botcast', r.ok ? `in the guest chair at ${posStr(bot.entity.position)}` : `did not reach the studio: ${r.error}`)
+    // A stall at the doors gets one more try: the route backs out to the
+    // front and takes the door again.
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const r = await runWalkRoute('farm_to_office', { fromNearest: true })
+      if (r.ok) { logEvent('botcast', `in the guest place at ${posStr(bot.entity.position)}`); break }
+      logEvent('botcast', `did not reach the studio (try ${attempt}): ${r.error}`)
+      if (!botcast?.me || attempt === 2 || !bot.time?.isDay) break
+      await sleep(1500)
+    }
   } finally {
     officeSeat = 'host'
   }

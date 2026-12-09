@@ -78,6 +78,11 @@ async function callApi ({ system, messages, maxTokens, temperature, model, timeo
       log('claude', `${tag} response refused by model (stop_reason=refusal)`)
       return null
     }
+    // A spoken line that ran out of tokens ends mid-word: never say it.
+    if (data?.stop_reason === 'max_tokens' && tag === 'voice') {
+      log('claude', `${tag} response hit max_tokens — dropped a cut-off line`)
+      return null
+    }
     // Newer models can lead with a thinking block — pick the text block, not [0].
     return { data, text: data?.content?.find(b => b.type === 'text')?.text || '' }
   } catch (e) {
@@ -141,10 +146,11 @@ async function callVoice ({ systemPrompt, context, maxTokens }) {
 }
 
 async function generateLine ({ system, exemplars, context, maxChars = 200 }) {
+  // Room for a thinking block ahead of the line: at 256 the text was cut short.
   const raw = await callVoice({
     systemPrompt: buildSystemPrompt(system, exemplars, maxChars),
     context,
-    maxTokens: 256,
+    maxTokens: 1024,
   })
   return raw == null ? null : sanitize(raw, maxChars)
 }

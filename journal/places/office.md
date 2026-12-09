@@ -122,6 +122,19 @@ Roz hosts; Muse or Private can come on as the guest. Asked for by Quesss on day 
 - **In the studio:** by daylight (before tick 11000), when the office road reaches it, the guest walks `farm_to_office` and stands in the **guest place** at (-294.4, 80, 488.8), the open block east of the host chair (Quesss showed it), facing west toward the host. Its fire duty pauses meanwhile. Otherwise it joins from where it is.
 - **Ending it:** the host says "that's a wrap", "end of the show", "we're off air", or thanks the guest for being on the show. The guest says goodbye and, if it came to the studio by day, walks home. A host silent for 15 minutes also ends it. ctl `botcast` reports the state; `{"args":{"end":true}}` takes the show off air.
 
-Not yet seen in game: every bot needs the new bot.js and a restart together.
+**First practice run (day 61451, commit 3c7cca6).** Private took the invite and said hello on air, answered the host from the topic notes, and set off for the studio. Then:
+- Private stopped in the left lobby doorway at (-292.5, 67, 490.5). Quesss pushed it through, but the route had already given up, and nothing tried again.
+- The host's "go to floor three" was taken as on-air talk, so it never reached the walk reflex.
+- Private accepted a fun rock-paper-scissors challenge from Muse mid-show and walked off to the meeting spot.
+- Several of Private's lines were cut off mid-word: the Claude voice call had 256 tokens, and a thinking block used up part of them.
+- Muse kept talking during the show, so it probably hadn't loaded the new code.
+- Private told one of Roz's stories (studying the elevator buttons) as its own.
+
+Fixes (uncommitted; Private and Muse need them, then a restart):
+- named orders (stop, stand down, follow, walk home, walk to the office) always reach the reflexes
+- the guest tries the door once more if the route stalls
+- no ambient actions and no fun RPS accepts while a show is on air
+- the prompt says the histories are the crew's, many of them Roz's
+- `claude.js` voice lines get 1024 tokens and drop any line cut off at max_tokens
 
 Related: [[house]], [[coffee-field]], [[yaw-convention]].
