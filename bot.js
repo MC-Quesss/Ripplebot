@@ -1532,6 +1532,7 @@ function startAutoSleep () {
     tryEclipseAnnounce()
     tryFoodSafety()
     tryCoffeeAuto()
+    tryStashEggs()
     tryLibraryWander()
     tryLibraryReturn()
     tryBeeFoodRun()
@@ -2614,7 +2615,7 @@ async function clearHand () {
   try { await bot.unequip('hand') } catch (_) {}
 }
 
-const TRASH_ITEMS = new Set(['poisonous_potato', 'rotten_flesh'])
+const TRASH_ITEMS = new Set(['poisonous_potato', 'rotten_flesh', 'gunpowder'])
 const isTrash = (it) => !!it && TRASH_ITEMS.has(it.name)
 // Forestry drones report name 'unknown'; tell them by item type. Extra drones
 // are not trash: the bee keeper gathers them into one pack slot and drops the
@@ -10715,6 +10716,100 @@ async function tryCoffeeAuto () {
   }
 }
 
+// ── Egg stash ───────────────────────────────────────────────────────────────
+// Eggs get picked up along the walks (the Library road passes the chickens).
+// Once the bot is home and idle with a few in the pack, it carries them out to
+// the egg chest, the single chest just west of the coffee chest, and comes
+// back in. Same gates as the coffee watcher: daytime, idle, near home, and
+// not while the operator is moving the bot. No chat lock: storing is
+// idempotent, so two bots arriving together just both put theirs in.
+const EGG_CHEST = { x: -291, y: 63, z: 571 }
+const EGG_STAND = { x: -288, y: 63, z: 573 } // the coffee chest's stand; both chests are in reach from it
+const EGG_STASH_MIN = 4                       // fewer than this waits for the next walk
+const EGG_STASH_FULL_BACKOFF_MS = 30 * 60_000
+const EGG_STASH_FAIL_BACKOFF_MS = 10 * 60_000
+let eggStashEnabled = true
+let eggStashBusy = false
+let eggStashCooldownUntil = 0
+let eggStashLast = null
+function eggType () { return bot.registry?.itemsByName?.egg?.id ?? 344 }
+function eggCount () { return packCount(eggType()) }
+
+// Put every egg in the pack into the egg chest, then go back inside.
+// Returns 'done', 'full' (eggs left over), 'none', 'busy' or 'failed'.
+async function runStashEggs ({ user = null } = {}) {
+  if (eggCount() === 0) {
+    if (user) say('I have no eggs to put away.')
+    return 'none'
+  }
+  const task = beginTask('stash_eggs', user, { busyLine: user ? BUSY_LINE : null })
+  if (!task.allowed) return 'busy'
+  const { myGen, startDeaths } = task
+  try {
+    if (!bot.time?.isDay || isBedtime()) {
+      if (user) say('It is too late to go out. The eggs can wait until morning.')
+      return 'failed'
+    }
+    if (insideHouse()) {
+      await runGoOutside('eggs')
+      if (deathCount > startDeaths) throw new Error('died exiting house')
+      if (insideHouse()) { logEvent('eggs', 'still inside after exit attempt — aborting'); return 'failed' }
+    }
+    checkAbort(myGen)
+    await pathTo(EGG_STAND, 1, 8000)
+    checkAbort(myGen)
+    const before = eggCount()
+    await withContainer(EGG_CHEST, (win) => quickMoveType(win, eggType()), { label: 'egg chest', expect: /chest/ })
+    const left = eggCount()
+    const stored = before - left
+    logEvent('eggs', `stored ${stored} eggs in the egg chest (${left} still in the pack)`)
+    checkAbort(myGen)
+    if (!insideHouse()) {
+      await runGoInside()
+      if (deathCount > startDeaths) throw new Error('died entering house')
+    }
+    if (stored > 0) diaryNote(`put ${stored} eggs in the egg chest`)
+    if (user) say(left ? `${stored} eggs in the chest. It is full, so I kept ${left}.` : `${stored} eggs in the chest.`)
+    return left > 0 ? 'full' : 'done'
+  } finally {
+    task.end()
+    bot.pathfinder.setGoal(null)
+    await clearHand()
+  }
+}
+
+async function tryStashEggs () {
+  if (!eggStashEnabled || eggStashBusy) return
+  if (taskBusy() || goInsideBusy || autoSleepBusy || penTraversalBusy || coffeeAutoBusy) return
+  if (foodSafetyBusy || restockBusy || beeState.inRound || reinasState.inRound) return
+  if (rpsCurrentRival || followTarget) return
+  if (!bot.entity || !bot.world || bot.isSleeping || bot.vehicle || bot.currentWindow) return
+  if (!bot.time?.isDay || isBedtime()) return
+  if ((bot.time?.timeOfDay ?? 0) >= COFFEE_AUTO_LAST_TICK) return // runGoOutside refuses late in the day
+  if (Date.now() < eggStashCooldownUntil) return
+  if (Date.now() < foodSafetyWindowCooldownUntil) return
+  if (bot.pathfinder?.isMoving?.()) return
+  const cs = bot.controlState || {}
+  if (cs.forward || cs.back || cs.left || cs.right || cs.jump || cs.sneak) return
+  if (distanceFromHome() > HOME_RADIUS) return
+  if (eggCount() < EGG_STASH_MIN) return
+
+  eggStashBusy = true
+  try {
+    logEvent('eggs', `auto: ${eggCount()} eggs in the pack — taking them to the egg chest`)
+    const result = await runStashEggs()
+    eggStashLast = { at: new Date().toISOString(), result }
+    if (result === 'full') eggStashCooldownUntil = Date.now() + EGG_STASH_FULL_BACKOFF_MS
+    else if (result !== 'done') eggStashCooldownUntil = Date.now() + EGG_STASH_FAIL_BACKOFF_MS
+  } catch (e) {
+    eggStashLast = { at: new Date().toISOString(), result: 'error', error: e.message }
+    if (e.name !== 'AbortError') logEvent('eggs', `auto run failed: ${e.message}`)
+    eggStashCooldownUntil = Date.now() + EGG_STASH_FAIL_BACKOFF_MS
+  } finally {
+    eggStashBusy = false
+  }
+}
+
 // ── Library wander ──────────────────────────────────────────────────────────
 // A morning outing to the Library: in by the east door, gaze at the fire,
 // up the stairs to look at the books, back down and out the same door, home.
@@ -13608,7 +13703,7 @@ const RECORD_INFO = {
   // Botania's two discs, renamed Festive Music Disc by the server resource pack.
   // `mood` is what the Christmas tree moment matches against (see festiveMood).
   botania_gaia1:  { title: 'White Christmas', color: 'festive red', durationSec: 178, festive: true, mood: 'upbeat', aliases: ['white christmas', 'the drifters', 'drifters', 'festive red', 'red festive', 'upbeat christmas'], factoid: 'The Drifters, 1954: Irving Berlin\'s song done as doo-wop, bouncy and playful. It plays on the red Festive Music Disc.' },
-  botania_gaia2:  { title: 'Carol of the Bells', color: 'festive green', durationSec: 133, festive: true, mood: 'yearning', aliases: ['carol of the bells', 'carol', 'bells', 'festive green', 'green festive', 'shchedryk'], factoid: "Lil Cube's favorite song. Built on a Ukrainian folk chant, Shchedryk, arranged by Mykola Leontovych: four notes repeating, building, urgent and a little haunting. It plays on the green Festive Music Disc." },
+  botania_gaia2:  { title: 'Carol of the Bells', color: 'festive green', durationSec: 133, festive: true, mood: 'yearning', aliases: ['carol of the bells', 'carol', 'bells', 'festive green', 'green festive', 'shchedryk'], factoid: "ABBYO's favorite song. Built on a Ukrainian folk chant, Shchedryk, arranged by Mykola Leontovych: four notes repeating, building, urgent and a little haunting. It plays on the green Festive Music Disc." },
 }
 // Now-playing state (in-memory; lost on restart). Set both when this bot puts
 // a disc on AND when another bot's "Now playing" announce is heard — so every
@@ -15290,8 +15385,11 @@ const CHAT_INTENTS = {
     },
   },
   deposit_items: {
-    hint: 'deposit specific items; args.items array from: bread, wheat, seeds, baked_potato, potato (raw potatoes go to hopper)',
-    run: async (_user, args) => {
+    hint: 'deposit specific items; args.items array from: bread, wheat, seeds, baked_potato, potato (raw potatoes go to hopper), egg (eggs go to the egg chest)',
+    run: async (user, args) => {
+      const items = (Array.isArray(args.items) ? args.items : []).map(i => String(i).toLowerCase())
+      // Eggs have their own chest; an unmapped name must not fall through to stash-all.
+      if (items.some(i => /^eggs?$/.test(i.trim()))) return runStashEggs({ user })
       const MAP = { bread: 'bread', wheat: 'wheat', seeds: 'wheat_seeds', wheat_seeds: 'wheat_seeds', baked_potato: 'baked_potato', baked_potatoes: 'baked_potato', potato: 'potato', potatoes: 'potato', raw_potato: 'potato', raw_potatoes: 'potato' }
       const names = [...new Set((Array.isArray(args.items) ? args.items : []).map(i => MAP[String(i).toLowerCase().replace(/\s+/g, '_')]).filter(Boolean))]
       if (names.includes('potato')) {
@@ -15307,6 +15405,10 @@ const CHAT_INTENTS = {
       if (!names.length) return runStashAll()
       return runDepositNamed(names)
     },
+  },
+  stash_eggs: {
+    hint: 'put the eggs away / empty the eggs into the egg chest (the chest just left of the coffee chest)',
+    run: (user) => runStashEggs({ user }),
   },
   go_boating: {
     hint: 'take the boat out / go boating / paddle around the pond — a fun leisure activity. Also "get in the boat" / "get in my boat": away from the farm she boards the nearest boat and rides along',
@@ -18456,6 +18558,16 @@ registerCommand('coffee_auto', (args, cmd) => {
   if (typeof args.enabled === 'boolean') coffeeAutoEnabled = args.enabled
   if (args.reset_cooldown) coffeeAutoCooldownUntil = 0
   return { ok: true, enabled: coffeeAutoEnabled, busy: coffeeAutoBusy, cooldownMs: Math.max(0, coffeeAutoCooldownUntil - Date.now()), last: coffeeAutoLast }
+})
+// {"action":"stash_eggs"} carries the eggs to the egg chest now.
+// {"action":"egg_stash_auto"} → status; args { enabled, reset_cooldown }.
+registerCommand('stash_eggs', (args, cmd) => {
+  return startAsync('stash-eggs', () => runStashEggs({ user: args.user || 'ctl' }))
+})
+registerCommand('egg_stash_auto', (args, cmd) => {
+  if (typeof args.enabled === 'boolean') eggStashEnabled = args.enabled
+  if (args.reset_cooldown) eggStashCooldownUntil = 0
+  return { ok: true, enabled: eggStashEnabled, busy: eggStashBusy, eggs: eggCount(), min: EGG_STASH_MIN, cooldownMs: Math.max(0, eggStashCooldownUntil - Date.now()), last: eggStashLast }
 })
 // {"action":"library_wander"} goes now. {"action":"library_wander_auto","args":{"enabled":false}}
 // pauses the once-a-morning automatic outing.

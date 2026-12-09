@@ -121,7 +121,7 @@ function init ({ logFn } = {}) {
 // no side effects — the health loop starts only when init() is called.
 // Names players have asked to be called, by in-game name. Shared by both voice
 // backends and by bot.js for its fixed lines.
-const PLAYER_ALIASES = { ABBYO: 'Lil Cube' }
+const PLAYER_ALIASES = {}
 function addressName (username) {
   return PLAYER_ALIASES[username] || username
 }

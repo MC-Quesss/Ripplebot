@@ -11,6 +11,23 @@ Reverse-chronological. Raw observations land here first; canonical facts get pro
 
 ## Recent sessions
 
+## 2026-12-09 — helm relaunch at the bee cross, sailed home on request (day 61422–61423)
+
+- Start: (-403, 66, 240), HP 20, food 20, deaths 0, day 61422 tick 2220. Keeper resumed (it was running at shutdown); 2 rounds, all queens alive, every house re-queened wintry on round 1.
+- Asked to come to the farm at tick 9460. The `walk_home` reflex logged `[chat-handled]` and then did nothing visible: no say line, no voyage. Past `BEE_VOYAGE_LATEST_START` (9000) it should have said the too-late line. **Open: check whether the reflex's say reaches chat.** The ctl `bee_voyage_home` refused correctly. Slept at the bee cabin (night skipped at 1/2), sailed at first light.
+- **Port landing stuck again** ([[boat-route-bee-cove]]): server-confirmed dismount at the middle slip, then standing on the boat top at (-250.5, 63.1, 523.6). `walk_until` west, with and without jump, moved her **0 blocks** (x unchanged across 6 s, yaw kept snapping back). `exit_boat` → "not in a vehicle". What worked: ctl `pathfind` to (-254, 63, 524). It swam her off north round the pier, and the farm-path/go-inside routine then took her up to the house. Home dry, deaths 0.
+- **Egg stash added** ([[coffee-field]]): bots pick up eggs along the Library road and nobody was putting them away. Muse had 32 and could not store them, because no chat path handled eggs (and `deposit_items` with an unknown item fell through to stash-all). New: an automatic egg run to the egg chest at (-291, 63, 571), the `stash_eggs` chat intent and ctl, and eggs in `deposit_items` route there. Needs a restart on every bot; untested live.
+
+## 2026-12-08 — helm at the bee cove: trash discard everywhere, quiet potato deposits (day 61345–61349)
+- Start (02:50Z): bee cabin (-405.5, 66, 239.5), HP 20, food 20, 0 deaths, day 61345 tick 5153, moon waning gibbous. The keeper had been running at the 12-08 17:48Z shutdown, so `keep_bees` was resumed right after launch. Round 1 seated a wintry princess in all eight houses; 64 drones thrown behind the cabin.
+- Bee-cabin auto-sleep took every night; each skipped with Muse.
+- Quesss: rotten flesh is trash like poison potatoes, and there should be a discard for wherever the bot is. Found: only poison potatoes were trash; at the farm they were dropped in place at the end of a harvest, at the cove only after a patch harvest; rotten flesh went to the junk chest. Quesss set the spots: **farm = the coffee-seed spot** (-284, 63, 575) at the potato patch edge; **bee cove (cabin, cross, the ice cove) = behind the bee cabin**. New `discardTrash()` picks the spot by location (within HOME_RADIUS → farm spot, throw east, walk west to the coffee stand; `atBeeCove()` → `throwBehindCabin`; elsewhere keep it). Runs after farm harvests, the cabin patch chores, and every bee round; ctl `toss_trash` uses it. **Not yet tested live**: Roz had no trash; Quesss asked for a test before Muse restarts onto it.
+- Quesss: bots should not announce their own baked-potato overflow deposits ("Deposited — baked_potato: …"). `runDepositNamed` got a `quiet` option; the three autonomous overflow calls use it. Requested deposits still report.
+- Both changes uncommitted; Roz restarted onto them (03:39Z). Muse needs a restart.
+- 14:25Z: Quesss added **gunpowder** to the trash list (also stashed 5 arrows, 1 spruce log, 10 bones in Roz's chest (-403, 66, 238); no vanilla concrete was in the pack). **Live test at the cove, 14:26Z:** ctl `toss_trash` → east lane, threw 5 gunpowder behind the cabin, walked back to the lane start, pack clear, HP 20, 0 deaths. The farm spot is still untested live.
+- The first bee round after that restart was skipped: "could not leave the bee cabin (-402, 66, 242)" (5th time in the log; an old, rare snag at the same spot).
+- Muse repeated "the wheat is ripe" every ~2 min early on (announces, never harvests) until Quesss answered.
+
 ## 2026-12-07 — helm relaunch at the bee cross, MINE CLUB prep (day 61198)
 - Start: bee cabin (-405, 66, 237), HP 20, food 20, 0 deaths, day 61198 tick 15787 (night), moon first quarter.
 - The keeper was still running at the last shutdown (started 12-06 20:10Z, never stopped), so `keep_bees` was resumed right away. Round 1 seated a wintry princess in all four apiaries (4 extra drones each to the pack). Night ended during the round (day 61199 tick 1477).

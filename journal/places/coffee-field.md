@@ -26,6 +26,7 @@ Right-click a ripe plant. It replants itself (back to stage 0) and drops beans, 
 ## Storage
 
 - **Coffee chest:** a single chest (27 slots) at (-289, 63, 571), on the potato-field edge. It was a double chest (with (-290, 63, 571)) until 2026-11-23, when Quesss cut it to a single: a double held too much coffee. A full single chest stops the auto-harvest sooner. Beans **stack onto what's already there** (Quesss). Shift-click (`quickMoveType`) merges them. `deposit_slot` refuses an occupied slot.
+- **Egg chest:** the single chest at (-291, 63, 571), two blocks west of the coffee chest. It is the one on the left when you face the chests: both face south. Bots pick up eggs on their walks (the Library road). Once a bot is home and idle with **4+ eggs**, `tryStashEggs` takes it out to the coffee chest's stand (-288, 63, 573), shift-clicks the eggs in and brings it back inside. It runs in daylight before tick 11000, and in helm mode too, like the coffee watcher. Chat "put the eggs away" (intent `stash_eggs`), ctl `{"action":"stash_eggs"}`, status/toggle `{"action":"egg_stash_auto"}`. Added 2026-12-09, untested live; `confirmed: false` until a bot runs it.
 - **Seeds:** thrown at the potato patch edge (-284, 63, 575), then Roz walks off. This is the poison-potato pattern ([[../procedures/apiary-tending]] has the walk-away rule).
 - Closing a chest window with a stack on the cursor drops that stack at Roz's feet: 47 beans landed on the ground once (all recovered). Use `withContainer`, which empties the cursor first.
 
