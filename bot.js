@@ -2614,7 +2614,7 @@ async function clearHand () {
   try { await bot.unequip('hand') } catch (_) {}
 }
 
-const TRASH_ITEMS = new Set(['poisonous_potato'])
+const TRASH_ITEMS = new Set(['poisonous_potato', 'rotten_flesh'])
 const isTrash = (it) => !!it && TRASH_ITEMS.has(it.name)
 // Forestry drones report name 'unknown'; tell them by item type. Extra drones
 // are not trash: the bee keeper gathers them into one pack slot and drops the
@@ -2674,16 +2674,49 @@ const ROUTINE_ITEMS = new Set([
   'wheat', 'wheat_seeds', 'bread', 'baked_potato', 'potato',
   'shears', 'iron_ingot', 'iron_ore',
 ])
-async function tossTrash () {
-  const trash = bot.inventory.items().filter(isTrash)
-  if (!trash.length) return
-  for (const it of bot.inventory.items().filter(isTrash)) {
-    try {
-      await bot.tossStack(it)
-      logEvent('trash', `tossed ${it.count}× ${it.name} in place`)
-    } catch (e) {
-      logEvent('trash', `toss fail ${it.name}: ${e.message}`)
+// Trash is thrown at the discard spot for wherever the bot is, then she walks
+// away before the pickup delay runs out (dropped at her feet, she picks it
+// straight back up). At the farm, and anywhere within HOME_RADIUS of it, that
+// is the coffee-seed spot at the potato patch edge; at the bee cove (cabin,
+// cross and dock) it is behind the bee cabin. Anywhere else the trash stays in
+// the pack until the next visit to one of the two.
+async function discardTrash () {
+  const trash = () => bot.inventory.items().filter(isTrash)
+  if (!trash().length) return { ok: true, skipped: 'no trash' }
+  if (atBeeCove()) {
+    if (insideBeeCabin()) await beeCabinExit()
+    if (insideBeeCabin()) return { ok: false, error: `could not leave the bee cabin (${posStr(bot.entity.position)})` }
+    return throwBehindCabin('trash', trash)
+  }
+  if (distanceFromHome() <= HOME_RADIUS) return throwAtFarmDiscard(trash)
+  logEvent('trash', `kept ${trash().reduce((n, i) => n + i.count, 0)} trash: no discard spot here`)
+  return { ok: true, skipped: 'no discard spot here; kept for the next farm or bee cabin visit' }
+}
+// Throw east from the coffee-seed spot, then walk west to the coffee stand,
+// clear of where the stacks land.
+async function throwAtFarmDiscard (pick) {
+  const startDeaths = deathCount
+  try {
+    if (insideHouse()) {
+      await runGoOutside('the discard spot')
+      if (deathCount > startDeaths) throw new Error('died leaving the house')
     }
+    await pathTo(COFFEE_DISCARD, 1, 12000)
+    const p = bot.entity.position
+    if (Math.hypot(p.x - COFFEE_DISCARD.x - 0.5, p.z - COFFEE_DISCARD.z - 0.5) > 2.5) throw new Error(`did not reach the discard spot (${posStr(p)})`)
+    await bot.look(-Math.PI / 2, 0, true)
+    await sleep(250)
+    let n = 0
+    for (const it of pick()) {
+      try { await bot.tossStack(it); n += it.count; logEvent('trash', `threw ${it.count}× ${it.name} at the farm discard spot`) }
+      catch (e) { logEvent('trash', `toss fail ${it.name}: ${e.message}`) }
+    }
+    await pathTo(COFFEE_STAND, 0, 6000)
+    if (deathCount > startDeaths) throw new Error('died at the discard spot')
+    return { ok: true, dumped: n }
+  } catch (e) {
+    logEvent('trash', `farm discard stopped: ${e.message}`)
+    return { ok: false, error: e.message }
   }
 }
 
@@ -3415,7 +3448,7 @@ async function runIdleWanderToFurnace () {
     logEvent('idle-wander', `collected ${taken} baked potatoes from furnace (${countBakedPotatoes()} on hand)`)
     if (countBakedPotatoes() > 128) {
       logEvent('idle-wander', `overflow (${countBakedPotatoes()}) — depositing excess`)
-      try { await runDepositNamed(['baked_potato']) } catch (_) {}
+      try { await runDepositNamed(['baked_potato'], { quiet: true }) } catch (_) {}
     }
   } else {
     logEvent('idle-wander', 'furnace empty')
@@ -4058,12 +4091,6 @@ async function dumpCombsBehindCabin () {
   if (!combs().length) return { ok: true, skipped: 'no combs' }
   return throwBehindCabin('combs', combs)
 }
-// Poison potatoes from the cabin patch go the same way as the drones
-// rather than staying in the pack after the patch harvest.
-async function dumpTrashBehindCabin () {
-  if (!bot.inventory.items().some(isTrash)) return { ok: true, skipped: 'no trash' }
-  return throwBehindCabin('trash', () => bot.inventory.items().filter(isTrash))
-}
 // Walk the east lane to behind the cabin, throw what pick() returns, walk back.
 async function throwBehindCabin (what, pick) {
   const startDeaths = deathCount
@@ -4440,6 +4467,8 @@ async function runBeeRoundBody (gen) {
   if (beeState.active && beeState.gen === gen && !isBedtime() && (bot.health ?? 0) >= BEE_MIN_HP) await dumpDronesBehindCabin()
   // Full comb stacks lifted from the outputs this round go the same way.
   if (beeState.active && beeState.gen === gen && !isBedtime() && (bot.health ?? 0) >= BEE_MIN_HP) await dumpCombsBehindCabin()
+  // Trash picked up anywhere (poison potatoes, rotten flesh) goes the same way.
+  if (beeState.active && beeState.gen === gen && !isBedtime() && (bot.health ?? 0) >= BEE_MIN_HP) await discardTrash()
   // Forestry saplings never stay in the pack: a few stacks and out they go.
   if (beeState.active && beeState.gen === gen && !isBedtime() && (bot.health ?? 0) >= BEE_MIN_HP) await discardForestrySaplings({ minStacks: BEE_FORESTRY_SAPLING_DUMP_STACKS })
   // Auto-eat stays quiet while hive windows cycle, and the first click after a
@@ -5156,7 +5185,7 @@ async function potatoPatchChores () {
     beeChores.patchHarvests++
   }
   const trash = bot.inventory.items().filter(isTrash).reduce((n, i) => n + i.count, 0)
-  if (trash && !(await dumpTrashBehindCabin()).ok) logEvent('bee-chores', `kept ${trash} poison potatoes: dump failed`)
+  if (trash && !(await discardTrash()).ok) logEvent('bee-chores', `kept ${trash} trash: dump failed`)
   // Fill any bare tile from the pack (right-click replants, so these are rare).
   let sown = 0
   for (const p of patchTiles()) {
@@ -7740,9 +7769,10 @@ async function runHarvestRightClick ({ half = 'all', user, autoDeposit = null, k
       return
     }
 
-    // Toss trash while still outside. Wheat is kept on hand (no chest deposit)
-    // so it's ready for the next task; the bot stays outside where the sweep ended.
-    await tossTrash()
+    // Throw trash at the farm discard spot while still outside. Wheat is kept
+    // on hand (no chest deposit) so it's ready for the next task; the bot stays
+    // outside.
+    await discardTrash()
     const wheatOnHand = bot.inventory.items()
       .filter(i => i.name === 'wheat')
       .reduce((s, i) => s + i.count, 0)
@@ -10193,7 +10223,7 @@ async function runHarvestPotatoes ({ user } = {}) {
       logEvent('harvest-potato', `replanted ${replanted}/${farmlandBelow.length}`)
     }
 
-    await tossTrash()
+    await discardTrash()
     await ensureInsideHouse()
     if (deathCount > startDeaths) throw new Error('died entering house')
 
@@ -10344,7 +10374,7 @@ async function runHarvestPotatoesRightClick ({ user, then = null, maxTiles = Inf
       await pathTo({ x: pos.x, y: pos.y, z: pos.z }, 1, 4000)
     }
 
-    await tossTrash()
+    await discardTrash()
     if (!insideHouse()) {
       await runGoInside()
       if (deathCount > startDeaths) throw new Error('died entering house')
@@ -11470,7 +11500,7 @@ async function tryCollectBake () {
     // Cap baked potatoes on hand — deposit excess to kitchen chest
     if (countBakedPotatoes() > 128) {
       logEvent('collect-bake', `baked potatoes ${countBakedPotatoes()} > 32 — depositing excess`)
-      try { await runDepositNamed(['baked_potato']) } catch (_) {}
+      try { await runDepositNamed(['baked_potato'], { quiet: true }) } catch (_) {}
     }
   } catch (e) {
     logEvent('collect-bake', `error: ${e.message}`)
@@ -11510,7 +11540,7 @@ async function tryRestockSupplies () {
   try {
     if (baked > 128) {
       logEvent('restock', `baked potatoes overflow (${baked}) — depositing excess`)
-      try { await runDepositNamed(['baked_potato']) } catch (_) {}
+      try { await runDepositNamed(['baked_potato'], { quiet: true }) } catch (_) {}
     }
     if (baked < RESTOCK_MIN) {
       // Check kitchen chest for already-baked potatoes before harvesting more
@@ -13290,7 +13320,8 @@ async function _runStashWheat () {
 // Routing: wheat AND wheat_seeds → craft plant balls → hopper (raw grain jams
 // the intake); everything else → kitchen chest.
 // `bread` and `baked_potato` are kept to their stack limits; all others go fully.
-async function runDepositNamed (names) {
+// quiet: no chat line (the bot's own overflow deposits; the log still records it).
+async function runDepositNamed (names, { quiet = false } = {}) {
   const KEEP_BREAD = 64
   const KEEP_BAKED = 128
   const KEEPS = { bread: KEEP_BREAD, baked_potato: KEEP_BAKED }
@@ -13298,7 +13329,7 @@ async function runDepositNamed (names) {
   const inv = bot.inventory.items()
   const present = names.filter(n => inv.some(i => i.name === n))
   if (!present.length) {
-    say(`Nothing to deposit — none of ${names.join(', ')} on hand.`)
+    if (!quiet) say(`Nothing to deposit — none of ${names.join(', ')} on hand.`)
     return
   }
 
@@ -13366,7 +13397,7 @@ async function runDepositNamed (names) {
   }
 
   const msg = summary.length ? `Deposited — ${summary.join('; ')}.` : `Nothing deposited.`
-  say(msg)
+  if (!quiet) say(msg)
   logEvent('deposit-named', summary.join('; '))
 }
 
@@ -18080,12 +18111,10 @@ registerCommand('equip', (args, cmd) => {
     .catch(e => ({ ok: false, error: e.message }))
 })
 registerCommand('toss_trash', (args, cmd) => {
-  const trash = bot.inventory.items().filter(isTrash)
-  if (!trash.length) return { ok: true, tossed: [] }
-  return tossTrash().then(() => ({
-    ok: true,
-    tossed: trash.map(i => ({ name: i.name, count: i.count }))
-  })).catch(e => ({ ok: false, error: e.message }))
+  // Throws trash at the discard spot for where the bot is (farm or bee cove).
+  if (taskBusy() || beeState.inRound) return { ok: false, error: 'busy' }
+  if (isBedtime()) return { ok: false, error: 'bedtime' }
+  return discardTrash().catch(e => ({ ok: false, error: e.message }))
 })
 registerCommand('toss_slot', (args, cmd) => {
   const slot = args?.slot

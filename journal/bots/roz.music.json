@@ -154,15 +154,11 @@
     ]
   },
   "botania_gaia1": {
-    "timesHeard": 220,
-    "lastHeardDay": 61313,
-    "lastHeardAt": "2026-12-08T17:07:57.032Z",
+    "timesHeard": 221,
+    "lastHeardDay": 61349,
+    "lastHeardAt": "2026-12-09T03:29:02.861Z",
     "notes": [],
     "memories": [
-      {
-        "day": 61281,
-        "snap": "daytime; put on by someone else"
-      },
       {
         "day": 61290,
         "snap": "dusk; put on by someone else"
@@ -178,6 +174,10 @@
       {
         "day": 61313,
         "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 61349,
+        "snap": "dawn; put on by someone else"
       }
     ]
   },
