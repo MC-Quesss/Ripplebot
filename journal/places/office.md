@@ -154,6 +154,6 @@ Fixes after the show (uncommitted):
 - a guest in the office walks home at the wrap however it got there
 - a show with a player as guest (ABBYO, same day) did not hold Muse and Private: nothing in it named a crewmate. An opening line now puts the show on air for every bot with no bot as guest: "welcome to The Mine Club", "welcome back to the botcast", "we're on air", "we're live" or "the botcast is live".
 
-**Listening:** `./ripple --narrate`, or press **n** in ripple, reads each new chat line aloud with the macOS `say` command. Roz speaks as Samantha, Muse as Daniel and Private as Reed (UK); other players get a voice picked from a small pool by their name. The speaker's name is read only when the speaker changes. Fire-duty codes and voyage traces are skipped, and a burst of more than 6 lines drops its oldest.
+**Listening:** `./ripple --narrate`, or press **n** in ripple, reads each new chat line aloud with the macOS `say` command. Roz speaks as Moira, Muse as Daniel and Private as Superstar; other players get a voice picked from a small pool by their name. The speaker's name is read only when the speaker changes. Fire-duty codes and voyage traces are skipped, and a burst of more than 6 lines drops its oldest.
 
 Related: [[house]], [[coffee-field]], [[yaw-convention]].

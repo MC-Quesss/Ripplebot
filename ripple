@@ -512,15 +512,63 @@ const VOICES = (() => {
   if (!CAN_SAY) return new Set()
   try { return new Set(execFileSync('say', ['-v', '?'], { encoding: 'utf8' }).split('\n').map(l => (l.match(/^(.*?)\s+\S+\s+#/) || [])[1]).filter(Boolean)) } catch { return new Set() }
 })()
-const CREW_VOICES = { roz: 'Samantha (English (US))', muse: 'Daniel', private: 'Reed (English (UK))' }
-const VOICE_POOL = ['Moira', 'Karen', 'Tessa', 'Flo (English (US))', 'Eddy (English (UK))', 'Sandy (English (US))', 'Shelley (English (UK))', 'Rocko (English (US))', 'Grandma (English (UK))']
+const CREW_VOICES = { roz: 'Moira', muse: 'Sandy (English (UK))', private: 'Superstar' }
+const VOICE_POOL = ['Karen', 'Tessa', 'Flo (English (US))', 'Eddy (English (UK))', 'Shelley (English (UK))', 'Rocko (English (US))', 'Grandma (English (UK))']
 const NARRATE_QUEUE_MAX = 6 // a burst longer than this drops its oldest lines
 const NARRATE_SKIP_NAME = /^\[?(server|console|rcon)\]?$/i
 const narr = { on: CAN_SAY && process.argv.includes('--narrate'), queue: [], proc: null, lastSpeaker: null }
-function voiceFor (name) {
-  const crew = CREW_VOICES[name.toLowerCase()]
-  if (crew && VOICES.has(crew)) return crew
-  const pool = VOICE_POOL.filter(v => VOICES.has(v))
+// A persona picks its own voice with a "voice" field in personas/<key>.json
+// (any name from `say -v '?'`); CREW_VOICES is the fallback.
+// A persona may also sing: "singVoice" is used for a line that looks sung
+// (♪ or ♫ in it) and, now and then ("singChance", 0–1), for any other line.
+const SING_VOICES = {}
+const PERSONA_VOICES = (() => {
+  const out = {}
+  try {
+    for (const f of fs.readdirSync(path.join(__dirname, 'personas'))) {
+      if (!f.endsWith('.json')) continue
+      try {
+        const spec = JSON.parse(fs.readFileSync(path.join(__dirname, 'personas', f), 'utf8'))
+        if (spec.name && spec.voice) out[String(spec.name).toLowerCase()] = spec.voice
+        if (spec.name && spec.singVoice) SING_VOICES[String(spec.name).toLowerCase()] = { voice: spec.singVoice, chance: Number(spec.singChance) || 0 }
+      } catch {}
+    }
+  } catch {}
+  return out
+})()
+// A voice may be named in full ("Moira (English (Ireland))") or by its first
+// word ("Moira"); the installed list uses either form depending on the voice.
+function installedVoice (want) {
+  if (!want) return null
+  if (VOICES.has(want)) return want
+  const base = want.split(' (')[0]
+  for (const v of VOICES) if (v === base || v.startsWith(base + ' (')) return v
+  return null
+}
+// Players' voices, by in-game name: data/voices.json, e.g. { "ABBYO": "Moira" }.
+const PLAYER_VOICES = (() => {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'voices.json'), 'utf8'))
+    return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k.toLowerCase(), v]))
+  } catch { return {} }
+})()
+// "default" means the Mac's system voice (System Settings → Accessibility →
+// Spoken Content), which `say` uses when no voice is named.
+const SYSTEM_VOICE = 'default'
+function voiceFor (name, text = '') {
+  const sing = SING_VOICES[name.toLowerCase()]
+  if (sing && (/[♪♫]/.test(text) || Math.random() < sing.chance)) {
+    const v = installedVoice(sing.voice)
+    if (v) return v
+  }
+  if (String(PLAYER_VOICES[name.toLowerCase()] || '').toLowerCase() === SYSTEM_VOICE) return SYSTEM_VOICE
+  const player = installedVoice(PLAYER_VOICES[name.toLowerCase()])
+  if (player) return player
+  const chosen = installedVoice(PERSONA_VOICES[name.toLowerCase()])
+  if (chosen) return chosen
+  const crew = installedVoice(CREW_VOICES[name.toLowerCase()])
+  if (crew) return crew
+  const pool = VOICE_POOL.map(installedVoice).filter(Boolean)
   if (!pool.length) return null
   let h = 0
   for (const ch of name.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0
@@ -531,18 +579,18 @@ function narrate (name, text) {
   if (/^\[/.test(text) || /^\.[a-z]\b/.test(text)) return // voyage traces and fire-duty codes
   const spoken = text.replace(/[^\x20-\x7e\u00a0-\u00ff]+/g, ' ').trim()
   if (!spoken) return
-  narr.queue.push({ name, text: spoken })
+  narr.queue.push({ name, text: spoken, raw: text })
   while (narr.queue.length > NARRATE_QUEUE_MAX) narr.queue.shift()
   narrateNext()
 }
 function narrateNext () {
   if (narr.proc || !narr.on || !narr.queue.length) return
-  const { name, text } = narr.queue.shift()
+  const { name, text, raw } = narr.queue.shift()
   // The speaker's name is read when the speaker changes.
   const line = name === narr.lastSpeaker ? text : `${name}: ${text}`
   narr.lastSpeaker = name
-  const voice = voiceFor(name)
-  narr.proc = spawn('say', voice ? ['-v', voice, line] : [line], { stdio: 'ignore' })
+  const voice = voiceFor(name, raw)
+  narr.proc = spawn('say', voice && voice !== SYSTEM_VOICE ? ['-v', voice, line] : [line], { stdio: 'ignore' })
   const done = () => { narr.proc = null; narrateNext() }
   narr.proc.on('exit', done)
   narr.proc.on('error', done)

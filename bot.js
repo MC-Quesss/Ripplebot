@@ -15358,6 +15358,22 @@ const CHAT_RELEVANCE_MIN = Math.max(0, parseInt(process.env.CHAT_RELEVANCE_MIN |
 // Whitelisted router intents. The LLM can only ever name one of these keys —
 // anything else is discarded. Each maps to the same routine the old regex
 // handler (or the ctl API) uses, so chained loops like keep-fire are untouched.
+// Chat orders that start long work. A person asking for one of these puts down
+// the task in hand first (yieldTaskForOrder), so the order is never refused as
+// "busy" with something the person did not ask for.
+const ORDER_INTENTS = new Set([
+  'harvest_wheat', 'go_to_field', 'harvest_potatoes', 'bake_potatoes', 'bake_bread', 'mix_dough',
+  'stash_wheat', 'unjam_hopper', 'stash_unknown', 'stash_junk', 'deposit_items', 'stash_eggs',
+  'go_outside', 'go_inside', 'enter_pen', 'leave_pen', 'shear_sheep', 'go_to_bee_cabin', 'look_in_chest',
+])
+// Resolves true when the order may go ahead; otherwise says why and resolves false.
+async function clearWayForOrder (intentName) {
+  if (!ORDER_INTENTS.has(intentName)) return true
+  const refusal = await yieldTaskForOrder(intentName.replace(/_/g, ' '))
+  if (refusal) { say(refusal); return false }
+  return true
+}
+
 const CHAT_INTENTS = {
   harvest_wheat: {
     hint: 'harvest/cut/reap the wheat field — ONLY when explicitly asked to harvest ("walk/go/head to the field" is go_to_field, NOT this); args.section one of all|north|south|north-field|south-field (default all)',
@@ -16167,6 +16183,7 @@ async function routeChatLocal (username, message, { namedMe, fromBot, preVerdict
     }
     logEvent('chat-intent', `${verdict.intent} <- <${username}> ${message}`)
     skipperSlip(username, verdict.intent)
+    if (!await clearWayForOrder(verdict.intent)) return
     Promise.resolve(intent.run(username, verdict.args || {})).catch(e => {
       if (e.name === 'AbortError') return
       logEvent('chat-intent', `${verdict.intent} failed: ${e.message}`)
@@ -16258,6 +16275,7 @@ async function executeClaudeResponse (username, message, result, { namedMe, from
         followTarget = null; followEntity = null; followChainPos = 0
       }
       logEvent('claude-intent', `${cmd.action} <- claude brain <- <${username}> ${message}`)
+      if (!await clearWayForOrder(cmd.action)) break
       try {
         await Promise.resolve(intent.run(username, cmd.args || {}))
       } catch (e) {
@@ -17025,21 +17043,26 @@ async function officeArrive (myGen) {
 }
 
 // From floor three or the lobby out to the ground in front of the doors.
+// From a seat at the desk out round its east end, the way it was reached:
+// the pathfinder left to itself vaults the desk.
+async function officeLeaveDesk (myGen) {
+  const p = bot.entity.position
+  if (p.x < -295.5 && p.x > -299 && p.z > 488 && p.z < 489.3) {
+    await ghostWalk(myGen, OFFICE.chairs, Math.PI, 'z', 489.4, 'gte', 2500)
+  }
+  if (p.x < -294 && p.z > 486.5) {
+    for (const wp of [...OFFICE.deskWalk].reverse()) {
+      await pathTo(wp, 0, 15000)
+      checkAbort(myGen)
+    }
+  }
+}
+
 async function officeLeave (myGen) {
   const zone = officeZone()
   if (!zone) return
   if (zone === 'three') {
-    // Back out from the chair the way it was reached.
-    const p = bot.entity.position
-    if (p.x < -295.5 && p.x > -299 && p.z > 488 && p.z < 489.3) {
-      await ghostWalk(myGen, OFFICE.chairs, Math.PI, 'z', 489.4, 'gte', 2500)
-    }
-    if (p.x < -294 && p.z > 486.5) {
-      for (const wp of [...OFFICE.deskWalk].reverse()) {
-        await pathTo(wp, 0, 15000)
-        checkAbort(myGen)
-      }
-    }
+    await officeLeaveDesk(myGen)
     await officeEnterElevator(myGen, OFFICE.floorY.three)
     await officeRideTo(myGen, 'one')
   }
@@ -17064,7 +17087,10 @@ async function officeSleep () {
     }
     return
   }
-  await pathTo(OFFICE.bedApproach, 1, 10000).catch(() => {})
+  // Leaving the desk the long way round can stall (a body at the mic, east of
+  // the chair, does not always back out); the walk to the beds is tried anyway.
+  try { await officeLeaveDesk(abortGen) } catch (e) { logEvent('office', `could not back out from the desk: ${e.message}`) }
+  try { await pathTo(OFFICE.bedApproach, 1, 10000) } catch (e) { logEvent('office', `could not reach the beds: ${e.message}`) }
   let found = false
   for (const b of OFFICE_BEDS) {
     const bed = bot.blockAt(new Vec3(b.x, b.y, b.z))
