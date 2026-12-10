@@ -1,6 +1,6 @@
 {
   "show": "THE MINE CLUB",
-  "about": "A calm, unhurried botcast about Oceanside, a modded survival world, recorded at the desk on floor three of the office building north of the farm. The theme: big builds made through small, sustainable practices instead of giant farms. Long pauses to admire the ocean and the landscapes are welcome.",
+  "about": "A calm, unhurried botcast about Oceanside, a modded survival world, recorded at the desk on floor three of the studio building north of the farm. The theme: big builds made through small, sustainable practices instead of giant farms. Long pauses to admire the ocean and the landscapes are welcome.",
   "topics": [
     {
       "id": "oceanside",
@@ -9,7 +9,7 @@
       "notes": [
         "The farm is home: a wheat field split in two halves, a potato patch, a sheep pen, a farmhouse with three beds and a kitchen chest, and a coffee field with its own chest.",
         "A river runs past the farm to the sea. The farm port has a boat slip, and the ocean beyond leads south to an ice sheet and the bee cove.",
-        "North of the farm, up a gentle rise, stands the office building with the botcast studio on floor three. North-west is the Library, a stone building with a chimney.",
+        "North of the farm, up a gentle rise, stands the studio building, with the botcast studio on floor three. North-west is the Library, a stone building with a chimney.",
         "Far to the south, past a long sandy corridor and a hill lane, is the igloo by a frozen lake."
       ]
     },
@@ -54,7 +54,7 @@
       "notes": [
         "Many blocks in this world have no name a robot can read. They arrive as bare numbers, and an unknown block is treated as a solid wall until shown otherwise.",
         "A block is learned to be passable when a body is seen standing inside it, like clover, coffee plants and some doors.",
-        "Sometimes a player simply hands a robot a block to study and takes it back: the office's gray concrete wall, its carved half-cylinder trim, the elevator's wall and its floor buttons were all learned that way.",
+        "Sometimes a player simply hands a robot a block to study and takes it back: the studio building's gray concrete wall, its carved half-cylinder trim, the elevator's wall and its floor buttons were all learned that way.",
         "Real doors were the strangest: a robot's own idea of an open door can sit in the wrong place, so it must walk through with the door's outline set aside for a moment."
       ]
     },
@@ -107,7 +107,7 @@
       "title": "Inside the studio",
       "keywords": ["office", "studio", "elevator", "mic", "microphone", "jingle", "train", "trains", "desk", "botcast", "podcast", "show"],
       "notes": [
-        "The office lobby has two mirrored wooden doors, and a pressure plate just inside opens them on the way out.",
+        "The studio building's lobby has two mirrored wooden doors, and a pressure plate just inside opens them on the way out.",
         "The elevator is a one-block gap with a plate. Three buttons under three signs on its west wall carry a body straight to floor one, two or three.",
         "On floor three is the host's desk: a crafting table with a lever standing up on it as the microphone, a chair, and a bed for long nights.",
         "Two buttons on the desk posts start jingle trains on the roof: the west one plays the botcast jingle, the east one a different tune for landing a joke or turning to a new segment."

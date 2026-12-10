@@ -6649,8 +6649,8 @@ const KNOWN_PLACES = [
   { name: 'the ocean cabin', x: -125, y: 65, z: 332 },
   { name: 'the igloo', x: -325, y: 65, z: 796 },
   { name: 'the Library (fireplace and bookshelves; east door on its east side)', x: -345, y: 65, z: 500 },
-  { name: 'the office building (THE MINE CLUB; two doors on its south side, the elevator inside the lobby)', x: -293, y: 67, z: 493 },
-  { name: 'the studio, your botcast office on floor three of the office building (your desk with the lever mic, the two jingle buttons, a bed)', x: -295, y: 80, z: 486 },
+  { name: 'the studio building (THE MINE CLUB; two doors on its south side, the elevator inside the lobby)', x: -293, y: 67, z: 493 },
+  { name: 'the studio, floor three of the studio building (your desk with the lever mic, the two jingle buttons, a bed)', x: -295, y: 80, z: 486 },
 ]
 function compassFrom (dx, dz) {
   const names = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest']
@@ -6681,8 +6681,8 @@ function describeWhereabouts () {
     ? 'inside the Library, upstairs among the bookshelves, about 90 blocks northwest of the farmhouse; the way home is down the stairs and out the east door'
     : 'inside the Library, on the ground floor (the fireplace is on the south wall), about 90 blocks northwest of the farmhouse; the way home is out the east door'
   const oz = officeZone()
-  if (oz === 'three') return 'in the studio, your botcast office on floor three of the office building (THE MINE CLUB): your desk with the lever mic, the two jingle buttons and a bed; the way home is the elevator down, out the front door and south down the rise'
-  if (oz === 'lobby') return 'in the lobby of the office building (THE MINE CLUB), north of the farm; your office is on floor three, up the elevator'
+  if (oz === 'three') return 'in the studio, floor three of the studio building (THE MINE CLUB): your desk with the lever mic, the two jingle buttons and a bed; the way home is the elevator down, out the front door and south down the rise'
+  if (oz === 'lobby') return 'in the lobby of the studio building (THE MINE CLUB), north of the farm; the studio is on floor three, up the elevator'
   if (distanceFromHome() > HOME_RADIUS) {
     const near = knownPlacesFromHere()[0]
     const wet = bot.entity?.isInWater ? 'in the water, ' : ''
@@ -7587,7 +7587,8 @@ function snoozeWheatReadyAlerts (username = 'someone', { quiet = false } = {}) {
   if (!wheatReadyState.ready || wheatReadyState.snoozed) return false
   wheatReadyState.snoozed = true
   wheatReadyState.lastAlertAt = 0
-  if (!quiet) {
+  // Only a bot that brought the wheat up answers to being told it was heard.
+  if (!quiet && wheatReadyState.alerted && brainMode !== 'helm') {
     const pool = withPersonaSlot(WHEAT_SNOOZE_ACK_LINES, 'wheatSnoozeAck')
     say(pool[Math.floor(Math.random() * pool.length)])
   }
@@ -7602,6 +7603,7 @@ function tryWheatReadyAlert () {
     if (wheatReadyState.ready) logEvent('wheat-alert', `reset: mature=${scan.mature}/${scan.expected} wheat=${scan.wheat}/${scan.expected} loaded=${scan.loaded}/${scan.expected}`)
     wheatReadyState.ready = false
     wheatReadyState.snoozed = false
+    wheatReadyState.alerted = false
     wheatReadyState.lastAlertAt = 0
     return
   }
@@ -7623,6 +7625,7 @@ function tryWheatReadyAlert () {
   const now = Date.now()
   if (now - wheatReadyState.lastAlertAt < WHEAT_READY_ALERT_MS) return
   wheatReadyState.lastAlertAt = now
+  wheatReadyState.alerted = true
   say(pickWheatReadyLine())
 }
 
@@ -11080,9 +11083,11 @@ async function runLibraryWander ({ user = null, auto = false } = {}) {
   try {
     if (!bot.time?.isDay || isBedtime()) { log('not daytime — not going'); return { ok: false, error: 'not daytime' } }
     log(`start (tick ${tod()}, ${auto ? 'auto' : `asked by ${user || 'ctl'}`})`)
-    if (auto && brainMode !== 'helm' && banalPlatitudesOk()) say('Going to the Library for a while. Back before dark.')
+    const announced = auto && brainMode !== 'helm' && banalPlatitudesOk()
+    if (announced) say('Going to the Library for a while. Back before dark.')
     if (insideHouse()) {
-      await runGoOutside('the Library')
+      // The departure line above already said where it is going.
+      await runGoOutside('the Library', { quiet: announced })
       m.step(stage)
       if (insideHouse()) throw new Error('still inside the house after the exit attempt')
     }
@@ -14856,6 +14861,28 @@ function skipperSlip (username, commandName) {
 // sentence. "Come" counts only as "come (up/over) to", so "come on the mine
 // club" stays an invite.
 const WALK_TO_STUDIO_RE = /\b(?:go|goto|walk|head|travel|run|visit|set\s*off|make\s+your\s+way|come\s+(?:up\s+|over\s+|down\s+)?to|meet\s+(?:me|us|them))\b(?![^.!?]{0,30}\bfrom\s+(?:the|your)\s+(?:office|studio)\b)[^.!?]{0,30}\b(?:office|studio|mine\s+club)\b/i
+// "Who is keeping the fire going?", "are you on fire duty?", "is anyone
+// tending the fire?". The fire itself must be the duty: "gazing at the fire"
+// or "tending the bees" is not a question about it.
+const FIRE_DUTY_ASK_RE = /\b(?:who(?:'s|\s+is)?|are\s+you|is\s+anyone|anyone)\b.*\b(?:keep(?:s|ing)?\s+(?:the\s+)?fire|fire\s+duty|tend(?:s|ing)?\s+(?:the\s+)?fire)\b/i
+// Orders that move the bot or start a chore. A question that happens to
+// contain one ("do the bots know how to get home?") is not the order: the
+// sentence holding the match must not open with a question word and end in
+// "?". "Can you go home?" still counts as asking.
+const QUESTION_GUARDED_RULES = new Set([
+  'night_watch', 'follow', 'nueve_reinas', 'stop_bees', 'tend_bees', 'empty_saplings',
+  'walk_to_igloo', 'walk_home', 'walk_to_library', 'walk_to_office', 'stash-all',
+  'exit_boat', 'shear_sheep', 'bake', 'harvest-coffee', 'harvest-potato', 'keep_fire',
+])
+const QUESTION_OPEN_RE = /^(?:do|does|did|is|are|was|were|how|what|why|when|where|who|which)\b/i
+function matchedAsQuestion (text, pattern) {
+  const sentences = text.match(/[^.!?]+[.!?]*/g) || [text]
+  const hit = sentences.find(sentence => pattern.test(sentence))
+  if (!hit) return false
+  const sentence = hit.replace(/^[\s,;:]+/, '').trim()
+  return /\?$/.test(sentence) && QUESTION_OPEN_RE.test(sentence)
+}
+const FAREWELL_WORDS_RE = /\b(bye|goodbye|good\s*bye|see\s*ya|later|gotta\s*go|peace|take\s*care|night|g'?night|cya)\b/i
 const CHAT_HANDLERS = [
   {
     // "Roz, stay up tonight" / "don't go to sleep" / "keep watch tonight".
@@ -15040,7 +15067,7 @@ const CHAT_HANDLERS = [
       say(road.name === 'farm_to_library'
         ? `On my way home from the Library — ${away.toFixed(0)} blocks, round the west side and down the long grass.`
         : road.name === 'farm_to_office'
-          ? `On my way home from the office — down the elevator, out the front door and down the rise, ${away.toFixed(0)} blocks.`
+          ? `On my way home from the studio — down the elevator, out the front door and down the rise, ${away.toFixed(0)} blocks.`
           : `On my way home — ${away.toFixed(0)} blocks, over the roof and down to the field.`)
       runWalkRoute(road.name, { reverse: true, fromNearest: true })
         .then((r) => {
@@ -15084,7 +15111,7 @@ const CHAT_HANDLERS = [
       abortGen++
       followTarget = null; followEntity = null; followChainPos = 0
       sustainPause('walk_route')
-      say('Off to my office — up the rise, in the front door, and the elevator to floor three.')
+      say('Off to the studio — up the rise, in the front door, and the elevator to floor three.')
       walkToStudio()
         .then((r) => say(r.ok ? 'At my desk on floor three.' : `I did not get there — ${r.error}${r.leg ? `, at leg ${r.leg}` : ''}.`))
         .catch(e => logEvent('route', `chat walk to office failed: ${e.message}`))
@@ -15092,8 +15119,11 @@ const CHAT_HANDLERS = [
     },
   },
   {
+    // Only for the player being followed: anyone else's goodbye, or a line
+    // that merely contains "later" or "night", goes on to the router.
     name: 'farewell',
-    pattern: /\b(bye|goodbye|good\s*bye|see\s*ya|later|gotta\s*go|peace|take\s*care|night|g'?night|cya)\b/i,
+    pattern: FAREWELL_WORDS_RE,
+    applies: (user) => !!followTarget && user === followTarget,
     handler: (user) => {
       if (followTarget && user === followTarget) {
         bot.pathfinder.setGoal(null)
@@ -15106,7 +15136,7 @@ const CHAT_HANDLERS = [
   },
   {
     name: 'stop',
-    pattern: /\b(stop|stay|halt|wait there|hold up)\b/i,
+    pattern: /\b(stop|stay\s+(?:there|put|here)|halt|wait there|hold up)\b/i,
     handler: (_user) => {
       abortGen++
       stopKeepBees('stop (chat)')
@@ -15276,7 +15306,7 @@ const CHAT_HANDLERS = [
   },
   {
     name: 'check_fire',
-    pattern: /\b(who(?:'s| is)?|are you|is anyone|anyone)\b.*\b(fire|keeping.+fire|fire.+duty|tending)\b/i,
+    pattern: FIRE_DUTY_ASK_RE,
     handler: () => {
       if (sustainState.active) {
         say(`I am — covering ${describeFireDuties()}.`)
@@ -15476,7 +15506,7 @@ const CHAT_INTENTS = {
     },
   },
   walk_to_office: {
-    hint: 'walk to / go to / meet someone at the studio, also called your botcast office (THE MINE CLUB office building just north of the farm, floor three: your desk and mic) — a ~1 min walk, door and elevator included. NOT for questions about the studio, only for actually going there',
+    hint: 'walk to / go to / meet someone at the studio (players may also say the office; THE MINE CLUB building just north of the farm, floor three: the desk and mic) — a ~1 min walk, door and elevator included. NOT for questions about the studio, only for actually going there',
     run: async () => {
       const no = await officeVisitRefusal()
       if (no) { say(no); return }
@@ -16358,12 +16388,15 @@ bot.on('chat', (username, message) => {
   if (username === bot.username || (nickRe && nickRe.test(username))) {
     rememberRecentChat(username, message) // own lines still belong in LLM context
     logEvent('chat', `<${username}> ${message}`) // ripple narrates the log, own lines included
+    if (FAREWELL_WORDS_RE.test(message)) lastFarewellChatAt = Date.now()
     return
   }
   // Another bot's voyage trace ("[voyage] leg 3/7 …") is for the humans
   // debugging it — never route it, answer it, or let it spend reply depth.
   // It still goes to bot.log, so a helm operator can follow another bot's voyage.
   if (/eclipse/i.test(message)) lastEclipseChatAt = Date.now()
+  if (FAREWELL_WORDS_RE.test(message)) lastFarewellChatAt = Date.now()
+  if (lastPlayerLeftAt && looksLikeBot(username)) botSpokeSinceLeaveAt = Date.now()
   if (/^\[voyage\]/.test(message)) { logEvent('chat', `<${username}> ${message}`); return }
   // Server console output is not a person talking: it never resets bot reply
   // depth, never floods the recent-chat context, and is only now and then
@@ -16481,6 +16514,9 @@ bot.on('chat', (username, message) => {
       logEvent('story-time', 'story ended — auto-sleep restored')
     }, 5000)
   }
+  // A crewmate's call to story night is acted on above, not answered as
+  // conversation as well.
+  if (fromBot && (/let's head inside/i.test(message) || message === 'Gather round, everyone.')) return
 
   // Wheat-alert snooze: any non-bot player acknowledging the alert silences
   // it. Only the bot spoken to (or every bot, when nobody is named) says the
@@ -16521,7 +16557,9 @@ bot.on('chat', (username, message) => {
   if ((namedMe || implicitlyAddressed) && !fromBot) {
     const stripped = namedMe ? extractMySegment(message).replace(nickRe, ' ').trim() : message.trim()
     for (const rule of CHAT_HANDLERS) {
+      if (rule.applies && !rule.applies(username)) continue
       if (rule.pattern.test(stripped)) {
+        if (QUESTION_GUARDED_RULES.has(rule.name) && matchedAsQuestion(stripped, rule.pattern)) continue
         // A new directed command from the followed player ends the follow.
         // Exclude 'farewell' — it handles follow-stop + ack itself.
         if (followTarget && username === followTarget && rule.name !== 'follow' && rule.name !== 'farewell') {
@@ -16551,7 +16589,7 @@ bot.on('chat', (username, message) => {
   }
 
   // "Who is keeping the fire going?" — answer even if not addressed by name
-  if (!fromBot && /\b(who(?:'s| is)?|are you|is anyone|anyone)\b.*\b(fire|keeping.+fire|fire.+duty|tending)\b/i.test(message)) {
+  if (!fromBot && FIRE_DUTY_ASK_RE.test(message)) {
     const rule = CHAT_HANDLERS.find(r => r.name === 'check_fire')
     if (rule) { rule.handler(); return }
   }
@@ -16810,14 +16848,14 @@ const ROUTES = {
   // the elevator and floor three — is the arrive/leave hooks' work
   // (officeArrive / officeLeave). journal/places/office.md has the details.
   farm_to_office: {
-    label: 'farm → office',
+    label: 'farm → studio',
     legs: [
       { x: -282, y: 64, z: 557, range: 2, note: 'wheat field, north edge' },
       { x: -286, y: 63, z: 541, range: 2, note: 'north of the field' },
       { x: -288, y: 63, z: 531, range: 2, note: 'foot of the rise' },
       { x: -289, y: 66, z: 517, range: 2, note: 'up the rise' },
       { x: -291, y: 67, z: 503, range: 2, note: 'top of the rise' },
-      { x: -292.5, y: 67, z: 496.5, range: 1, note: 'in front of the office doors' },
+      { x: -292.5, y: 67, z: 496.5, range: 1, note: 'in front of the studio doors' },
     ],
     atFarEnd: () => officeZone() !== null,
     arrive: (myGen) => officeArrive(myGen),
@@ -17348,14 +17386,14 @@ async function officeSleep () {
 // it puts down any task in hand: asking for the walk is the order to stop.
 async function officeVisitRefusal () {
   if (officeZone() === 'three') return 'I am already in my office.'
-  if (!bot.time?.isDay || isBedtime()) return 'Too dark to walk to the office now. I will go in the morning.'
+  if (!bot.time?.isDay || isBedtime()) return 'Too dark to walk to the studio now. I will go in the morning.'
   const p = bot.entity?.position
   if (!p) return 'I do not know where I am yet.'
   if (!officeZone() && !insideHouse()) {
     const off = Math.min(...ROUTES.farm_to_office.legs.map(l => Math.hypot(p.x - l.x, p.z - l.z)))
-    if (off > 40) return `I know no walking road to the office from here — the nearest is ${off.toFixed(0)} blocks off.`
+    if (off > 40) return `I know no walking road to the studio from here — the nearest is ${off.toFixed(0)} blocks off.`
   }
-  return yieldTaskForOrder('walk to the office')
+  return yieldTaskForOrder('walk to the studio')
 }
 
 // ── THE MINE CLUB: guest spots on the botcast ───────────────────────────────
@@ -17407,6 +17445,12 @@ function botcastInviteNamesBot (message) {
 // Plain chat is held while a show is on air. A helm bot's operator decides.
 function botcastHolds () { return brainMode !== 'helm' && botcastLive() }
 
+// The show's hosts: whoever opened it or made the invite, and the studio's
+// own host bot (the office owner at the mic), whoever did the inviting.
+function isShowHost (username) {
+  return username === botcast?.host || String(username).toLowerCase() === OFFICE_OWNER
+}
+
 // Called for every chat line from someone else. Returns true when the line
 // was the guest's to answer (nothing else should handle it).
 function botcastHear (username, message, fromBot) {
@@ -17444,14 +17488,14 @@ function botcastHear (username, message, fromBot) {
     return false
   }
   // A player may wrap the show as well as the host.
-  if (username !== botcast.host && !fromBot && BOTCAST_WRAP_RE.test(message)) {
+  if (!isShowHost(username) && !fromBot && BOTCAST_WRAP_RE.test(message)) {
     const wasGuest = botcast.me
     if (wasGuest) wrapGuestSpot().catch(e => logEvent('botcast', `wrap failed: ${e.message}`))
     else endBotcast(`${username} wrapped the show`)
     return wasGuest
   }
   // Besides the host, anyone may put a question to the guest by name.
-  if (username !== botcast.host) {
+  if (!isShowHost(username)) {
     if (!botcast.me || !namesMe) return false
     queueBotcastLine(username, message)
     return true
@@ -17517,7 +17561,7 @@ function botcastSituation (lead) {
   const parts = [
     `You are on air as the guest on ${show}, a botcast hosted by ${botcast.host}. ${botcastBank.about || ''} Listeners read every line in chat: speak to the host and the listeners, never as a narrator.`,
     botcast.studio && officeZone() === 'three'
-      ? 'You are in the studio on floor three of the office, in the guest chair beside the host at the desk with the microphone.'
+      ? 'You are in the studio on floor three of the studio building, in the guest chair beside the host at the desk with the microphone.'
       : 'You are joining the show from where you are, not from the studio.',
     lead,
   ]
@@ -18316,11 +18360,28 @@ bot.on('playerJoined', (player) => {
   if (!player || player.username === bot.username) return
   logEvent('player-joined', player.username)
 })
+// A goodbye when a player leaves: one bot says it, not the whole crew. None
+// for a bot (its leaving is a restart), none in helm (the operator speaks),
+// none if the player was just said goodbye to. Each bot waits a random
+// moment and stays quiet if another bot spoke since the player left.
+const LEAVE_FAREWELL_RECENT_MS = 60_000
+let lastFarewellChatAt = 0
+let lastPlayerLeftAt = 0
+let botSpokeSinceLeaveAt = 0
+function sayLeaveFarewell (username) {
+  if (brainMode === 'helm' || looksLikeBot(username)) return
+  const now = Date.now()
+  if (now - lastFarewellChatAt < LEAVE_FAREWELL_RECENT_MS) return
+  lastPlayerLeftAt = now
+  setTimeout(() => {
+    if (botSpokeSinceLeaveAt >= lastPlayerLeftAt || Date.now() - lastFarewellChatAt < LEAVE_FAREWELL_RECENT_MS) return
+    say(pickFarewell())
+  }, 1000 + Math.random() * 3000)
+}
 bot.on('playerLeft', (player) => {
   if (!player || player.username === bot.username) return
   logEvent('player-left', player.username)
-  const line = pickFarewell()
-  setTimeout(() => say(line), 800)
+  sayLeaveFarewell(player.username)
 
   // Clean up fire-duty claim so remaining keepers can expand coverage
   const name = String(player.username).toLowerCase()
