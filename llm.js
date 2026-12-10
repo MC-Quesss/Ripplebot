@@ -175,8 +175,9 @@ function stripThinking (text) {
 function sanitize (text, maxChars) {
   if (!text) return null
   let line = stripThinking(text).split('\n').map(s => s.trim()).filter(Boolean)[0] || ''
-  // 1.12.2 chat can't render emoji/pictographs — strip everything past Latin-1.
-  line = line.replace(/[Ā-￿\u{10000}-\u{10FFFF}]/gu, '')
+  // 1.12.2 chat can't render emoji/pictographs — strip everything past Latin-1
+  // except ♪ and ♫, which mark a sung line.
+  line = line.replace(/[^\x00-\xFF\u266A\u266B]/gu, '')
   line = line.replace(/^["'`]+|["'`]+$/g, '').replace(/\s+/g, ' ').trim()
   if (!line || /^PASS\b/i.test(line)) return null
   while (line.startsWith('/')) line = line.slice(1).trim() // never let the model run commands

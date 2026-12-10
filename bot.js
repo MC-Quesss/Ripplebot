@@ -1686,6 +1686,7 @@ let personaSpec = { key: PERSONA, name: null, systemPrompt: '', exemplars: [], f
 if (PERSONA !== 'default') {
   try {
     personaSpec = readPersonaSpec(PERSONA)
+    if (Number(personaSpec.singMaxChars) > 0) personaSpec.systemPrompt += singInstruction(Number(personaSpec.singMaxChars))
     console.log(`[persona] loaded '${PERSONA}' (${personaSpec.name})`)
   } catch (e) {
     console.log(`[persona] no spec for '${PERSONA}' (${e.message}) — using default voice`)
@@ -1694,27 +1695,34 @@ if (PERSONA !== 'default') {
 
 function botPersonaKey () { return PERSONA }
 
-// A persona that sings keeps its songs short: "singMaxChars" in
-// personas/<key>.json caps a reply to a request to sing. The reply is asked to
-// fit and is then cut at the last sentence break that fits.
-const SING_ASK_RE = /\bsing(ing)?\b/i
-function singCap (lines) {
+// A persona that sings ("singMaxChars" in personas/<key>.json) chooses its
+// own songs: a sung line is wrapped in ♪ at both ends, and ripple reads only
+// those lines in the persona's singing voice. Spoken lines are untouched; the
+// cap applies to the song alone, cut at the last sentence break that fits.
+const SONG_MARK_RE = /[\u266A\u266B]/
+function singInstruction (max) {
+  return `\n\nYou sometimes sing, when a moment truly calls for it or someone asks you to. ` +
+    `A sung line is only the song, wrapped in ♪ at both ends (♪ the wheat stands gold ♪), under ${max} characters: ` +
+    'one sentence, two only if both are short. Never put ♪ on a spoken line.'
+}
+function capSong (text) {
   const max = Number(personaSpec.singMaxChars) || 0
-  return max > 0 && lines.some(l => SING_ASK_RE.test(l)) ? max : 0
-}
-function singNote (max) {
-  return `You were asked to sing. Sing at most ${max} characters: one sentence, two only if both are short.`
-}
-function trimSung (text, max) {
-  if (!max || text.length <= max) return text
-  let out = ''
-  for (const s of text.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [text]) {
-    if ((out + s).trim().length > max) break
-    out += s
+  if (!max || !SONG_MARK_RE.test(text)) return text
+  const open = text.search(SONG_MARK_RE)
+  const before = text.slice(0, open).trim()
+  const rest = text.slice(open).replace(/^[\u266A\u266B\s]+/, '')
+  const close = rest.search(SONG_MARK_RE)
+  let song = (close < 0 ? rest : rest.slice(0, close)).trim()
+  if (song.length > max) {
+    let out = ''
+    for (const s of song.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [song]) {
+      if ((out + s).trim().length > max) break
+      out += s
+    }
+    if (!out.trim()) { const cut = song.slice(0, max); out = cut.includes(' ') ? cut.slice(0, cut.lastIndexOf(' ')) : cut }
+    song = out.trim()
   }
-  if (out.trim()) return out.trim()
-  const cut = text.slice(0, max)
-  return (cut.includes(' ') ? cut.slice(0, cut.lastIndexOf(' ')) : cut).trim()
+  return song ? `${before ? before + ' ' : ''}♪ ${song} ♪` : before
 }
 
 function clearControlStates () {
@@ -6538,7 +6546,7 @@ function expressiveGateOpen (kind) {
 let botcast = null
 const BOTCAST_IDLE_END_MS = 15 * 60_000
 function say (line, { onAir = false } = {}) {
-  const text = String(line ?? '').replace(/[\u0000-\u001f\u007f\u00a7]/g, ' ').replace(/\s+/g, ' ').trim()
+  const text = capSong(String(line ?? '').replace(/[\u0000-\u001f\u007f\u00a7]/g, ' ').replace(/\s+/g, ' ').trim())
   if (!text) return false
   if (text.startsWith('/')) { logEvent('say', `refused a command-like line: ${text.slice(0, 60)}`); return false }
   if (!onAir && botcastHolds()) { logEvent('botcast', `held while on air: ${text.slice(0, 80)}`); return false }
@@ -16148,12 +16156,10 @@ async function runClaudeBrainTurn (username, lines, { namedMe, fromBot }) {
   const said = lines.length === 1
     ? `just said: "${lines[0]}"`
     : `just said, over ${lines.length} quick lines:\n${lines.map(l => `"${l}"`).join('\n')}\nAnswer the whole message ONCE — do not respond line by line.`
-  const singMax = singCap(lines)
   const expressiveCtx = buildExpressiveContext(
     `<${username}> ${said}\n` +
     (namedMe ? 'This message is addressed to you.' : 'This message was said to the room.') +
-    (fromBot ? ' The speaker is another robot.' : ' The speaker is a human player.') +
-    (singMax ? `\n${singNote(singMax)}` : '')
+    (fromBot ? ' The speaker is another robot.' : ' The speaker is a human player.')
   )
   const chatHistory = buildClaudeChatHistory()
   const result = await claude.brainChat({
@@ -16172,7 +16178,7 @@ async function runClaudeBrainTurn (username, lines, { namedMe, fromBot }) {
   // Hold the chain only long enough for the REPLY to be spoken (covers the
   // 5-12s bot-reply pacing) — a long-running action (harvest, bake) must not
   // block the chat queue behind it; the task system guards action concurrency.
-  const done = executeClaudeResponse(username, lines.join(' / '), result, { namedMe, fromBot, singMax })
+  const done = executeClaudeResponse(username, lines.join(' / '), result, { namedMe, fromBot })
     .catch(e => logEvent('claude', `executeClaudeResponse error: ${e.message}`))
   await Promise.race([done, sleep(15_000)])
 }
@@ -16223,23 +16229,20 @@ async function routeChatLocal (username, message, { namedMe, fromBot, preVerdict
     const greetEmotes = ['cheer', 'wave', 'clap']
     sendEmote(greetEmotes[Math.floor(Math.random() * greetEmotes.length)])
   }
-  const singMax = singCap([message])
-  const raw = await llm.generateLine({
+  const line = await llm.generateLine({
     system: personaSpec.systemPrompt,
     exemplars: personaSpec.exemplars,
-    context: buildExpressiveContext((addressed
+    context: buildExpressiveContext(addressed
       ? `${username} just said to you: "${message}". It is conversation, addressed to you — answer them directly, one line, in your voice.`
-      : `${username} just said to the room: "${message}". Nobody addressed you, but it caught your attention and you may have something worth adding. One line, in your voice — or PASS if not.`) +
-      (singMax ? ` ${singNote(singMax)}` : '')),
+      : `${username} just said to the room: "${message}". Nobody addressed you, but it caught your attention and you may have something worth adding. One line, in your voice — or PASS if not.`),
   })
-  const line = raw && trimSung(raw, singMax)
   if (line) {
     say(line)
     logEvent('player-chat', `<${username}> ${message} -> ${line}`)
   }
 }
 
-async function executeClaudeResponse (username, message, result, { namedMe, fromBot, singMax = 0 }) {
+async function executeClaudeResponse (username, message, result, { namedMe, fromBot }) {
   const { chat, actions, emote } = result
   logEvent('claude-brain', `<${username}> ${message} -> chat=${chat ? `"${chat}"` : 'null'} actions=${JSON.stringify(actions || [])} emote=${emote || 'null'}`)
 
@@ -16253,9 +16256,9 @@ async function executeClaudeResponse (username, message, result, { namedMe, from
 
   if (chat && typeof chat === 'string') {
     let text = chat.trim()
-    text = text.replace(/[^\x00-\xFF]/g, '')
+    text = text.replace(/[^\x00-\xFF\u266A\u266B]/gu, '') // Latin-1 plus the song marks
     while (text.startsWith('/')) text = text.slice(1).trim()
-    text = trimSung(text, singMax)
+    text = capSong(text)
     if (text) {
       // Replying to a bot: pace like replyToBotTurn (≥5s) so two Claude bots
       // converse at robot-smalltalk speed, not API speed — and count the turn
