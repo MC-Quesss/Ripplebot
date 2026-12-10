@@ -14935,11 +14935,29 @@ const REPEAT_QUOTED_RE = new RegExp(String.raw`\b(?:say|repeat)${REPEAT_FILLER}\
 const REPEAT_COLON_RE = new RegExp(String.raw`\b(?:say|repeat)${REPEAT_FILLER}\s*[:—–]\s*(\S.*)$`, 'i')
 const REPEAT_AFTER_ME_RE = /\brepeat\s+after\s+me\b\s*[,:—–]?\s*(\S.*)$/i
 const REPEAT_ANY_RE = new RegExp([REPEAT_QUOTED_RE, REPEAT_COLON_RE, REPEAT_AFTER_ME_RE].map(r => r.source).join('|'), 'i')
-// The line to repeat, read from this bot's part of the message on: the
-// nickname is part of the line when the line itself says it.
+// The line to repeat, when the request is addressed to this bot. The
+// addressee is the last bot name before "say"/"repeat": in "Muse, repeat
+// after me: Private is kind", Muse is asked and Private, named only inside
+// the line, is not. With no bot named there (a followed player talking),
+// the request is this bot's. Returns null when it belongs to another bot.
 function repeatLineFrom (message) {
-  const at = nickRe ? message.search(nickRe) : -1
-  const mine = at >= 0 ? message.slice(at) : message
+  const req = REPEAT_ANY_RE.exec(message)
+  if (!req) return null
+  const before = message.slice(0, req.index)
+  const names = new Set([...KNOWN_BOT_NAMES, ...Object.keys(bot.players || {}).filter(looksLikeBot).map(n => n.toLowerCase())])
+  if (NICKNAME) names.add(NICKNAME.toLowerCase())
+  names.add(bot.username.toLowerCase())
+  let last = null
+  for (const n of names) {
+    const re = new RegExp(`(^|\\W)(${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?=$|\\W)`, 'gi')
+    let m
+    while ((m = re.exec(before))) {
+      const at = m.index + m[1].length
+      if (!last || at > last.at) last = { at, name: m[2] }
+    }
+  }
+  if (last && !(nickRe && nickRe.test(last.name))) return null
+  const mine = last ? message.slice(last.at) : message
   for (const re of [REPEAT_QUOTED_RE, REPEAT_AFTER_ME_RE, REPEAT_COLON_RE]) {
     const m = re.exec(mine)
     if (m && m[1].trim()) return m[1].trim()
@@ -14957,8 +14975,8 @@ const CHAT_HANDLERS = [
     fromBots: true,
     pattern: REPEAT_ANY_RE,
     handler: (user, _stripped, message = '') => {
-      const line = repeatLineFrom(message) || repeatLineFrom(_stripped)
-      if (!line) return
+      const line = repeatLineFrom(message)
+      if (!line) { logEvent('repeat', `not mine: <${user}> ${message.slice(0, 80)}`); return }
       if (REPEAT_ANY_RE.test(line) || /^[/.]/.test(line)) {
         logEvent('repeat', `refused <${user}>: ${line.slice(0, 80)}`)
         return
