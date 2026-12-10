@@ -1435,6 +1435,7 @@ function sleepPlaceHere () {
   return SLEEP_PLACES.find(s => Math.hypot(p.x - s.center.x, p.z - s.center.z) <= s.radius) || null
 }
 
+const MORNING_QUIET_AFTER_SPEECH_MS = 30_000
 function tryMorningExclamation () {
   if (!wasSleeping) return
   if (bot.isSleeping) return
@@ -1444,6 +1445,12 @@ function tryMorningExclamation () {
   // sustainState (user report 2026-07-07: Private said good morning right
   // after stand-down, twice). A morning greeting is perishable.
   wasSleeping = false
+  // Nor does it follow straight on from something the bot has just said, or
+  // is about to say in answer to someone: one line at a time.
+  if (Date.now() - lastSaidAt < MORNING_QUIET_AFTER_SPEECH_MS || claudeRoutePending > 0) {
+    logEvent('morning', 'morning exclamation skipped — just spoke')
+    return
+  }
   const t = bot.time || {}
   if (t.isDay && (t.timeOfDay ?? 0) < 11500 && !activeTask.name && !sustainState.active) {
     say(pickLine(withPersonaSlot(MORNING_EXCLAMATION_LINES, 'morningExclamation')))
@@ -6546,12 +6553,14 @@ function expressiveGateOpen (kind) {
 // go through sendCommand and are never held.
 let botcast = null
 const BOTCAST_IDLE_END_MS = 15 * 60_000
+let lastSaidAt = 0 // when this bot last spoke in chat
 function say (line, { onAir = false } = {}) {
   const text = capSong(String(line ?? '').replace(/[\u0000-\u001f\u007f\u00a7]/g, ' ').replace(/\s+/g, ' ').trim())
   if (!text) return false
   if (text.startsWith('/')) { logEvent('say', `refused a command-like line: ${text.slice(0, 60)}`); return false }
   if (!onAir && botcastHolds()) { logEvent('botcast', `held while on air: ${text.slice(0, 80)}`); return false }
   bot.chat(text)
+  lastSaidAt = Date.now()
   return true
 }
 function sendCommand (command) { bot.chat(command) }
@@ -7565,13 +7574,24 @@ function pickWheatReadyLine () {
   return pickAvoidingRecentPhrase(pool)
 }
 
-function snoozeWheatReadyAlerts (username = 'someone') {
+const WHEAT_ACK_RE = /\b(got it|we know|i know|i hear you|heard you|enough|ok ok|okay okay|we get it|yes we know|yeah we know)\b/i
+// Nothing left once the acknowledgment, names and filler words are gone.
+function isBareAck (message) {
+  let rest = String(message).replace(new RegExp(WHEAT_ACK_RE.source, 'gi'), ' ')
+  for (const n of KNOWN_BOT_NAMES) rest = rest.replace(new RegExp(`\\b${n.replace(/[^a-z0-9]/gi, '')}\\b`, 'gi'), ' ')
+  if (nickRe) rest = rest.replace(new RegExp(nickRe.source, 'gi'), ' ')
+  rest = rest.replace(/\b(?:ok(?:ay)?|yes|yeah|yep|sure|alright|fine|thanks?|thank\s+you|already|now)\b/gi, ' ')
+  return !rest.replace(/[^a-z0-9]+/gi, '').length
+}
+function snoozeWheatReadyAlerts (username = 'someone', { quiet = false } = {}) {
   if (!wheatReadyState.ready || wheatReadyState.snoozed) return false
   wheatReadyState.snoozed = true
   wheatReadyState.lastAlertAt = 0
-  const pool = withPersonaSlot(WHEAT_SNOOZE_ACK_LINES, 'wheatSnoozeAck')
-  say(pool[Math.floor(Math.random() * pool.length)])
-  logEvent('wheat-alert', `snoozed by ${username}`)
+  if (!quiet) {
+    const pool = withPersonaSlot(WHEAT_SNOOZE_ACK_LINES, 'wheatSnoozeAck')
+    say(pool[Math.floor(Math.random() * pool.length)])
+  }
+  logEvent('wheat-alert', `snoozed by ${username}${quiet ? ' (said to another bot — silently)' : ''}`)
   return true
 }
 
@@ -16462,10 +16482,15 @@ bot.on('chat', (username, message) => {
     }, 5000)
   }
 
-  // Wheat-alert snooze: any non-bot player acknowledging the alert silences it.
-  if (!fromBot && wheatReadyState.ready && !wheatReadyState.snoozed &&
-      /\b(got it|we know|i know|i hear you|heard you|enough|ok ok|okay okay|we get it|yes we know|yeah we know)\b/i.test(message)) {
-    snoozeWheatReadyAlerts(username)
+  // Wheat-alert snooze: any non-bot player acknowledging the alert silences
+  // it. Only the bot spoken to (or every bot, when nobody is named) says the
+  // snooze line, and a bare acknowledgment gets that line alone: the
+  // conversation router does not answer it a second time.
+  if (!fromBot && wheatReadyState.ready && !wheatReadyState.snoozed && WHEAT_ACK_RE.test(message)) {
+    const namesMe = !!(nickRe && nickRe.test(message))
+    const quiet = !namesMe && botcastInviteNamesBot(message)
+    snoozeWheatReadyAlerts(username, { quiet })
+    if (quiet || isBareAck(message)) return
   }
 
   // THE MINE CLUB: an invite puts the show on air; the guest answers the host.
