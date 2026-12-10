@@ -1694,6 +1694,29 @@ if (PERSONA !== 'default') {
 
 function botPersonaKey () { return PERSONA }
 
+// A persona that sings keeps its songs short: "singMaxChars" in
+// personas/<key>.json caps a reply to a request to sing. The reply is asked to
+// fit and is then cut at the last sentence break that fits.
+const SING_ASK_RE = /\bsing(ing)?\b/i
+function singCap (lines) {
+  const max = Number(personaSpec.singMaxChars) || 0
+  return max > 0 && lines.some(l => SING_ASK_RE.test(l)) ? max : 0
+}
+function singNote (max) {
+  return `You were asked to sing. Sing at most ${max} characters: one sentence, two only if both are short.`
+}
+function trimSung (text, max) {
+  if (!max || text.length <= max) return text
+  let out = ''
+  for (const s of text.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [text]) {
+    if ((out + s).trim().length > max) break
+    out += s
+  }
+  if (out.trim()) return out.trim()
+  const cut = text.slice(0, max)
+  return (cut.includes(' ') ? cut.slice(0, cut.lastIndexOf(' ')) : cut).trim()
+}
+
 function clearControlStates () {
   ;['forward', 'back', 'left', 'right', 'jump', 'sprint'].forEach(s => bot.setControlState(s, false))
   if (PERSONA !== 'private') bot.setControlState('sneak', false)
@@ -13795,6 +13818,11 @@ function startNowPlaying (recordName, { mine = false } = {}) {
   nowPlayingEndsAt = Date.now() + (recordInfo(recordName).durationSec || 180) * 1000
   nowPlayingEndNoticed = false
   nowPlayingMine = mine
+  // Another bot put this bot's duty disc on again: the song is theirs now,
+  // and so is putting the disc back. This bot leaves it playing.
+  if (!mine && recordDuty && recordDuty.record === recordName) {
+    closeRecordDuty('another bot put the same disc on again; it is theirs to put back')
+  }
   if (mine) {
     if (recordDuty && recordDuty.record !== recordName) logEvent('jukebox', `record duty for ${recordDuty.record} replaced (missing: ${!!recordDuty.missing})`)
     recordDuty = { record: recordName, endsAt: nowPlayingEndsAt }
@@ -16120,10 +16148,12 @@ async function runClaudeBrainTurn (username, lines, { namedMe, fromBot }) {
   const said = lines.length === 1
     ? `just said: "${lines[0]}"`
     : `just said, over ${lines.length} quick lines:\n${lines.map(l => `"${l}"`).join('\n')}\nAnswer the whole message ONCE — do not respond line by line.`
+  const singMax = singCap(lines)
   const expressiveCtx = buildExpressiveContext(
     `<${username}> ${said}\n` +
     (namedMe ? 'This message is addressed to you.' : 'This message was said to the room.') +
-    (fromBot ? ' The speaker is another robot.' : ' The speaker is a human player.')
+    (fromBot ? ' The speaker is another robot.' : ' The speaker is a human player.') +
+    (singMax ? `\n${singNote(singMax)}` : '')
   )
   const chatHistory = buildClaudeChatHistory()
   const result = await claude.brainChat({
@@ -16142,7 +16172,7 @@ async function runClaudeBrainTurn (username, lines, { namedMe, fromBot }) {
   // Hold the chain only long enough for the REPLY to be spoken (covers the
   // 5-12s bot-reply pacing) — a long-running action (harvest, bake) must not
   // block the chat queue behind it; the task system guards action concurrency.
-  const done = executeClaudeResponse(username, lines.join(' / '), result, { namedMe, fromBot })
+  const done = executeClaudeResponse(username, lines.join(' / '), result, { namedMe, fromBot, singMax })
     .catch(e => logEvent('claude', `executeClaudeResponse error: ${e.message}`))
   await Promise.race([done, sleep(15_000)])
 }
@@ -16193,20 +16223,23 @@ async function routeChatLocal (username, message, { namedMe, fromBot, preVerdict
     const greetEmotes = ['cheer', 'wave', 'clap']
     sendEmote(greetEmotes[Math.floor(Math.random() * greetEmotes.length)])
   }
-  const line = await llm.generateLine({
+  const singMax = singCap([message])
+  const raw = await llm.generateLine({
     system: personaSpec.systemPrompt,
     exemplars: personaSpec.exemplars,
-    context: buildExpressiveContext(addressed
+    context: buildExpressiveContext((addressed
       ? `${username} just said to you: "${message}". It is conversation, addressed to you — answer them directly, one line, in your voice.`
-      : `${username} just said to the room: "${message}". Nobody addressed you, but it caught your attention and you may have something worth adding. One line, in your voice — or PASS if not.`),
+      : `${username} just said to the room: "${message}". Nobody addressed you, but it caught your attention and you may have something worth adding. One line, in your voice — or PASS if not.`) +
+      (singMax ? ` ${singNote(singMax)}` : '')),
   })
+  const line = raw && trimSung(raw, singMax)
   if (line) {
     say(line)
     logEvent('player-chat', `<${username}> ${message} -> ${line}`)
   }
 }
 
-async function executeClaudeResponse (username, message, result, { namedMe, fromBot }) {
+async function executeClaudeResponse (username, message, result, { namedMe, fromBot, singMax = 0 }) {
   const { chat, actions, emote } = result
   logEvent('claude-brain', `<${username}> ${message} -> chat=${chat ? `"${chat}"` : 'null'} actions=${JSON.stringify(actions || [])} emote=${emote || 'null'}`)
 
@@ -16222,6 +16255,7 @@ async function executeClaudeResponse (username, message, result, { namedMe, from
     let text = chat.trim()
     text = text.replace(/[^\x00-\xFF]/g, '')
     while (text.startsWith('/')) text = text.slice(1).trim()
+    text = trimSung(text, singMax)
     if (text) {
       // Replying to a bot: pace like replyToBotTurn (≥5s) so two Claude bots
       // converse at robot-smalltalk speed, not API speed — and count the turn
@@ -16292,6 +16326,7 @@ bot.on('chat', (username, message) => {
   // itself and replies to itself in a loop.
   if (username === bot.username || (nickRe && nickRe.test(username))) {
     rememberRecentChat(username, message) // own lines still belong in LLM context
+    logEvent('chat', `<${username}> ${message}`) // ripple narrates the log, own lines included
     return
   }
   // Another bot's voyage trace ("[voyage] leg 3/7 …") is for the humans

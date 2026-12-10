@@ -21,3 +21,6 @@ data/heath.json
 
 # Whose disc is in the jukebox (per-bot runtime state)
 data/now-playing.json
+
+# Personal Voice helper, built from tools/pvsay.swift by ripple
+tools/pvsay

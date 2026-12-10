@@ -1,4 +1,4 @@
 {
   "ABBYO": "Samantha (English (US))",
-  "Quesss": "Ralph"
+  "Quesss": { "voice": "Quesss", "speed": 0.9 }
 }
