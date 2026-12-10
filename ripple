@@ -531,6 +531,18 @@ function loadPersonalVoices () {
   else if (fs.existsSync(PVSAY)) list()
 }
 if (CAN_SAY) loadPersonalVoices()
+// Piper voices (local neural text-to-speech) are named "piper:<voice>", or
+// "piper:<voice>@1.3" to raise the pitch (same pace), and
+// spoken by tools/piper-say from tools/piper/, which tools/piper-setup
+// installs on this machine only. A Mac without them falls back to the next
+// voice in the list (a voice setting may be a list: first installed wins).
+const PIPER_SAY = path.join(__dirname, 'tools', 'piper-say')
+const PIPER_VOICES = (() => {
+  try {
+    if (!fs.existsSync(path.join(__dirname, 'tools', 'piper', '.venv', 'bin', 'python'))) return new Set()
+    return new Set(fs.readdirSync(path.join(__dirname, 'tools', 'piper', 'voices')).filter(f => f.endsWith('.onnx')).map(f => `piper:${f.slice(0, -5)}`))
+  } catch { return new Set() }
+})()
 const CREW_VOICES = { roz: 'Moira', muse: 'Sandy (English (UK))', private: 'Superstar' }
 const VOICE_POOL = ['Karen', 'Tessa', 'Flo (English (US))', 'Eddy (English (UK))', 'Shelley (English (UK))', 'Rocko (English (US))', 'Grandma (English (UK))']
 const NARRATE_QUEUE_MAX = 6 // a burst longer than this drops its oldest lines
@@ -561,6 +573,11 @@ const PERSONA_VOICES = (() => {
 // word ("Moira"); the installed list uses either form depending on the voice.
 function installedVoice (want) {
   if (!want) return null
+  if (Array.isArray(want)) {
+    for (const w of want) { const v = installedVoice(w); if (v) return v }
+    return null
+  }
+  if (/^piper:/i.test(want)) return PIPER_VOICES.has(want.split('@')[0]) ? want : null
   if (VOICES.has(want)) return want
   for (const v of PERSONAL_VOICES) if (v.toLowerCase() === want.toLowerCase()) return v
   const base = want.split(' (')[0]
@@ -569,12 +586,13 @@ function installedVoice (want) {
 }
 // Players' voices, by in-game name: data/voices.json, e.g. { "ABBYO": "Moira" },
 // or { "ABBYO": { "voice": "Moira", "speed": 0.9 } } to slow (<1) or speed up a voice.
+// A voice may be a list, first installed wins: ["piper:en_US-amy-medium", "Samantha"].
 const PLAYER_SPEEDS = {}
 const PLAYER_VOICES = (() => {
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'voices.json'), 'utf8'))
     return Object.fromEntries(Object.entries(raw).map(([k, v]) => {
-      if (v && typeof v === 'object') {
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
         if (Number(v.speed) > 0) PLAYER_SPEEDS[k.toLowerCase()] = Number(v.speed)
         v = v.voice
       }
@@ -638,7 +656,10 @@ function narrateNext () {
   const line = pronounce(!NARRATE_NAMES || name === narr.lastSpeaker ? text : `${name}: ${text}`)
   narr.lastSpeaker = name
   const speed = PLAYER_SPEEDS[name.toLowerCase()]
-  narr.proc = PERSONAL_VOICES.has(voice)
+  const [piperName, piperPitch] = String(voice).split('@')
+  narr.proc = PIPER_VOICES.has(piperName)
+    ? spawn(PIPER_SAY, [piperName.slice(6), speed ? String(1 / speed) : '', line, piperPitch || ''], { stdio: 'ignore' })
+    : PERSONAL_VOICES.has(voice)
     ? spawn(PVSAY, ['-v', voice, ...(speed ? ['-s', String(speed)] : []), line], { stdio: 'ignore' })
     : spawn('say', [...(voice && voice !== SYSTEM_VOICE ? ['-v', voice] : []), ...(speed ? ['-r', String(Math.round(SAY_WPM * speed))] : []), line], { stdio: 'ignore' })
   const done = () => { narr.proc = null; narrateNext() }

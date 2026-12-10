@@ -24,3 +24,5 @@ data/now-playing.json
 
 # Personal Voice helper, built from tools/pvsay.swift by ripple
 tools/pvsay
+# Piper text-to-speech for ripple, installed by tools/piper-setup
+tools/piper/

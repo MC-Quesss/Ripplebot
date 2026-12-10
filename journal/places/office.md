@@ -161,6 +161,10 @@ Fixes after the show (uncommitted):
 
 **Dad as guest (day 61457).** Quesss came up to floor three and was the first player guest; ABBYO listened. Roz opened with the west jingle and the on-air line. They talked about the places in Oceanside that bring joy, the riverboat home, and an old adventure in the Twilight Forest and its first boss. Roz was asked how its decoys are told apart; she said she had only the mod's name, not its code, and gave her belief with that caveat. Private still chimed in (old code, needs the restart for the open-show hold). At dusk the show wrapped, but Muse and Private had come up and taken **both office beds**, so Roz stayed up indoors on floor three until a player slept and the night skipped. Open: visiting bots should leave the office beds to the host.
 
+**Next show (planned 2026-12-10, waiting for Quesss's go):** [[mine-club-ice-road-1324]], Episode 1324 of Arctic Ice Road Bee Keepers, with Muse and Private as guests.
+
+**Piper voices (2026-12-10):** on a machine with `tools/piper-setup` run, ripple reads Roz in Piper's Cori (English), Private in Lessac pitched up 1.3×, ABBYO in Amy and Namamom in Kristin. Muse keeps Sandy and the Good News singing voice. Without Piper, each falls back to the Mac voice listed below.
+
 **Listening:** `./ripple --narrate`, or press **n** in ripple, reads each new chat line aloud with the macOS `say` command. Roz speaks as Moira, Muse as Sandy (UK), breaking into song in Good News on lines with ♪ and now and then otherwise, and Private as Superstar. ABBYO is Samantha (US) and Quesss is Ralph (`data/voices.json`); other players get a voice picked from a small pool by their name. Names are not read aloud, since each speaker has their own voice; `--say-names` reads the name when the speaker changes. Fire-duty codes and voyage traces are skipped, and a burst of more than 6 lines drops its oldest.
 
 Related: [[house]], [[coffee-field]], [[yaw-convention]].
