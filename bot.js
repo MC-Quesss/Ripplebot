@@ -1547,6 +1547,7 @@ function startAutoSleep () {
     tryStashEggs()
     tryLibraryWander()
     tryLibraryReturn()
+    tryBotcastBooking()
     tryBeeFoodRun()
     tryCollectBake()
     tryRestockSupplies()
@@ -6640,7 +6641,7 @@ const KNOWN_PLACES = [
   { name: 'the igloo', x: -325, y: 65, z: 796 },
   { name: 'the Library (fireplace and bookshelves; east door on its east side)', x: -345, y: 65, z: 500 },
   { name: 'the office building (THE MINE CLUB; two doors on its south side, the elevator inside the lobby)', x: -293, y: 67, z: 493 },
-  { name: 'your botcast office, floor three of the office building (your desk with the lever mic, the two jingle buttons, a bed)', x: -295, y: 80, z: 486 },
+  { name: 'the studio, your botcast office on floor three of the office building (your desk with the lever mic, the two jingle buttons, a bed)', x: -295, y: 80, z: 486 },
 ]
 function compassFrom (dx, dz) {
   const names = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest']
@@ -6671,7 +6672,7 @@ function describeWhereabouts () {
     ? 'inside the Library, upstairs among the bookshelves, about 90 blocks northwest of the farmhouse; the way home is down the stairs and out the east door'
     : 'inside the Library, on the ground floor (the fireplace is on the south wall), about 90 blocks northwest of the farmhouse; the way home is out the east door'
   const oz = officeZone()
-  if (oz === 'three') return 'in your botcast office on floor three of the office building (THE MINE CLUB): your desk with the lever mic, the two jingle buttons and a bed; the way home is the elevator down, out the front door and south down the rise'
+  if (oz === 'three') return 'in the studio, your botcast office on floor three of the office building (THE MINE CLUB): your desk with the lever mic, the two jingle buttons and a bed; the way home is the elevator down, out the front door and south down the rise'
   if (oz === 'lobby') return 'in the lobby of the office building (THE MINE CLUB), north of the farm; your office is on floor three, up the elevator'
   if (distanceFromHome() > HOME_RADIUS) {
     const near = knownPlacesFromHere()[0]
@@ -11181,6 +11182,7 @@ async function tryLibraryWander () {
   if (taskBusy() || goInsideBusy || autoSleepBusy || penTraversalBusy || coffeeAutoBusy) return
   if (foodSafetyBusy || restockBusy || beeState.inRound || reinasState.inRound) return
   if (rpsCurrentRival || followTarget || storyTimeActive) return
+  if (botcastLive() || botcastBooking) return // due on the show
   if (!bot.entity || !bot.world || bot.isSleeping || bot.vehicle || bot.currentWindow) return
   const t = bot.time
   if (!t?.isDay || t.thunder) return
@@ -11197,6 +11199,7 @@ async function tryLibraryWander () {
 // mode, and not while someone is leading her (follow).
 async function tryLibraryReturn () {
   if (brainMode === 'helm' || !insideLibrary()) return
+  if (botcastBooking || (botcastLive() && botcast.me)) return // due at the studio, not at home
   if (taskBusy() || goInsideBusy || autoSleepBusy || penTraversalBusy || coffeeAutoBusy) return
   if (foodSafetyBusy || restockBusy || beeState.inRound || reinasState.inRound) return
   if (rpsCurrentRival || followTarget || storyTimeActive) return
@@ -14828,6 +14831,11 @@ function skipperSlip (username, commandName) {
 // (movement, farm chores, questions, banter) routes through the LLM. Safety
 // commands (stop, stand down) live here so they can never be hostage to
 // inference latency or a downed local LLM.
+// A walk to the studio (the office building's floor three; "office" and
+// "studio" are the same place): a movement verb, then the place in the same
+// sentence. "Come" counts only as "come (up/over) to", so "come on the mine
+// club" stays an invite.
+const WALK_TO_STUDIO_RE = /\b(?:go|goto|walk|head|travel|run|visit|set\s*off|make\s+your\s+way|come\s+(?:up\s+|over\s+|down\s+)?to|meet\s+(?:me|us|them))\b(?![^.!?]{0,30}\bfrom\s+(?:the|your)\s+(?:office|studio)\b)[^.!?]{0,30}\b(?:office|studio|mine\s+club)\b/i
 const CHAT_HANDLERS = [
   {
     // "Roz, stay up tonight" / "don't go to sleep" / "keep watch tonight".
@@ -15044,12 +15052,12 @@ const CHAT_HANDLERS = [
     },
   },
   {
-    // "Roz, go to your office" / "head up to the office" / "walk to the
-    // botcast office". Needs a movement verb, so talk about the office sends
-    // nobody anywhere; "from the office" is a trip home. Ends at the desk on
-    // floor three.
+    // "Roz, go to your office" / "head up to the studio" / "meet us at the
+    // studio". Needs a movement verb, so talk about the studio sends nobody
+    // anywhere; "from the studio" is a trip home. Ends at the desk on floor
+    // three.
     name: 'walk_to_office',
-    pattern: /\b(?:go|goto|walk|head|travel|run|visit|set\s*off|make\s+your\s+way)\b(?![^.!?]{0,30}\bfrom\s+(?:the|your)\s+office\b)[^.!?]{0,30}\b(?:office|botcast\s+studio|mine\s+club)\b/i,
+    pattern: WALK_TO_STUDIO_RE,
     handler: async (user) => {
       const no = await officeVisitRefusal()
       if (no) { say(no); return }
@@ -15057,7 +15065,7 @@ const CHAT_HANDLERS = [
       followTarget = null; followEntity = null; followChainPos = 0
       sustainPause('walk_route')
       say('Off to my office — up the rise, in the front door, and the elevator to floor three.')
-      runWalkRoute('farm_to_office', { fromNearest: true })
+      walkToStudio()
         .then((r) => say(r.ok ? 'At my desk on floor three.' : `I did not get there — ${r.error}${r.leg ? `, at leg ${r.leg}` : ''}.`))
         .catch(e => logEvent('route', `chat walk to office failed: ${e.message}`))
         .finally(() => sustainResume('walk_route ended'))
@@ -15448,13 +15456,13 @@ const CHAT_INTENTS = {
     },
   },
   walk_to_office: {
-    hint: 'walk to / go to your botcast office (THE MINE CLUB office building just north of the farm, floor three: your desk and mic) — a ~1 min walk, door and elevator included. NOT for questions about the office, only for actually going there',
+    hint: 'walk to / go to / meet someone at the studio, also called your botcast office (THE MINE CLUB office building just north of the farm, floor three: your desk and mic) — a ~1 min walk, door and elevator included. NOT for questions about the studio, only for actually going there',
     run: async () => {
       const no = await officeVisitRefusal()
       if (no) { say(no); return }
       abortGen++
       followTarget = null; followEntity = null; followChainPos = 0
-      return runWalkRoute('farm_to_office', { fromNearest: true })
+      return walkToStudio()
     },
   },
   harvest_potatoes: {
@@ -16790,6 +16798,42 @@ const ROUTES = {
     arrive: (myGen) => officeArrive(myGen),
     leave: (myGen) => officeLeave(myGen),
   },
+  // The Library ↔ the studio, direct: from the gravel outside the Library's
+  // east door, east along the flat at z ~504, north-east at x ~-310, and up
+  // the rise to the studio doors. Walked both ways, ~7 s each. Starting
+  // inside the Library, the exit-first rule takes the bot out by the east
+  // door before the first leg.
+  library_to_office: {
+    label: 'Library → studio',
+    legs: [
+      { x: -328, y: 65, z: 503.5, range: 2, note: 'gravel east of the Library patio' },
+      { x: -320, y: 64, z: 504.5, range: 2, note: 'east along the flat' },
+      { x: -310, y: 64, z: 503, range: 2, note: 'bending north-east' },
+      { x: -304, y: 65, z: 500.5, range: 2, note: 'foot of the rise' },
+      { x: -298, y: 67, z: 497.5, range: 2, note: 'up onto the studio terrace' },
+      { x: -292.5, y: 67, z: 496.5, range: 1, note: 'in front of the studio doors' },
+    ],
+    atFarEnd: () => officeZone() !== null,
+    arrive: (myGen) => officeArrive(myGen),
+    leave: (myGen) => officeLeave(myGen),
+  },
+}
+
+// The road to the studio from here: the Library road from inside the Library
+// or near its east door, the farm road from anywhere else. A bot that is the
+// show's guest, on air or booked, takes the guest place rather than the chair.
+const LIBRARY_ROAD_NEAR = 20
+async function walkToStudio () {
+  const p = bot.entity?.position
+  const fromLibrary = libraryZone() !== null ||
+    (p && Math.hypot(p.x - ROUTES.library_to_office.legs[0].x, p.z - ROUTES.library_to_office.legs[0].z) <= LIBRARY_ROAD_NEAR)
+  const seat = officeSeat
+  if (botcastBooking || botcast?.me) officeSeat = 'guest'
+  try {
+    return await runWalkRoute(fromLibrary ? 'library_to_office' : 'farm_to_office', { fromNearest: true })
+  } finally {
+    officeSeat = seat
+  }
 }
 
 // ── The Library: front steps, lobby and stairs ───────────────────────────
@@ -17308,6 +17352,14 @@ const BOTCAST_INVITE_RE = /\b(?:guest|join\s+(?:me|us)|come\s+on(?:\s+air)?|be\s
 const BOTCAST_WRAP_RE = /\b(?:that(?:'?s|\s+is)\s+a\s+wrap|end\s+of\s+(?:the\s+)?(?:show|botcast|episode)|we(?:'?re|\s+are)\s+off\s+(?:the\s+)?air|thank(?:s|\s+you)?\b[^.!?]{0,40}\bfor\s+(?:being|coming)\s+(?:on\s+(?:the\s+)?(?:show|botcast|mine\s+club)|(?:our|my|the)\s+guest))/i
 // A show opening with a player as guest (or no guest): every bot listens.
 const BOTCAST_OPEN_RE = /\b(?:welcome\s+(?:back\s+)?to\s+(?:the\s+)?(?:mine\s+club|botcast)|we(?:'?re|\s+are)\s+(?:on\s+(?:the\s+)?air|live)\b|(?:the\s+)?(?:botcast|mine\s+club)\s+is\s+(?:on\s+(?:the\s+)?air|live))/i
+// An invite for later ("in the morning", "tomorrow") books the guest instead
+// of putting the show on air: nobody goes on air or holds their chat. The
+// booked guest walks to the studio at first light, waits there for the host,
+// and goes on air when the host invites it or opens the show.
+const BOTCAST_LATER_RE = /\b(?:in\s+the\s+morning|tomorrow|at\s+(?:dawn|daybreak|sunrise|first\s+light)|first\s+thing|later\s+today|tonight)\b/i
+const BOTCAST_BOOKING_MS = 45 * 60_000      // a booking nobody takes up lapses
+const BOTCAST_BOOKING_WAIT_MS = 10 * 60_000 // in the studio, how long to wait for the host
+let botcastBooking = null // { host, madeAt, arrivedAt, tries }
 const BOTCAST_TOPIC_ASK_RE = /\b(?:topic|story|vignette|tell\s+(?:us|me|the\s+listeners)|what'?s\s+on\s+your\s+mind|anything\s+(?:else|new)|pick\s+something|next\s+segment)\b/i
 
 function botcastLive () {
@@ -17335,6 +17387,9 @@ function botcastHolds () { return brainMode !== 'helm' && botcastLive() }
 function botcastHear (username, message, fromBot) {
   const namesMe = !!(nickRe && nickRe.test(message))
   const canGuest = brainMode !== 'helm'
+  // The guest (on air or booked) takes "meet us at the studio" as meant for
+  // it even unnamed: it is the one the show is waiting for.
+  if (!fromBot && canGuest && !namesMe && WALK_TO_STUDIO_RE.test(message)) callGuestToStudio()
   // Orders by name (stop, stand down, follow, walk to the office or home)
   // always reach the reflex tier, on air or not.
   if (namesMe && !fromBot && !BOTCAST_INVITE_RE.test(message)) {
@@ -17342,10 +17397,18 @@ function botcastHear (username, message, fromBot) {
     if (CHAT_HANDLERS.some(r => BOTCAST_ORDER_REFLEXES.has(r.name) && r.pattern.test(stripped))) return false
   }
   if (!botcastLive()) {
+    if (BOTCAST_INVITE_RE.test(message) && botcastInviteNamesBot(message) && BOTCAST_LATER_RE.test(message)) {
+      if (namesMe && canGuest) {
+        botcastBooking = { host: username, madeAt: Date.now(), arrivedAt: 0, tries: 0 }
+        logEvent('botcast', `booked as ${username}'s guest for later — to the studio at first light`)
+      }
+      return false // the router answers it as ordinary conversation
+    }
     if (BOTCAST_OPEN_RE.test(message) && !(BOTCAST_INVITE_RE.test(message) && botcastInviteNamesBot(message))) {
       const now = Date.now()
       botcast = { host: username, me: false, studio: false, startedAt: now, lastHostAt: now, topicId: null, usedTopics: new Set(), turns: 0, pending: [], timer: null }
       logEvent('botcast', `on air: ${username} opened the show`)
+      if (botcastBooking && canGuest) { startGuestSpot(message); return true }
       return false
     }
     if (!BOTCAST_INVITE_RE.test(message) || !botcastInviteNamesBot(message)) return false
@@ -17476,6 +17539,7 @@ async function botcastGuestReply (lines) {
 
 function startGuestSpot (message) {
   botcast.me = true
+  botcastBooking = null
   logEvent('botcast', `guest spot with ${botcast.host}`)
   botcastGuestLine(botcastSituation(
     `${botcast.host} has just invited you on air as the guest. They said: "${message}". Say hello to the host and the listeners in one warm line, in your own voice, and say you are glad to be on the show.`
@@ -17484,9 +17548,12 @@ function startGuestSpot (message) {
 }
 
 // By daylight, from anywhere the office road reaches: to the guest chair.
+function studioWalkDaylight () {
+  return !!bot.time?.isDay && !isBedtime() && (bot.time?.timeOfDay ?? 0) < 11000
+}
 async function goToStudioAsGuest () {
-  const t = bot.time?.timeOfDay ?? 0
-  if (!bot.time?.isDay || isBedtime() || t >= 11000) { logEvent('botcast', 'joining from here — too late in the day to walk to the studio'); return }
+  if (botcast) botcast.studioTried = true
+  if (!studioWalkDaylight()) { logEvent('botcast', 'joining from here — too late in the day to walk to the studio'); return }
   if (officeZone() === 'three') { botcast.studio = true; return }
   const no = await officeVisitRefusal()
   if (no) { logEvent('botcast', `joining from here — ${no}`); return }
@@ -17498,7 +17565,7 @@ async function goToStudioAsGuest () {
     // A stall at the doors gets one more try: the route backs out to the
     // front and takes the door again.
     for (let attempt = 1; attempt <= 2; attempt++) {
-      const r = await runWalkRoute('farm_to_office', { fromNearest: true })
+      const r = await walkToStudio()
       if (r.ok) { logEvent('botcast', `in the guest place at ${posStr(bot.entity.position)}`); break }
       logEvent('botcast', `did not reach the studio (try ${attempt}): ${r.error}`)
       if (!botcast?.me || attempt === 2 || !bot.time?.isDay) break
@@ -17521,6 +17588,60 @@ async function wrapGuestSpot () {
     .then(r => logEvent('botcast', r.ok ? 'home from the studio' : `did not get home from the studio: ${r.error}`))
     .catch(e => logEvent('botcast', `walk home failed: ${e.message}`))
     .finally(() => sustainResume('botcast over'))
+}
+
+function callGuestToStudio () {
+  if (officeZone() === 'three' || !studioWalkDaylight()) return
+  if (botcastLive() && botcast.me && !botcast.studio) {
+    logEvent('botcast', 'called to the studio')
+    goToStudioAsGuest().catch(e => logEvent('botcast', `could not get to the studio: ${e.message}`))
+  } else if (!botcastLive() && botcastBooking && !botcastBookingBusy) {
+    logEvent('botcast', 'called to the studio for the booking')
+    botcastBooking.tries = 0
+    walkToStudioForBooking(botcastBooking).catch(e => logEvent('botcast', `could not get to the studio: ${e.message}`))
+  }
+}
+
+// Runs every few seconds. A guest who went on air in the dark walks to the
+// studio once it is light; a booked guest walks there at first light and
+// waits for the host; a booking nobody takes up lapses.
+let botcastBookingBusy = false
+async function tryBotcastBooking () {
+  if (brainMode === 'helm' || botcastBookingBusy || !bot.entity || bot.isSleeping) return
+  if (botcastLive()) {
+    if (botcast.me && !botcast.studio && !botcast.studioTried && studioWalkDaylight() && !taskBusy()) {
+      goToStudioAsGuest().catch(e => logEvent('botcast', `could not get to the studio: ${e.message}`))
+    }
+    return
+  }
+  const b = botcastBooking
+  if (!b) return
+  const now = Date.now()
+  if (now - b.madeAt > BOTCAST_BOOKING_MS || (b.arrivedAt && now - b.arrivedAt > BOTCAST_BOOKING_WAIT_MS)) {
+    botcastBooking = null
+    logEvent('botcast', `booking with ${b.host} lapsed — the show never started`)
+    sustainResume('botcast booking lapsed')
+    return
+  }
+  if (b.arrivedAt || b.tries >= 2 || !studioWalkDaylight() || taskBusy()) return
+  await walkToStudioForBooking(b)
+}
+async function walkToStudioForBooking (b) {
+  if (officeZone() === 'three') { b.arrivedAt = Date.now(); logEvent('botcast', `in the studio, waiting for ${b.host}`); return }
+  botcastBookingBusy = true
+  b.tries++
+  try {
+    const no = await officeVisitRefusal()
+    if (no) { logEvent('botcast', `booked, but not walking to the studio — ${no}`); return }
+    sustainPause('botcast booking')
+    officeSeat = 'guest'
+    const r = await walkToStudio()
+    if (r.ok && botcastBooking === b) { b.arrivedAt = Date.now(); logEvent('botcast', `in the guest place, waiting for ${b.host}`) }
+    else if (!r.ok) logEvent('botcast', `did not reach the studio for the booking (try ${b.tries}): ${r.error}`)
+  } finally {
+    officeSeat = 'host'
+    botcastBookingBusy = false
+  }
 }
 
 // The walking road home from here: the one with a leg nearest to us.
@@ -18457,7 +18578,7 @@ registerCommand('botcast', (args) => {
     endBotcast('ended over ctl')
     if (wasGuest) sustainResume('botcast over')
   }
-  if (!botcastLive()) return { ok: true, onAir: false, topics: (botcastBank.topics || []).length }
+  if (!botcastLive()) return { ok: true, onAir: false, topics: (botcastBank.topics || []).length, booking: botcastBooking && { host: botcastBooking.host, ageSec: Math.round((Date.now() - botcastBooking.madeAt) / 1000), inStudio: !!botcastBooking.arrivedAt } }
   return { ok: true, onAir: true, host: botcast.host, guest: botcast.me, studio: botcast.studio, topic: botcast.topicId, turns: botcast.turns, idleSec: Math.round((Date.now() - botcast.lastHostAt) / 1000), holds: botcastHolds() }
 })
 
