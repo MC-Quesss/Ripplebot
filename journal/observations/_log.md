@@ -11,6 +11,13 @@ Reverse-chronological. Raw observations land here first; canonical facts get pro
 
 ## Recent sessions
 
+## 2026-12-10 — helm relaunch at the bee cabin; stock voices; "say this exactly" reflex (day 61560)
+
+- Start (21:18Z): bee cabin (-404.5, 66, 240.5), HP 20, food 20, deaths 0, day 61560 tick 93, full moon. The keeper had been running at shutdown, so `keep_bees` was resumed. Eclipse day 61550 passed while offline; next is 61586.
+- Ripple voices are all stock Mac voices now, so ripple runs on any computer: Quesss moved from his Personal Voice to `Eddy (English (US))` in `data/voices.json` (full name; a bare "Eddy" can match a non-English Eddy first).
+- Asked through Roz, Private would not say a line word for word. Cause: with no person online, the claude-private brain hands chat to the local model, which is off in that mode, so the line is dropped; and the reflex tier ignored bot speakers entirely. Fix (bot.js, uncommitted): a `repeat_line` reflex, first in `CHAT_HANDLERS`, marked `fromBots` so other bots may use it. It answers "say this line exactly: …", 'say "…"' and "repeat after me: …", says the line verbatim, and refuses lines that are themselves repeat requests, server commands (`/`) or dot-codes. Muse and Private need a restart to get it.
+- The wheat-ready alert kept repeating with only bots online. Now it stays quiet unless a person is online and active (`humanPlayersOnline()`: not a bot, and has moved or chatted in the last 5 minutes); it resumes on its usual cadence once someone is back. Same restart needed.
+
 ## 2026-12-09 — helm relaunch at the bee cross, sailed home on request (day 61422–61423)
 
 - Start: (-403, 66, 240), HP 20, food 20, deaths 0, day 61422 tick 2220. Keeper resumed (it was running at shutdown); 2 rounds, all queens alive, every house re-queened wintry on round 1.

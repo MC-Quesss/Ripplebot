@@ -7656,6 +7656,10 @@ function tryWheatReadyAlert () {
 
   if (wheatReadyState.snoozed) return
   if (brainMode === 'helm') return // operator speaks for Roz in helm mode; ready state still tracked + logged
+  // The alert is for people. With only bots (or people away from the keys)
+  // online, nobody is there to harvest on it, so it stays quiet; it speaks
+  // once a person is back, on its usual cadence.
+  if (!humanPlayersOnline()) return
   // On fire duty the loop harvests the wheat itself, so offering to harvest it
   // is noise (2026-10-09: Muse kept asking while already on duty).
   if (sustainState.active || /harvest/.test(activeTask.name || '')) return
@@ -14923,7 +14927,45 @@ function matchedAsQuestion (text, pattern) {
   return /\?$/.test(sentence) && QUESTION_OPEN_RE.test(sentence)
 }
 const FAREWELL_WORDS_RE = /\b(bye|goodbye|good\s*bye|see\s*ya|later|gotta\s*go|peace|take\s*care|night|g'?night|cya)\b/i
+// "Private, say this line exactly: hello there" / "repeat after me: hello" /
+// 'say "hello there"'. The words between "say" and the line are limited to
+// this list, so "say hi to Muse: she asked" is not a request to repeat.
+const REPEAT_FILLER = String.raw`(?:\s+(?:this|that|these|the|following|line|lines|words?|phrase|sentence|exactly|verbatim|word\s+for\s+word|back|it|out\s+loud|aloud|for\s+me|please)){0,6}`
+const REPEAT_QUOTED_RE = new RegExp(String.raw`\b(?:say|repeat)${REPEAT_FILLER}\s*[:—–]?\s*["“]([^"”]+)["”]`, 'i')
+const REPEAT_COLON_RE = new RegExp(String.raw`\b(?:say|repeat)${REPEAT_FILLER}\s*[:—–]\s*(\S.*)$`, 'i')
+const REPEAT_AFTER_ME_RE = /\brepeat\s+after\s+me\b\s*[,:—–]?\s*(\S.*)$/i
+const REPEAT_ANY_RE = new RegExp([REPEAT_QUOTED_RE, REPEAT_COLON_RE, REPEAT_AFTER_ME_RE].map(r => r.source).join('|'), 'i')
+// The line to repeat, read from this bot's part of the message on: the
+// nickname is part of the line when the line itself says it.
+function repeatLineFrom (message) {
+  const at = nickRe ? message.search(nickRe) : -1
+  const mine = at >= 0 ? message.slice(at) : message
+  for (const re of [REPEAT_QUOTED_RE, REPEAT_AFTER_ME_RE, REPEAT_COLON_RE]) {
+    const m = re.exec(mine)
+    if (m && m[1].trim()) return m[1].trim()
+  }
+  return null
+}
 const CHAT_HANDLERS = [
+  {
+    // Say a line word for word. First in the list, so the line's own words
+    // ("stop", "follow me") never fire another command. Other bots may ask
+    // too: a bot relaying a player's request is how one bot gets another to
+    // speak when no person is online to ask. A line that is itself a repeat
+    // request, a server command, or a fire-duty code is refused.
+    name: 'repeat_line',
+    fromBots: true,
+    pattern: REPEAT_ANY_RE,
+    handler: (user, _stripped, message = '') => {
+      const line = repeatLineFrom(message) || repeatLineFrom(_stripped)
+      if (!line) return
+      if (REPEAT_ANY_RE.test(line) || /^[/.]/.test(line)) {
+        logEvent('repeat', `refused <${user}>: ${line.slice(0, 80)}`)
+        return
+      }
+      say(line)
+    },
+  },
   {
     // "Roz, stay up tonight" / "don't go to sleep" / "keep watch tonight".
     // Ahead of farewell and stop, whose patterns catch "night" and "stay".
@@ -16594,9 +16636,11 @@ bot.on('chat', (username, message) => {
   // When following a player, anything they say is implicitly addressed to us.
   const namedMe = !!(nickRe && nickRe.test(message))
   const implicitlyAddressed = !fromBot && followTarget && username === followTarget
-  if ((namedMe || implicitlyAddressed) && !fromBot) {
+  // Another bot may use only the rules marked fromBots.
+  if (namedMe || implicitlyAddressed) {
     const stripped = namedMe ? extractMySegment(message).replace(nickRe, ' ').trim() : message.trim()
     for (const rule of CHAT_HANDLERS) {
+      if (fromBot && !rule.fromBots) continue
       if (rule.applies && !rule.applies(username)) continue
       if (rule.pattern.test(stripped)) {
         if (QUESTION_GUARDED_RULES.has(rule.name) && matchedAsQuestion(stripped, rule.pattern)) continue
@@ -16612,11 +16656,11 @@ bot.on('chat', (username, message) => {
           sendEmote('wave')
           say(pickGreeting(username))
           setTimeout(() => {
-            try { rule.handler(username, stripped) } catch (e) { logEvent('chat-error', `${rule.name}: ${e.message}`) }
+            try { rule.handler(username, stripped, message) } catch (e) { logEvent('chat-error', `${rule.name}: ${e.message}`) }
           }, 1000)
         } else {
           skipperSlip(username, rule.name)
-          try { rule.handler(username, stripped) } catch (e) { logEvent('chat-error', `${rule.name}: ${e.message}`) }
+          try { rule.handler(username, stripped, message) } catch (e) { logEvent('chat-error', `${rule.name}: ${e.message}`) }
         }
         logEvent('chat-handled', `${rule.name} <- <${username}> ${message}`)
         return
@@ -16625,7 +16669,7 @@ bot.on('chat', (username, message) => {
     // Unhandled mentions surface in bot.log only. Player chat is never
     // persisted to its own file or the journal:
     // the journal is the bots' experience, not a chat record.
-    logEvent('mention', `<${username}> ${message}`)
+    if (!fromBot) logEvent('mention', `<${username}> ${message}`)
   }
 
   // "Who is keeping the fire going?" — answer even if not addressed by name
