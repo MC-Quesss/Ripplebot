@@ -1324,6 +1324,11 @@ async function beeCabinEnter () {
 // Exit = the entry reversed (verified live 2026-10-01): from inside the door,
 // face due south, down the lip, out to the outside point.
 async function beeCabinExit () {
+  const was = beeCabinTraversalBusy
+  beeCabinTraversalBusy = true
+  try { await beeCabinExitSteps() } finally { beeCabinTraversalBusy = was }
+}
+async function beeCabinExitSteps () {
   await pathTo(BEE_CABIN_DOOR_IN, 0, 6000).catch(() => false)
   await bot.look(Math.PI, 0, true)
   await walkUntilAxis({ axis: 'z', target: BEE_CABIN_OUTSIDE_DOOR.z, direction: 'gte', maxMs: 4000, maintainYaw: Math.PI })
@@ -3009,35 +3014,15 @@ async function faceNearestPlayer () {
 }
 
 async function pathTo (pt, range = 1, waitMs = 15000) {
-  // Cabin exit-first rule: the bedroom has invisible modded walls — the ONLY
-  // way out is the corridor. If the bot is inside and the target is outside,
-  // exit via the corridor before the pathfinder tries to route through walls.
-  if (!cabinTraversalBusy && insideCabinBedroom() &&
-      !(pt.x >= -130 && pt.x <= -120 && pt.z >= 320 && pt.z <= 328)) {
-    cabinTraversalBusy = true
-    try { await cabinExitBedroom() } finally { cabinTraversalBusy = false }
-  }
+  // Exit-first: a bot inside any place with one way in and out leaves by
+  // that way before walking anywhere outside it (ENCLOSED_PLACES).
+  await leaveEnclosedPlacesFor(pt)
   // Gangplank rule: on and off the Bleu de Paris only by the
   // gangplank corridor, like the cabin bedroom.
   if (!gangplankBusy) {
     const targetAboard = bleuContainsXZ(pt.x, pt.z)
     if (onBleu() && !targetAboard) await gangplankLeave()
     else if (!onBleu() && targetAboard) await gangplankBoard()
-  }
-  // Pen exit-first rule: the pathfinder cannot route
-  // through the pen gate, so a bot in the pen heading anywhere OUTSIDE the
-  // pen must run the safe exit procedure before anything else — field duties,
-  // hopper runs, RPS meet spots, all of it. penTraversalBusy guards
-  // recursion (runGoOutOfPen itself paths outward while still in bounds).
-  if (!penTraversalBusy && inPen() && !penContainsXZ(pt.x, pt.z)) {
-    await runLeavePen()
-  }
-  // Library exit-first rule: the pathfinder cannot route out of the Library
-  // (the stairs and the east door defeat it), so a bot inside heading
-  // anywhere outside walks out by the door procedure first.
-  if (!libraryTraversalBusy && insideLibrary() && !libraryContainsXZ(pt.x, pt.z)) {
-    libraryTraversalBusy = true
-    try { await libraryExitFirst() } finally { libraryTraversalBusy = false }
   }
   const startGen = abortGen
   let tx = pt.x, tz = pt.z
@@ -11942,7 +11927,7 @@ async function faceYaw (targetYaw, { maxAttempts = 4, tolerance = 0.25 } = {}) {
 // reach orientation, yaw didn't converge, etc.) so the wrapper can retry.
 // On damage or death, throws with a message containing "damage" or "died"
 // so the wrapper can refuse to retry.
-async function runGoOutsideOnce (activity, { skipTimeCheck = false } = {}) {
+async function runGoOutsideOnce (activity, { skipTimeCheck = false, quiet = false } = {}) {
   if (!insideHouse()) { say("I'm already outside."); return }
   if (!skipTimeCheck) {
     const t = bot.time || {}
@@ -11953,7 +11938,7 @@ async function runGoOutsideOnce (activity, { skipTimeCheck = false } = {}) {
   }
   const act = activity || 'stuff'
   const itself = act === 'potatoes' || act === 'sheep' ? 'themselves' : 'itself'
-  if (banalPlatitudesOk()) say(pickLine(withPersonaSlot(GO_OUTSIDE_LINES, 'goOutside'), { activity: act, itself }))
+  if (!quiet && banalPlatitudesOk()) say(pickLine(withPersonaSlot(GO_OUTSIDE_LINES, 'goOutside'), { activity: act, itself }))
   const startDeaths = deathCount
   // Suppress lookAt for the whole traversal — a background yaw change mid-walk
   // is what drove the bot east into the furnace on prior runs.
@@ -12250,11 +12235,16 @@ async function resetToHouseSide (target /* HOUSE_CENTER or OUTSIDE_ORIENTATION *
 }
 
 // Wrap runGoOutsideOnce with one retry on graceful failure.
-async function runGoOutside (activity, { skipTimeCheck = false } = {}) {
+async function runGoOutside (activity, opts = {}) {
+  if (houseTraversalBusy) return runGoOutsideSteps(activity, opts)
+  houseTraversalBusy = true
+  try { return await runGoOutsideSteps(activity, opts) } finally { houseTraversalBusy = false }
+}
+async function runGoOutsideSteps (activity, { skipTimeCheck = false, quiet = false } = {}) {
   const startHP = bot.health ?? 20
   const startDeaths = deathCount
   try {
-    await runGoOutsideOnce(activity, { skipTimeCheck })
+    await runGoOutsideOnce(activity, { skipTimeCheck, quiet })
     return
   } catch (err) {
     const hpDelta = startHP - (bot.health ?? 20)
@@ -12270,7 +12260,7 @@ async function runGoOutside (activity, { skipTimeCheck = false } = {}) {
     // Reset to the inside pad before retry — runGoOutsideOnce starts from
     // HOUSE_CENTER, and we may be stranded in the door jamb after the snag.
     await resetToHouseSide(HOUSE_CENTER)
-    await runGoOutsideOnce(activity, { skipTimeCheck })
+    await runGoOutsideOnce(activity, { skipTimeCheck, quiet })
   }
 }
 
@@ -15366,6 +15356,9 @@ const ORDER_INTENTS = new Set([
   'stash_wheat', 'unjam_hopper', 'stash_unknown', 'stash_junk', 'deposit_items', 'stash_eggs',
   'go_outside', 'go_inside', 'enter_pen', 'leave_pen', 'shear_sheep', 'go_to_bee_cabin', 'look_in_chest',
 ])
+// Intents that run only when the speaker named this bot: a hint or a line to
+// someone else never sends it off on fire duty or up to the office.
+const NAMED_ONLY_INTENTS = new Set(['keep_fire', 'walk_to_office'])
 // Resolves true when the order may go ahead; otherwise says why and resolves false.
 async function clearWayForOrder (intentName) {
   if (!ORDER_INTENTS.has(intentName)) return true
@@ -16173,8 +16166,8 @@ async function routeChatLocal (username, message, { namedMe, fromBot, preVerdict
     if (fromBot) return
     const intent = CHAT_INTENTS[verdict.intent]
     if (!intent) return
-    if (verdict.intent === 'keep_fire' && !namedMe) {
-      logEvent('chat-intent', `rejected keep_fire — bot was not addressed by name`)
+    if (NAMED_ONLY_INTENTS.has(verdict.intent) && !namedMe) {
+      logEvent('chat-intent', `rejected ${verdict.intent} — bot was not addressed by name`)
       return
     }
     if (followTarget && username === followTarget && verdict.intent !== 'follow') {
@@ -16266,8 +16259,8 @@ async function executeClaudeResponse (username, message, result, { namedMe, from
         say(`Sorry, not unless ${llm.addressName('ABBYO')} says it's ok.`)
         continue
       }
-      if (cmd.action === 'keep_fire' && !namedMe) {
-        logEvent('claude-brain', `rejected keep_fire — bot was not addressed by name`)
+      if (NAMED_ONLY_INTENTS.has(cmd.action) && !namedMe) {
+        logEvent('claude-brain', `rejected ${cmd.action} — bot was not addressed by name`)
         continue
       }
       if (followTarget && username === followTarget && cmd.action !== 'follow') {
@@ -16913,6 +16906,11 @@ const OFFICE = {
   bedApproach: { x: -292, y: 80, z: 487 },
 }
 const OFFICE_BEDS = [{ x: -292, y: 80, z: 488 }, { x: -291, y: 80, z: 488 }]
+// The office is Roz's. A visiting bot takes only the second bed, leaves the
+// first for her, and walks home before dusk when no show is on.
+const OFFICE_OWNER = 'roz'
+const officeIsMine = () => PERSONA === OFFICE_OWNER
+const OFFICE_VISITOR_HOME_TICK = 10500
 // Which chair officeArrive ends in: the host's, or the guest chair beside it.
 let officeSeat = 'host'
 
@@ -16923,6 +16921,129 @@ function officeZone () {
   if (p.y >= 66 && p.y < 72 && p.z < 490) return 'lobby'
   return null
 }
+let officeTraversalBusy = false
+function officeContainsXZ (x, z) { return x >= -301 && x <= -286 && z >= 476 && z <= 493 }
+// officeZone() for any point: 'three', 'lobby' or null (outside, or between floors).
+function officeZoneAt (pt) {
+  if (!pt || !officeContainsXZ(pt.x, pt.z)) return null
+  if (pt.y >= 78.5 && pt.y < 86) return 'three'
+  if (pt.y >= 66 && pt.y < 72 && pt.z < 490) return 'lobby'
+  return null
+}
+
+// ── Places with one way in and out ───────────────────────────────────────
+// The pathfinder cannot route through these places' walls, doors, corridors
+// or elevators. Each entry gives the test for being inside, the test for a
+// point inside, and the exit procedure. Before any walk to a point outside,
+// a bot inside leaves by that procedure first: pathTo does it itself, and
+// the pathfinder guard below does it for work that sets goals directly
+// (follow, baking, shearing, boats). The Bleu de Paris has its own two-way
+// gangplank rule in pathTo.
+let houseTraversalBusy = false
+let beeCabinTraversalBusy = false
+const ENCLOSED_PLACES = [
+  {
+    name: 'ocean cabin bedroom',
+    inside: () => insideCabinBedroom(),
+    contains: pt => pt.x >= -130 && pt.x <= -120 && pt.z >= 320 && pt.z <= 328,
+    busy: () => cabinTraversalBusy,
+    setBusy: v => { cabinTraversalBusy = v },
+    leave: () => cabinExitBedroom(),
+  },
+  {
+    name: 'sheep pen',
+    inside: () => inPen(),
+    contains: pt => penContainsXZ(pt.x, pt.z),
+    busy: () => penTraversalBusy,
+    setBusy: null, // the pen exit sets its own flag
+    leave: () => runLeavePen(),
+  },
+  {
+    name: 'Library',
+    inside: () => insideLibrary(),
+    contains: pt => libraryContainsXZ(pt.x, pt.z),
+    busy: () => libraryTraversalBusy,
+    setBusy: v => { libraryTraversalBusy = v },
+    leave: () => libraryExitFirst(),
+  },
+  {
+    name: 'office',
+    inside: () => officeZone() !== null,
+    contains: pt => officeZoneAt(pt) !== null,
+    busy: () => officeTraversalBusy,
+    setBusy: null, // officeLeave sets its own flag
+    leave: () => officeLeave(abortGen),
+  },
+  {
+    name: 'farmhouse',
+    inside: () => insideHouse(),
+    contains: pt => pt.x >= -271 && pt.x <= -264 && pt.z >= 568 && pt.z <= 575,
+    busy: () => houseTraversalBusy || goInsideBusy,
+    setBusy: v => { houseTraversalBusy = v },
+    // Out of the farmhouse only by day: at night the walk fails here and
+    // the bot stays in.
+    refusal: () => (!bot.time?.isDay || isBedtime()) ? 'night: staying in the farmhouse' : null,
+    leave: () => runGoOutside(null, { skipTimeCheck: true, quiet: true }),
+  },
+  {
+    name: 'bee cabin',
+    inside: () => insideBeeCabin(),
+    contains: pt => pt.x > -407 && pt.x < -401 && pt.z > 237 && pt.z < 242,
+    busy: () => beeCabinTraversalBusy,
+    setBusy: v => { beeCabinTraversalBusy = v },
+    leave: () => beeCabinExit(),
+  },
+]
+// The place the bot is in that a walk to pt would leave, or null.
+function enclosedPlaceLeftBy (pt) {
+  if (!pt) return null
+  return ENCLOSED_PLACES.find(pl => !pl.busy() && pl.inside() && !pl.contains(pt)) ?? null
+}
+async function leaveEnclosedPlace (place) {
+  const no = place.refusal?.()
+  if (no) throw new Error(no)
+  logEvent('exit-first', `leaving the ${place.name} by its way out`)
+  if (!place.setBusy) return place.leave()
+  place.setBusy(true)
+  try { await place.leave() } finally { place.setBusy(false) }
+}
+async function leaveEnclosedPlacesFor (pt) {
+  // A place can sit inside another (the pen's gate, the house); leave each in turn.
+  for (let i = 0; i < ENCLOSED_PLACES.length; i++) {
+    const place = enclosedPlaceLeftBy(pt)
+    if (!place) return
+    await leaveEnclosedPlace(place)
+    if (place.inside()) throw new Error(`still inside the ${place.name}`)
+  }
+}
+// The pathfinder guard: a goal set outside the place the bot is in is held
+// back while the bot leaves by the way out; the work that set the goal tries
+// again from outside. Installed once the pathfinder plugin is loaded.
+let enclosedGoalLeaving = false
+let enclosedGoalGuardInstalled = false
+function installEnclosedGoalGuard () {
+  if (enclosedGoalGuardInstalled || !bot.pathfinder) return
+  enclosedGoalGuardInstalled = true
+  const setGoal = bot.pathfinder.setGoal.bind(bot.pathfinder)
+  bot.pathfinder.setGoal = (goal, dynamic) => {
+    if (goal) {
+      const at = goal.entity?.position ?? (goal.x !== undefined ? { x: goal.x, y: goal.y ?? bot.entity?.position?.y, z: goal.z } : null)
+      const place = enclosedPlaceLeftBy(at)
+      if (place) {
+        if (!enclosedGoalLeaving) {
+          enclosedGoalLeaving = true
+          logEvent('exit-first', `a walk to ${posStr(at)} from inside the ${place.name} — leaving by its way out first`)
+          leaveEnclosedPlace(place)
+            .catch(e => { if (!place.refusal?.()) logEvent('exit-first', `could not leave the ${place.name}: ${e.message}`) })
+            .finally(() => { enclosedGoalLeaving = false })
+        }
+        return setGoal(null)
+      }
+    }
+    return setGoal(goal, dynamic)
+  }
+}
+bot.once('spawn', installEnclosedGoalGuard)
 function inOfficeElevator () {
   const p = bot.entity?.position
   return !!p && p.x >= -292 && p.x <= -289.9 && p.z >= 478.9 && p.z <= 481.95
@@ -17003,6 +17124,11 @@ const OFFICE_DOOR_GHOSTS = [OFFICE.door, { ...OFFICE.door, y: OFFICE.door.y + 1 
 
 // From in front of the doors (or the lobby) up to the desk on floor three.
 async function officeArrive (myGen) {
+  if (officeTraversalBusy) return officeArriveSteps(myGen)
+  officeTraversalBusy = true
+  try { return await officeArriveSteps(myGen) } finally { officeTraversalBusy = false }
+}
+async function officeArriveSteps (myGen) {
   if (officeZone() !== 'three') {
     if (officeZone() !== 'lobby') {
       await pathTo({ x: -293, y: 67, z: 496 }, 0, 15000)
@@ -17059,6 +17185,11 @@ async function officeLeaveDesk (myGen) {
 }
 
 async function officeLeave (myGen) {
+  if (officeTraversalBusy) return officeLeaveSteps(myGen)
+  officeTraversalBusy = true
+  try { return await officeLeaveSteps(myGen) } finally { officeTraversalBusy = false }
+}
+async function officeLeaveSteps (myGen) {
   const zone = officeZone()
   if (!zone) return
   if (zone === 'three') {
@@ -17092,7 +17223,7 @@ async function officeSleep () {
   try { await officeLeaveDesk(abortGen) } catch (e) { logEvent('office', `could not back out from the desk: ${e.message}`) }
   try { await pathTo(OFFICE.bedApproach, 1, 10000) } catch (e) { logEvent('office', `could not reach the beds: ${e.message}`) }
   let found = false
-  for (const b of OFFICE_BEDS) {
+  for (const b of (officeIsMine() ? OFFICE_BEDS : OFFICE_BEDS.slice(1))) {
     const bed = bot.blockAt(new Vec3(b.x, b.y, b.z))
     if (!bed || bed.name !== 'bed') continue
     found = true
@@ -17622,6 +17753,21 @@ setInterval(() => {
   if (!wispSweepEnabled || !rawState.spawned || bot.isSleeping) return
   sendCommand('/kill @e[type=thaumcraft:wisp]')
 }, WISP_SWEEP_MS)
+
+// A visiting bot in the office walks home before dusk, unless a show is on
+// or it is busy; past bedtime it stays indoors and takes the visitor's bed.
+let officeVisitorLeaving = false
+setInterval(() => {
+  if (officeIsMine() || officeVisitorLeaving || !rawState.spawned || bot.isSleeping) return
+  if (brainMode === 'helm' || !officeZone() || botcastLive() || taskBusy()) return
+  const t = bot.time?.timeOfDay ?? 0
+  if (t < OFFICE_VISITOR_HOME_TICK || isBedtime() || !bot.time?.isDay) return
+  officeVisitorLeaving = true
+  logEvent('office', `a visitor here at dusk (tick ${t}) — walking home`)
+  runWalkRoute('farm_to_office', { reverse: true, fromNearest: true })
+    .catch(e => logEvent('office', `walk home failed: ${e.message}`))
+    .finally(() => { officeVisitorLeaving = false })
+}, 10000)
 
 // Hostile watchdog — op kill. Every 2.5s, if hostiles are within 16 blocks,
 // vaporize them with /kill. The bots are op; no need to retreat.

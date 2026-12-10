@@ -3,7 +3,8 @@
 // Run it in a second terminal beside bot.js:   ./ripple     (q or ctrl-c quits)
 //                                single frame:  ./ripple --once
 //                    preview another persona:  ./ripple --as private  (roz, protocol, private, unikitty)
-//                  read chat aloud (macOS say):  ./ripple --narrate   (or press n to toggle)
+//                  read chat aloud (macOS say):  ./ripple --narrate   (or press n to toggle);
+//                  add --say-names to hear who is speaking
 //
 // Reads the local bot over its control socket (vitals, pack, task, bee rounds,
 // world clock) and follows bot.log for what it says and plays. The persona
@@ -515,6 +516,7 @@ const VOICES = (() => {
 const CREW_VOICES = { roz: 'Moira', muse: 'Sandy (English (UK))', private: 'Superstar' }
 const VOICE_POOL = ['Karen', 'Tessa', 'Flo (English (US))', 'Eddy (English (UK))', 'Shelley (English (UK))', 'Rocko (English (US))', 'Grandma (English (UK))']
 const NARRATE_QUEUE_MAX = 6 // a burst longer than this drops its oldest lines
+const NARRATE_NAMES = process.argv.includes('--say-names')
 const NARRATE_SKIP_NAME = /^\[?(server|console|rcon)\]?$/i
 const narr = { on: CAN_SAY && process.argv.includes('--narrate'), queue: [], proc: null, lastSpeaker: null }
 // A persona picks its own voice with a "voice" field in personas/<key>.json
@@ -586,8 +588,9 @@ function narrate (name, text) {
 function narrateNext () {
   if (narr.proc || !narr.on || !narr.queue.length) return
   const { name, text, raw } = narr.queue.shift()
-  // The speaker's name is read when the speaker changes.
-  const line = name === narr.lastSpeaker ? text : `${name}: ${text}`
+  // Each speaker has a voice of their own, so names are not read unless
+  // asked for (--say-names), and then only when the speaker changes.
+  const line = !NARRATE_NAMES || name === narr.lastSpeaker ? text : `${name}: ${text}`
   narr.lastSpeaker = name
   const voice = voiceFor(name, raw)
   narr.proc = spawn('say', voice && voice !== SYSTEM_VOICE ? ['-v', voice, line] : [line], { stdio: 'ignore' })
