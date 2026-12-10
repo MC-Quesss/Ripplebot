@@ -1478,9 +1478,12 @@ function tryEclipseAnnounce () {
   eclipseAnnouncedDay[kind] = day
   eclipseAnnouncePending = true
   const armedAt = Date.now()
+  // Anyone's eclipse line since this game day began counts as the announcement
+  // (the clock runs 20 ticks a second from tick 0 at dawn).
+  const dayBeganAt = armedAt - t * 50
   setTimeout(async () => {
     try {
-      if (lastEclipseChatAt > armedAt) { logEvent('eclipse', `${kind} announce: already said in chat`); return }
+      if (lastEclipseChatAt > dayBeganAt) { logEvent('eclipse', `${kind} announce: already said in chat`); return }
       const fact = kind === 'eve'
         ? `Tomorrow, day ${day + 1}, there is a solar eclipse at noon.`
         : `The solar eclipse is today, day ${day}, right around noon, any moment now.`
@@ -5104,18 +5107,20 @@ async function cutBirchLogs (t, ys, label) {
   }
   return cut
 }
-// The client can show air where the server still has the top log (a dig it
-// ignored, or a log the client never received). After the cut, swing once more
-// at the top spot and the one above it when they look like air: on a real air
-// block the dig is a no-op, on a hidden log it breaks it.
-async function swingAtUnseenTop (t, top) {
+// The client can show air where the server still has a log (a dig it ignored,
+// or a log the client never received), anywhere in the trunk, not just the top.
+// After the cut, swing at every spot of the column, top down, that looks like
+// air: on real air the dig is a no-op; on a hidden log the server either breaks
+// it or sends the log back, and the next ground pass cuts what came back.
+async function swingAtUnseenLogs (t, top) {
   await sleep(800)
-  for (const y of [top + 1, top]) {
+  for (let y = top + 1; y > t.soilY + 1; y--) {
     const b = bot.blockAt(new Vec3(t.trunk.x, y, t.trunk.z))
     if (b?.name !== 'air') continue
     try { await bot.dig(b) } catch (_) { /* nothing there is the common case */ }
     await sleep(250)
   }
+  await sleep(800)
 }
 async function fellBirch (t) {
   const baseY = t.soilY + 1
@@ -5131,7 +5136,14 @@ async function fellBirch (t) {
   }
   if (!(await pathTo(t.stand, 0, 15000))) return cut
   for (let pass = 0; pass < 3 && birchColumnYs(t).length; pass++) cut += await cutBirchLogs(t, column(), `ground pass ${pass + 1}`)
-  await swingAtUnseenTop(t, top)
+  // Hidden logs: sweep the whole column, cut whatever the server sends back,
+  // and sweep again until the column stays empty.
+  for (let sweep = 1; sweep <= 3; sweep++) {
+    await swingAtUnseenLogs(t, top)
+    if (!birchColumnYs(t).length) break
+    logEvent('bee-chores', `birch at ${t.trunk.x},${t.trunk.z}: hidden logs came back at y ${birchColumnYs(t).join(',')} (sweep ${sweep})`)
+    cut += await cutBirchLogs(t, column(), `hidden-log pass ${sweep}`)
+  }
   const left = birchColumnYs(t)
   if (left.length) logEvent('bee-chores', `birch at ${t.trunk.x},${t.trunk.z}: ${left.length} log(s) left standing at y ${left.join(',')}`)
   return cut
@@ -5168,13 +5180,19 @@ async function birchChores () {
   if (!ready.length && !bare.length) return null
   const logsBefore = countItem('log', BIRCH_META)
   let cut = 0
-  for (const t of ready) cut += await fellBirch(t)
-  if (cut) { await sleep(1500); await sweepBirchDrops() } // leaves go, drops fall
+  let planted = 0
+  // Each tree is finished (felled, drops gathered, sapling in) before the next.
+  for (const t of ready) {
+    const n = await fellBirch(t)
+    cut += n
+    if (n) { await sleep(1500); await sweepBirchDrops() } // leaves go, drops fall
+    // No sapling under a trunk that is still standing.
+    if (!birchColumnYs(t).length && await replantBirch(t)) planted++
+  }
   await sleep(300)
   const gained = countItem('log', BIRCH_META) - logsBefore
   if (cut && gained < cut) logEvent('bee-chores', `birch: cut ${cut} but picked up ${gained} — ${cut - gained} not collected`)
-  let planted = 0
-  for (const t of BEE_BIRCH_TREES) if (await replantBirch(t)) planted++
+  for (const t of BEE_BIRCH_TREES) if (!ready.includes(t) && await replantBirch(t)) planted++
   if (cut) { beeChores.birchHarvests++; beeChores.logsCut += cut }
   await clearHand().catch(() => {})
   return `birch: ${cut} logs cut (${gained} collected) from ${ready.length} tree${ready.length === 1 ? '' : 's'}, ${planted} replanted, ${countItem('sapling', BIRCH_META)} saplings in the pack`
@@ -7581,7 +7599,28 @@ function isBareAck (message) {
   for (const n of KNOWN_BOT_NAMES) rest = rest.replace(new RegExp(`\\b${n.replace(/[^a-z0-9]/gi, '')}\\b`, 'gi'), ' ')
   if (nickRe) rest = rest.replace(new RegExp(nickRe.source, 'gi'), ' ')
   rest = rest.replace(/\b(?:ok(?:ay)?|yes|yeah|yep|sure|alright|fine|thanks?|thank\s+you|already|now)\b/gi, ' ')
-  return !rest.replace(/[^a-z0-9]+/gi, '').length
+  // A misspelled bot name ("Msue") is still a name, not more to answer.
+  const words = rest.split(/[^a-z0-9]+/i).filter(Boolean)
+  return words.every(w => looksLikeMisspelledBotName(w))
+}
+function looksLikeMisspelledBotName (word) {
+  const w = word.toLowerCase()
+  if (w.length < 3) return false
+  return [...KNOWN_BOT_NAMES].some(n => {
+    const name = n.toLowerCase().replace(/[^a-z0-9]/g, '')
+    return name.length >= 3 && Math.abs(name.length - w.length) <= 1 && editDistance(w, name) <= 2
+  })
+}
+function editDistance (a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    }
+    prev = cur
+  }
+  return prev[b.length]
 }
 function snoozeWheatReadyAlerts (username = 'someone', { quiet = false } = {}) {
   if (!wheatReadyState.ready || wheatReadyState.snoozed) return false
@@ -14865,16 +14904,17 @@ const WALK_TO_STUDIO_RE = /\b(?:go|goto|walk|head|travel|run|visit|set\s*off|mak
 // tending the fire?". The fire itself must be the duty: "gazing at the fire"
 // or "tending the bees" is not a question about it.
 const FIRE_DUTY_ASK_RE = /\b(?:who(?:'s|\s+is)?|are\s+you|is\s+anyone|anyone)\b.*\b(?:keep(?:s|ing)?\s+(?:the\s+)?fire|fire\s+duty|tend(?:s|ing)?\s+(?:the\s+)?fire)\b/i
-// Orders that move the bot or start a chore. A question that happens to
-// contain one ("do the bots know how to get home?") is not the order: the
+// Orders that move the bot, start a chore, or stop one. A question that
+// happens to contain one ("do the bots know how to get home?", "why'd you
+// stop?") is not the order: the
 // sentence holding the match must not open with a question word and end in
 // "?". "Can you go home?" still counts as asking.
 const QUESTION_GUARDED_RULES = new Set([
   'night_watch', 'follow', 'nueve_reinas', 'stop_bees', 'tend_bees', 'empty_saplings',
   'walk_to_igloo', 'walk_home', 'walk_to_library', 'walk_to_office', 'stash-all',
-  'exit_boat', 'shear_sheep', 'bake', 'harvest-coffee', 'harvest-potato', 'keep_fire',
+  'exit_boat', 'shear_sheep', 'bake', 'harvest-coffee', 'harvest-potato', 'keep_fire', 'stop',
 ])
-const QUESTION_OPEN_RE = /^(?:do|does|did|is|are|was|were|how|what|why|when|where|who|which)\b/i
+const QUESTION_OPEN_RE = /^(?:do|does|did|is|are|was|were|how|what|why|when|where|who|which)(?:'[a-z]+)?\b/i
 function matchedAsQuestion (text, pattern) {
   const sentences = text.match(/[^.!?]+[.!?]*/g) || [text]
   const hit = sentences.find(sentence => pattern.test(sentence))
