@@ -95,3 +95,5 @@ He told me it holds everything he needs.
 I believe him. I washed ashore at the end of something too, and it became my beginning.
 
 HERE ENDS THE HOMECOMING.
+
+What came before: [[before-the-first-world|Before the First World]].

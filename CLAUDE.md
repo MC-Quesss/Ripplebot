@@ -57,7 +57,7 @@ Commands are JSON objects: `{"action":"<name>", "args":{...}}`. Key actions:
 
 ## Key Constraints
 
-- **Near-single-file architecture.** All bot logic is in `bot.js`; the extracted modules are `llm.js` (local LLM voice/classify + the shared persona-voice helpers: prompt rules, sanitize, story cleaning) and `claude.js` (Claude API brain + voice transport, which imports those helpers so the two backends can't drift).
+- **Near-single-file architecture.** All bot logic is in `bot.js`; the extracted modules are `llm.js` (local LLM voice/classify + the shared persona-voice helpers: prompt rules, sanitize, story cleaning) and `claude.js` (Claude API brain + voice transport, which imports those helpers so the two backends can't drift). `oracle.js` is The Mine Club's Oracle: read-only lookups in the installed mod jars (recipes, item names, counts, makers) for on-air footnotes.
 - **Chat requires an LLM — which one depends on `BRAIN_MODE`.** `local`/`remote`/`claude` need the bot's local LLM server reachable (in `claude` mode it prefilters and speaks the ambient voice). `claude-super`/`claude-private` never start the local model: all chat runs through the Claude API (`claude-super` also muses ambiently, gated to events-with-a-human-audience; `claude-private` is reactive-only — replies solely when addressed). The 14 named reflex commands always work with no LLM at all. See `journal/procedures/claude-brain-mode.md`.
 - **Modded 1.12.2 Forge.** Many blocks report empty names, GUIs don't fire standard mineflayer events, and protocol-level workarounds are required throughout.
 - **No combat.** The bot has no weapons/armor logic — Don't panic - hostile detection triggers a kill command to eliminate the hostile mob.

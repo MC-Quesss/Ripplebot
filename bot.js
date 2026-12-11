@@ -6671,6 +6671,7 @@ let botcast = null
 const BOTCAST_IDLE_END_MS = 15 * 60_000
 let lastSaidAt = 0 // when this bot last spoke in chat
 function say (line, { onAir = false, exact = false } = {}) {
+  noteWheatPunHeard(line)
   // exact: a line someone asked for word for word keeps its full length,
   // songs included (the song cap is for the bot's own songs).
   const clean = String(line ?? '').replace(/[\u0000-\u001f\u007f\u00a7]/g, ' ').replace(/\s+/g, ' ').trim()
@@ -6956,12 +6957,16 @@ function describeHeath () {
 
 const EXPRESSIVE_VOICE_RULE = 'Voice rule: NEVER say "task acquired", "task complete", "processing", "initiating", "commencing", "observation noted", or any robotic task-language. Speak with warmth, like a person.'
 // The crew's wheat pun. When talk turns to wheat or the field, the voice is
-// offered it, at most once per WHEAT_PUN_MS, so it stays a treat.
-const WHEAT_PUN_MS = 60 * 60_000
+// offered it, at most once per WHEAT_PUN_MS, and never within WHEAT_PUN_MS of
+// anyone in chat using it, so it stays a rare treat.
+const WHEAT_PUN_MS = 8 * 3600_000
+const WHEAT_PUN_RE = /outstanding in (?:my|our|their|his|her|your|the|its) field/i
 let wheatPunOfferedAt = 0
+let wheatPunHeardAt = 0
+function noteWheatPunHeard (message) { if (WHEAT_PUN_RE.test(String(message || ''))) wheatPunHeardAt = Date.now() }
 function wheatPunHint (text) {
   if (!/\b(?:wheat|field|harvest)\b/i.test(String(text || ''))) return null
-  if (Date.now() - wheatPunOfferedAt < WHEAT_PUN_MS) return null
+  if (Date.now() - wheatPunOfferedAt < WHEAT_PUN_MS || Date.now() - wheatPunHeardAt < WHEAT_PUN_MS) return null
   wheatPunOfferedAt = Date.now()
   return 'A crew favorite you may work in if it fits naturally (never forced, in your own words): being "outstanding in my field" (the scarecrow who won an award for being outstanding in his field).'
 }
@@ -9217,8 +9222,10 @@ async function runRpsMatch (rival, isChallenger, { forFun = false, stakes = null
       const result = rpsWinner(myThrow, rivalThrow)
       logEvent('rps', `round ${round}: ${RPS_NAMES[myThrow]} vs ${RPS_NAMES[rivalThrow]} → ${result}`)
 
+      // One voice per round: the challenger calls a tie, the round's winner
+      // calls the score, and the loser only shrugs.
       if (result === 'tie') {
-        say("It's a tie!")
+        if (isChallenger) say("It's a tie!")
         await sleep(1500)
         continue
       }
@@ -9294,7 +9301,6 @@ async function runRpsMatch (rival, isChallenger, { forFun = false, stakes = null
         say(`That's ${myWins}-${rivalWins}!`)
       } else {
         sendEmote('shrug')
-        say(`That's ${myWins}-${rivalWins}...`)
       }
       await sleep(2000)
     }
@@ -9512,6 +9518,13 @@ function trackFireCoordination (username, message) {
   if (!parsed) return
   const name = String(username || '').toLowerCase()
   const { code, num, arg } = parsed
+  if (code === 'z') {
+    // The studio's host: a show is on air. Listen until it wraps.
+    if (isSameBot(username, OFFICE_OWNER) || String(username).toLowerCase() === OFFICE_OWNER) {
+      if (!botcast) { openShow(username, ''); logEvent('botcast', `joined mid-show: ${username} is on air; listening`) }
+    }
+    return
+  }
   if (code === 'x') {
     const had = fireCrew.get(name)
     if (fireCrew.delete(name)) {
@@ -16758,6 +16771,7 @@ bot.on('chat', (username, message) => {
   rememberRecentChat(username, message)
   trackPlayerChat(username)
   const fromBot = looksLikeBot(username)
+  noteWheatPunHeard(message)
   if (fromBot) crewLineAt = Date.now()
   else humanLineAt.set(String(username).toLowerCase(), Date.now())
 
@@ -18051,6 +18065,8 @@ function openShow (host, message) {
   noteEpisodeNumber(message)
   noteOnAir(host, message)
   loadJournalPages()
+  oracleReset()
+  if (officeIsMine()) oracle.build().catch(() => {})
 }
 // resume: false when the guest still has a walk home ahead; the walk resumes
 // fire duty when it ends.
@@ -18119,6 +18135,7 @@ function botcastHear (username, message, fromBot) {
   }
   const cue = botcastCue(message)
   const ctx = { username, message, fromBot, cue, namesMe, canGuest }
+  if (botcastLive()) oracleHear(username, message).catch(() => {})
   return botcastLive() ? hearOnAir(ctx) : hearOffAir(ctx)
 }
 
@@ -18297,7 +18314,7 @@ function pickBotcastTopic (text, { allowRandom = true } = {}) {
 // no players. An episode is numbered when the host names its number with the
 // show ("welcome to episode one of The Mine Club"); unnumbered shows are beta.
 const JOURNAL_DIR = path.join(__dirname, 'journal')
-const BOTCAST_JOURNAL_DIRS = ['culture', 'engineering', 'shows', 'places', 'observations', 'stories', 'creatures', 'items', 'recipes', 'chests', 'bots']
+const BOTCAST_JOURNAL_DIRS = ['culture', 'engineering', 'shows', 'places', 'observations', 'stories', 'creatures', 'items', 'recipes', 'chests', 'bots', 'trivia']
 const BOTCAST_ARCHIVE = path.join(JOURNAL_DIR, 'shows', 'the-mine-club-episodes.md')
 const BOTCAST_JOURNAL_CHARS = 2400 // journal text per answer
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty']
@@ -18391,8 +18408,53 @@ function noteEpisodeNumber (message) {
 // The bot's own lines. The studio's owner hosts: its own open or invite puts
 // the show on air for it, and its own wrap ends it. Every bot's lines on air
 // go into the episode's transcript.
+// ── The Oracle ──
+// On a show the studio's host runs, the Oracle (oracle.js: the installed mod
+// jars, read-only) steps in with a footnote, spoken by the narrator in its own
+// voice after a chime: the host's bot posts it as "Oracle: …". It steps in
+//  - when anyone asks it ("Oracle, how do you make a pot?"),
+//  - when a line on air gets an item's recipe wrong (at most once per segment,
+//    ORACLE_GAP_MS apart),
+//  - once per show with a history note, at the first segment marker, when the
+//    show's topic names an installed mod.
+const oracle = require('./oracle')
+const ORACLE_GAP_MS = 45_000
+const ORACLE_ASK_RE = /oracle/i
+const ORACLE_LINE_RE = /^oracle:/i
+const oracleState = { lastAt: 0, segmentUsed: false, historyDone: false, busy: false }
+function oracleReset () { oracleState.segmentUsed = false; oracleState.historyDone = false }
+async function oracleSpeak (text, why) {
+  if (!text || !botcastLive()) return
+  await waitForNarration(30000)
+  if (!botcastLive()) return
+  oracleState.lastAt = Date.now()
+  logEvent('oracle', `${why}: ${text}`)
+  say(`Oracle: ${text}`, { onAir: true, exact: true })
+}
+async function oracleHear (username, message) {
+  if (!officeIsMine() || !botcastLive() || ORACLE_LINE_RE.test(message) || oracleState.busy) return
+  oracleState.busy = true
+  try {
+    if (ORACLE_ASK_RE.test(message)) {
+      const recent = (botcast?.transcript || []).slice(-8).map(l => l.replace(/^<[^>]+>\s*/, ''))
+      return await oracleSpeak(await oracle.answer(message, recent), `asked by ${username}`)
+    }
+    if (oracleState.segmentUsed || Date.now() - oracleState.lastAt < ORACLE_GAP_MS) return
+    const fix = await oracle.checkClaim(message)
+    if (fix) { oracleState.segmentUsed = true; await oracleSpeak(fix, `footnote to ${username}`) }
+  } catch (e) { logEvent('oracle', `failed: ${e.message}`) } finally { oracleState.busy = false }
+}
+async function oracleSegmentMarker () {
+  oracleState.segmentUsed = false
+  if (!officeIsMine() || !botcastLive() || oracleState.historyDone) return
+  oracleState.historyDone = true
+  const topic = [botcast?.hostTopic || '', ...(botcast?.transcript || []).slice(0, 6)].join(' ')
+  try { await oracleSpeak(await oracle.historyNote(topic), 'history note') } catch (e) { logEvent('oracle', `history failed: ${e.message}`) }
+}
+
 function botcastHearSelf (text) {
   const me = NICKNAME || bot.username
+  oracleHear(me, text).catch(() => {})
   if (!botcastLive()) {
     const cue = officeIsMine() ? botcastCue(text) : null
     if (cue === 'invite' || cue === 'open') { openShow(me, text); logEvent('botcast', 'on air: I am hosting') }
@@ -18850,6 +18912,7 @@ bot.on('blockUpdate', (oldBlock, newBlock) => {
   noteNarrated(NARRATION_JINGLE_S)
   jingleHeard.count++
   logEvent('jingle', `${which} desk button pressed${by ? ` (by ${by})` : ''}, heard from ${dist} blocks away`)
+  if (which === 'east' && botcastLive()) oracleSegmentMarker().catch(() => {})
   answerStudioSignal(which, by).catch(e => logEvent('jingle', `studio signal: ${e.message}`))
 })
 
@@ -19640,7 +19703,19 @@ function replyToBotTurn (username, message) {
 bot.on('playerJoined', (player) => {
   if (!player || player.username === bot.username) return
   logEvent('player-joined', player.username)
+  tellLateJoinerShowIsOn(player.username)
 })
+// A crewmate that (re)joins while a show is on air never heard it open, so it
+// would chatter over the broadcast. The studio's host tells it, silently, with
+// the bare code ".z" (the narrator skips dot codes): a crew bot hearing ".z"
+// from the host treats the show as on air and listens until the wrap. Sent
+// twice, since a bot just logging in may miss the first.
+function tellLateJoinerShowIsOn (username) {
+  if (!officeIsMine() || !looksLikeBot(username)) return
+  for (const ms of [3000, 9000]) {
+    setTimeout(() => { if (broadcastUnderway()) { sendCommand('/me .z'); logEvent('botcast', `told ${username} the show is on air (.z)`) } }, ms)
+  }
+}
 // A goodbye when a player leaves: one bot says it, not the whole crew. None
 // for a bot (its leaving is a restart), none in helm (the operator speaks),
 // none if the player was just said goodbye to. Each bot waits a random

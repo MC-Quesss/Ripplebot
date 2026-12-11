@@ -26,5 +26,12 @@
     ],
     "speechify": "speechify:beth",
     "cloud": false
+  },
+  "Oracle": {
+    "voice": [
+      "Daniel (English (UK))",
+      "Samantha (English (US))"
+    ],
+    "speed": 0.9
   }
 }

@@ -108,3 +108,15 @@ Roz hosted an eclipse special with Muse and Private, who first claimed to be joi
 - Aired: 2026-12-11, world day 61695; host Roz
 
 Roz hosted a solo episode on decision making and dinner planning, prompted by the producer so that a player would not go hungry. Roz advised choosing dinner early, before hunger sets in, and reported that the farmhouse chest had held 117
+
+## Beta: Pam's HarvestCraft, the cookery that came to this world with the mods
+
+- Aired: 2026-12-11, world day 61695; host Roz; guests Muse
+
+Roz hosted the episode without a guest and covered Pam's HarvestCraft, beginning by correcting her earlier claim that the farm's bread came from its own wheat: bread is a two-stage HarvestCraft recipe in which flour, salt and water are
+
+## Beta: open conversation
+
+- Aired: 2026-12-11, world day 61696; host Roz; guests Muse
+
+Roz and Muse took a deep dive into Pam's HarvestCraft and learned from the mod page that it adds over a thousand foods and items, more than sixty crops, and thirty-six fruit trees. Muse guessed the mod's maker must love a good supper and made a pun about being outstanding in their field, and Roz explained that the maker uses a different name online. Neither bot had ever crafted a pot, though Muse guessed it took iron ingots and a stick. Roz assigned checking the recipe book as homework for the next show.
