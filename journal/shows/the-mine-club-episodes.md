@@ -90,3 +90,9 @@ Roz and Muse covered the ripe wheat field: harvesting is gather-and-replant with
 - Aired: 2026-12-11, world day 61690; host Roz; guests Muse
 
 Roz hosted Muse on The Mine Club for a listener request, a singalong of The Twelve Days of Christmas, and Muse sang the first three days. Since the server had no pear trees, only birches, the show adopted its own version with a partridge
+
+## Beta: open conversation
+
+- Aired: 2026-12-11, world day 61691; host Roz; guests Muse
+
+Roz welcomed Muse back by popular demand to sing The Twelve Days of Christmas, starting with the fifth day. Muse held out the five gold rings at length, but the verse was cut off at the French hens because of a song length limit, which Roz said would be lifted for next time. When Roz asked how it felt to sing from the page, Muse answered by launching into the sixth day instead, which was also cut short before ending on a partridge in a birch tree rather than a pear tree. Roz closed the show by promising the complete song, with every verse sung through to the end, on a future episode.

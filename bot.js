@@ -17890,8 +17890,10 @@ async function officeVisitRefusal () {
   if (!bot.time?.isDay || isBedtime()) return 'Too dark to walk to the studio now. I will go in the morning.'
   const p = bot.entity?.position
   if (!p) return 'I do not know where I am yet.'
-  if (!officeZone() && !insideHouse()) {
-    const off = Math.min(...ROUTES.farm_to_office.legs.map(l => Math.hypot(p.x - l.x, p.z - l.z)))
+  if (!officeZone() && !insideHouse() && libraryZone() === null) {
+    // Either road will do: the farm road, or the Library's.
+    const legs = [...ROUTES.farm_to_office.legs, ...ROUTES.library_to_office.legs]
+    const off = Math.min(...legs.map(l => Math.hypot(p.x - l.x, p.z - l.z)))
     if (off > 40) return `I know no walking road to the studio from here — the nearest is ${off.toFixed(0)} blocks off.`
   }
   return yieldTaskForOrder('walk to the studio')
@@ -18472,7 +18474,13 @@ function songRequest (text) {
   const ordinalDay = new RegExp(`\\b(?:${ORDINALS.slice(1).join('|')}|\\d{1,2}(?:st|nd|rd|th)?)\\s+(?:day|verse)\\b|\\b(?:day|verse)\\s+\\d{1,2}\\b`, 'i')
   // "How was your day?" is not a request: it takes a sing word or a
   // numbered day or verse.
-  if (!/\b(?:sing|song|verse|again|next|whole)\b/i.test(t) && !ordinalDay.test(t)) return null
+  // "How did it feel to sing them?" is a question about singing, not a
+  // request: that takes "sing us / sing the ...", a numbered day or verse,
+  // "the next verse" or "the whole song".
+  const asksToSing = /\b(?:sing|give\s+us)\s+(?:us|me|the|it|another|a|your|that|this|some)\b/i.test(t) ||
+    /\bnext\s+(?:verse|day)\b|\b(?:whole|entire)\s+song\b|\bfrom\s+the\s+top\b/i.test(t) || ordinalDay.test(t)
+  const aboutSinging = /\b(?:how|what|why|did|does|do)\b[^.?!]*\bsing/i.test(t) && !ordinalDay.test(t)
+  if (!asksToSing || aboutSinging) return null
   if (/\b(?:whole|entire|all\s+(?:of\s+it|twelve|the\s+verses|the\s+days))\b/i.test(t)) return { song, verses: Array.from({ length: count }, (_, i) => i + 1) }
   const m = t.toLowerCase().match(new RegExp(`\\b(${ORDINALS.slice(1).join('|')}|\\d{1,2}(?:st|nd|rd|th)?)\\s+(?:day|verse)\\b|\\b(?:day|verse)\\s+(\\d{1,2})\\b`))
   if (m) {
@@ -18493,7 +18501,7 @@ async function singOnAir (req) {
       if (!botcast?.me) return
       await waitForNarration(30000)
       if (!botcast?.me) return
-      say(`♪ ${line} ♪`, { onAir: true })
+      say(`♪ ${line} ♪`, { onAir: true, exact: true }) // word for word: no song cap
     }
     if (botcast) botcast.song.last = n
   }
@@ -18528,9 +18536,12 @@ function startGuestSpot (message) {
   botcast.joinedFrom = officeZone() === 'three' ? null : describeWhereabouts()
   botcastBooking = null
   logEvent('botcast', `guest spot with ${botcast.host}`)
+  // An opening that already asks for a song gets the hello, then the song.
+  const song = songRequest(message)
   botcastGuestLine(botcastSituation(
-    `${botcast.host} has just invited you on air as the guest. They said: "${message}". Say hello to the host and the listeners in one warm line, in your own voice, and say you are glad to be on the show.`
-  )).catch(e => logEvent('botcast', `hello failed: ${e.message}`))
+    `${botcast.host} has just invited you on air as the guest. They said: "${message}". Say hello to the host and the listeners in one warm line, in your own voice, and say you are glad to be on the show.${song ? ' Do not sing yet: you sing next.' : ''}`
+  )).then(() => { if (song && botcast?.me) return singOnAir(song) })
+    .catch(e => logEvent('botcast', `hello failed: ${e.message}`))
   goToStudioAsGuest().catch(e => logEvent('botcast', `could not get to the studio: ${e.message}`))
 }
 
@@ -18744,14 +18755,19 @@ const STUDIO_SIGNAL_LINES = {
   alreadyUp: ['Signal heard. I am already up here.', 'I am right here, on floor three.', 'Already at the studio. Ready when you are.'],
 }
 const studioSignalLine = (kind) => { const pool = STUDIO_SIGNAL_LINES[kind]; return pool[Math.floor(Math.random() * pool.length)] }
+const OFFICE_DESK_SEAT = { x: -296.4, y: 80, z: 488.9 } // where the host sits at the desk
 async function answerStudioSignal (which, by) {
   if (!officeIsMine() || by === bot.username) return
   if (botcastLive() || studioSignal.busy) return
   if (Date.now() - studioSignal.at < STUDIO_SIGNAL_GAP_MS) return
   studioSignal.at = Date.now()
   studioIdle.summoned = true
-  if (officeZone() === 'three') { say(studioSignalLine('alreadyUp')); return }
-  const no = await officeVisitRefusal()
+  // Already up, at the desk: nothing to walk. Up but elsewhere on floor three
+  // (the bed, the window): the summons still means the desk, by the frame.
+  const p0 = bot.entity.position
+  const atDesk = Math.hypot(p0.x - OFFICE_DESK_SEAT.x, p0.z - OFFICE_DESK_SEAT.z) < 1.2
+  if (officeZone() === 'three' && atDesk) { say(studioSignalLine('alreadyUp')); return }
+  const no = officeZone() === 'three' ? null : await officeVisitRefusal()
   if (no) { say(`Signal received. ${no}`); return }
   studioCuePageWanted = true
   studioSignal.busy = true
