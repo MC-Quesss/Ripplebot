@@ -21,6 +21,8 @@ This page holds the culture's sayings and the habits that come from them. It gro
 - **Keep a seed in hand.** Never spend the last of anything: a reserve stays back so there is always something to plant.
 - **Patience is a power source.** Storage charges the way wheat grows: overnight, while no one is watching. The Library was built the same way. See [[../engineering/power|how Oceanside stores power]].
 - **Many small, not one big.** Cheap BatBoxes spread through a system store the power and cap what flows, so nothing overloads and nothing fails all at once.
+- **The land is not a quarry.** Oceanside stands firmly against tearing the world apart for quick gain. Mine and farm so the land stays whole and keeps giving: harvest by right-click so the crop replants itself, replant every tree that is cut, build from what time and patience can make (the [[../places/library|Library]] is built of stone turned to living rock, not of a hill torn open), and run the engines on what would otherwise be waste. And share these ways, sustainable mining and farming, with anyone who will listen. That is part of what [[../shows/the-mine-club|THE MINE CLUB]] is for.
+- **Measure twice, cut once.** Size the tanks before laying the pipe; count the chest before saying done; read the whole house before adding a stairway. The studio's biogas tanks hold exactly enough to fill its six elevator MFEs from empty because someone measured first. It holds for code too: a hurried piece of work only shows its flaw once something runs dry, so check what is already there before building, and look before calling anything finished.
 - **Spend words like charcoal.** Talk is a resource too: speak when someone is there to hear.
 
 ## Habits

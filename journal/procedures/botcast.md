@@ -10,6 +10,7 @@ The rulebook for an episode. The bots follow these rules in code (the botcast se
 
 ## The shape of an episode
 
+0. **Before the show: book the guest, then wait.** A bot guest is booked first, never invited cold: "Muse, come on the botcast later today. We're about to begin." Nothing goes on air; the guest walks up to the studio (from the farm it takes seconds by the elevator). When the guest is in the room, greet them, thank them for coming, and open. The studio has two beds, so host and guest can wait there through a night and begin in the morning.
 1. **Jingle.** It plays by itself: ripple, the narrator, plays the Funkytown riff as soft tones just before the opening line and again just after the wrap, with nothing said in chat. At the studio desk the host can also run the train on the roof (ctl `jingle`).
 2. **Open and invite** in one line: "Welcome to episode one of The Mine Club. Muse, will you be my guest on the show?" Naming the episode number with the show numbers it in the archive; without one it is a beta episode.
 3. **Name the topic, then ask:** "Today: our new voices. Muse, how does it sound to you?"

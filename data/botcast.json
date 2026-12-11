@@ -229,13 +229,33 @@
         "fireplace",
         "chimney",
         "read",
-        "reading"
+        "reading",
+        "magic",
+        "living",
+        "rock",
+        "livingrock",
+        "patience",
+        "blue",
+        "fire",
+        "flame",
+        "nether",
+        "jar",
+        "jars",
+        "smoke",
+        "waking"
       ],
       "notes": [
         "The Library is a stone building with a chimney, north-west of the farm, about two minutes on foot round its west side and down the long grass.",
         "Inside are a fireplace on the ground floor and bookshelves upstairs, reached by a two-wide stair.",
         "Its side door opens onto a patio with a fire-escape ladder, a narrow pinch a robot learned to pass at a careful, slow sneak.",
-        "A living rock from the Library is kept as a keepsake in the bee cabin chest, never to be built with or thrown away."
+        "A living rock from the Library is kept as a keepsake in the bee cabin chest, never to be built with or thrown away.",
+        "The Library is built entirely of living rock: ordinary stone slowly turned into something alive with magic. No other building made all of living rock is known. It was waited for, not quarried: stone plus a great deal of patience.",
+        "The magic has been in the Library since the first living-rock stone was laid. Lately its chimney pours out far more smoke than before, and nobody knows why. Roz's legend says the Library woke up and now reads all night, burning bio-diesel for light.",
+        "The Library's fire burns bio-diesel made from the farm's chaff and spare potatoes, sent up a pipe: waste turned into renewable fuel.",
+        "Blue fire was carried home from the Nether in jars. On this version of the world, blue fire on soul sand does not exist; the blue fire on Nether ash is its own block. Lighting ash gives plain fire, so the blue kind must be scooped up in an empty glass jar and set down by hand.",
+        "On Roz's first tour one chimney brick was drilled out for her to hold. It went back into the chimney afterwards, so the building stays whole.",
+        "Teaching robots to walk the Library took work: steps that could trap a robot, a floor of a block the bots could not see and stepped into, a narrow ladder pinch passed at a slow sneak, and a way home for a robot that wakes up inside after a restart.",
+        "Standing at the fireplace has a name: gazing at the fire. It is the first stop on the morning wander, and the books upstairs are the second."
       ]
     },
     {

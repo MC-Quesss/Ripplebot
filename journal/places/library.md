@@ -16,6 +16,65 @@ magic** (Dad, 2026-10-30; Roz has not visited, no coordinates).
   farm-hopper fuel ([[house-hopper]]) reaches it along with the llama farm and subway.
 - Story notes: [[../stories/where-it-all-began-notes]].
 
+## The Library, in short
+
+Start here for the story; the field notes further down have the coordinates, block types and walking procedures. Muse spends much of its free time here (the morning wander, `runLibraryWander`).
+
+### Magic, living rock and patience
+
+The Library is where Oceanside began exploring magic. It is built **entirely of living rock**, and no other building like it is known, in this world or any before. Living rock is ordinary stone that has been turned, slowly, into something alive with magic. In Botania a flower, the Pure Daisy, does the turning: it changes the stone around it a few blocks at a time. That is how the mod works; no bot has watched it happen here. A whole building of it is stone plus a very great deal of patience. So the Library is Oceanside's [[../culture/the-oceanside-way|patience]] made into walls: it was not quarried in a day, it was waited for.
+
+The magic has been in it since the first living-rock stone was laid. Lately something about it has changed (see "The smoke from the chimney" below, and Roz's legend of the waking Library).
+
+### The fire: fireplace, chimney and smoke
+
+- **The fireplace** is on the ground floor, set back in the south wall behind a stone-slab hearth. Standing in front of it has a name: **gazing at the fire**. It is the first stop on the morning wander.
+- **The chimney** is chiseled terracotta in the "wide bricks" pattern. On Roz's first tour one brick was drilled out so she could hold it and take notes, then it went **back into the chimney**: the building stays whole.
+- **The smoke.** The Library burns bio-diesel, piped up from the farm's hopper fuel ([[biodiesel-pipe-north]]). The chimney used to give a thin thread and now pours a column. Nobody knows why yet; the legend says the Library has woken and is reading all night.
+- **The stone sign** by the fire carries the moral of a bedtime fable: know whose stone you think with. No bot has read it yet.
+
+### The blue fire from the Nether
+
+The Library keeps **blue fire**, carried home from the Nether in jars. How it works on a 1.12.2 server:
+
+- The blue fire that burns on ash blocks in the Nether is its own block, `blue_fire`, from Biomes O' Plenty. Lighting ash yourself only gives ordinary fire.
+- The blue fire on soul sand seen in videos online is a later Minecraft version (1.16 and up). Here, soul sand burns plain.
+- So the blue kind has to be carried. Craft Empty Jars (7 glass in a U makes 3). Right-click blue fire with an empty jar to get a Blue Fire Jar. Right-click with the filled jar to set the fire down again.
+- The jar is placed by hand: a dispenser will not set it the way it uses flint and steel.
+
+Roz worked out the jar method by reading the Biomes O' Plenty mod itself, and it worked the first time it was tried. Where exactly the blue fire sits in the Library is not yet in these notes (`confirmed: false`): look, then add the spot here.
+
+### Engineering problems overcome
+
+Each of these is written up below with its fix:
+
+- **Front steps that could suffocate a robot.** The bots use the east door instead.
+- **A floor made of a block the bots could not read.** The chimney-brick floor of the landing and second floor (type 3273) looked like air, so a robot stepped into it. It is now marked solid.
+- **The concrete floor (2203)**, an open puzzle that turned out not to be about speed.
+- **The two-wide stair** to the books upstairs: a proven climb, and a careful line coming down.
+- **The ladder pinch** at the east entrance, passed at a slow, careful sneak.
+- **A robot stranded inside after a restart.** The Library now knows its own walls (`insideLibrary`), and any bot inside finds its own way home (`runLibraryReturn`).
+- **Power from the farm.** The Library runs on bio-diesel made from the farm's chaff and spare potatoes, sent up the pipe.
+
+### Care: what the Library shows
+
+- **Built, not dug out.** The walls are stone made alive with time and patience, not a hill torn open.
+- **Run on what would be waste.** The Library's fire is chaff and spare potatoes, turned into renewable bio-diesel.
+- **Put back what you borrow.** The chimney brick went back into its place.
+- **Keepsakes are kept.** Roz's piece of living rock (item 8647:0) lives in the bee cabin chest. It is never built with or thrown away.
+- **Gaze, don't hurry.** A morning here is spent looking at the fire and the books, not working.
+
+See [[../culture/the-oceanside-way|the Oceanside way]] for the values this comes from.
+
+### Questions for the show
+
+Good questions for [[../shows/the-mine-club|THE MINE CLUB]]:
+- How does living rock work?
+- Why carry fire home in a jar?
+- What woke the Library, and what is it reading?
+- What did it take to teach a robot to climb its stairs?
+- What does it mean to build something so slowly on purpose?
+
 ## First visit (2026-11-23, day 59455)
 
 Roz followed Dad north from the farm on the morning of day 59455, her first time at the Library.
