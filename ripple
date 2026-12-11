@@ -676,10 +676,50 @@ function narrate (name, text) {
   while (narr.queue.length > NARRATE_QUEUE_MAX) narr.queue.shift()
   narrateNext()
 }
+// The show's jingle. A chat line that hums the Funkytown riff (THE MINE CLUB
+// opens and closes with it) plays the riff as soft tones, the note-block
+// clicks of the studio's jingle train, instead of being read out.
+const JINGLE_HUM_RE = /^[\u266A\u266B]\s*doo doo doo-doo doo/i
+const JINGLE_CLICKS = [6, 6, 4, 6, null, 1, null, 1, 6, 11, 10, 6] // null = a rest
+const JINGLE_WAV = path.join(require('os').tmpdir(), 'ripple-jingle.wav')
+function jingleWav () {
+  if (fs.existsSync(JINGLE_WAV)) return JINGLE_WAV
+  const rate = 44100, beat = 0.45, gap = 0.05
+  const samples = []
+  const rest = s => { for (let i = 0; i < Math.round(rate * s); i++) samples.push(0) }
+  rest(0.5)
+  for (const c of JINGLE_CLICKS) {
+    if (c == null) { rest(beat + gap); continue }
+    const f = 440 * 2 ** ((c - 15) / 12) // note block click 15 = A4
+    for (let i = 0; i < Math.round(rate * beat); i++) {
+      const t = i / rate
+      samples.push(0.35 * Math.sin(2 * Math.PI * f * t) * Math.min(1, t / 0.02) * Math.exp(-2.5 * t))
+    }
+    rest(gap)
+  }
+  const data = Buffer.alloc(samples.length * 2)
+  samples.forEach((v, i) => data.writeInt16LE(Math.round(v * 32767), i * 2))
+  const head = Buffer.alloc(44)
+  head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVE', 8)
+  head.write('fmt ', 12); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22)
+  head.writeUInt32LE(rate, 24); head.writeUInt32LE(rate * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34)
+  head.write('data', 36); head.writeUInt32LE(data.length, 40)
+  fs.writeFileSync(JINGLE_WAV, Buffer.concat([head, data]))
+  return JINGLE_WAV
+}
+
 function narrateNext () {
   if (narr.proc || !narr.on || !narr.queue.length) return
   const item = narr.queue.shift()
   const { name, text, raw } = item
+  if (JINGLE_HUM_RE.test(String(raw || text))) {
+    narr.lastSpeaker = name
+    try { narr.proc = spawn('afplay', [jingleWav()], { stdio: 'ignore' }) } catch { narr.proc = null; return narrateNext() }
+    const done = () => { narr.proc = null; narrateNext() }
+    narr.proc.on('exit', done)
+    narr.proc.on('error', done)
+    return
+  }
   const voice = voiceFor(name, raw, { cloud: item.cloud })
   // Each speaker has a voice of their own, so names are not read unless
   // asked for (--say-names), and then only when the speaker changes.

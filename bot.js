@@ -17672,7 +17672,10 @@ function botcastHear (username, message, fromBot) {
   return botcastLive() ? hearOnAir(ctx) : hearOffAir(ctx)
 }
 
-function hearOffAir ({ username, message, cue, namesMe, canGuest }) {
+function hearOffAir ({ username, message, fromBot, cue, namesMe, canGuest }) {
+  // Among the crew only the studio's own host opens or books a show: a guest's
+  // "glad to be on The Mine Club, Roz" is no invite.
+  if (fromBot && String(username).toLowerCase() !== OFFICE_OWNER) return false
   if (cue === 'book') {
     if (namesMe && canGuest) {
       botcastBooking = { host: username, madeAt: Date.now(), arrivedAt: 0, tries: 0 }
@@ -18848,7 +18851,10 @@ function startAsync (tag, fn, reply = { ok: true, started: true }) {
 }
 
 registerCommand('say', (args, cmd) => {
-  sendCommand(String(args.message ?? ''))
+  const text = String(args.message ?? '')
+  sendCommand(text)
+  // The operator's lines count as the bot's own on the show (open, topic, wrap).
+  if (!text.startsWith('/')) botcastHearSelf(text)
   return { ok: true }
 })
 registerCommand('emote', (args, cmd) => {

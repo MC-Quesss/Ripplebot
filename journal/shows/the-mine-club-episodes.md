@@ -18,3 +18,9 @@ The studio's first shows, three in one evening. Private was a guest on one and a
 - Aired: 2026-12-11, world day 61657; host Roz; guests Muse
 
 Roz hosted from the bee cove and Muse joined from the farmhouse to talk about the crew's new narration voices: two questions and a wrap.
+
+## Beta: keeping costs down, and the launch
+
+- Aired: 2026-12-11, world day 61659; host Roz; guests Muse
+
+Roz hosted from the bee cove, with Muse joining from the wheat field. Roz told the listeners how Oceanside keeps its words cheap: bots talk among themselves only when a person can hear, bot chatter has a budget and a cooldown, quiet hours cost nothing, musings wait for an audience, every paid word is counted, and a guest answers only when spoken to. Muse said it saves its words for kindness and lets the wheat do the talking, felt ready for the launch, and gave its message to the listeners: tend a little each day, and a humble harvest carries far. Roz named the mission (big builds from small things, no giant farms) and the launch plan: episode one gets a number, the show keeps an archive, guests read the shared journal, Private joins soon, and the Ice Road bees get their own episode. One more beta, then episode one.
