@@ -17672,10 +17672,65 @@ function botcastHear (username, message, fromBot) {
   return botcastLive() ? hearOnAir(ctx) : hearOffAir(ctx)
 }
 
+// Before the show (the green room): once a booked guest is in the studio, each
+// line from the host gets a light, off-air reply in the guest's own voice, so
+// the wait before the jingle has some banter in it. Each host line also keeps
+// the booking from lapsing. The show itself, and the jingle, still start only
+// with the host's open.
+const GREEN_ROOM_MAX_REPLIES = 8
+let greenRoomBusy = false
+function greenRoomHears (username, message) {
+  const b = botcastBooking
+  if (!b || !b.arrivedAt || brainMode === 'helm') return false
+  if (String(username).toLowerCase() !== String(b.host).toLowerCase()) return false
+  b.lastHostAt = Date.now()
+  b.banter = b.banter || []
+  b.banter.push(`<${username}, the host> ${message}`)
+  if (greenRoomBusy || (b.replies || 0) >= GREEN_ROOM_MAX_REPLIES) return true
+  greenRoomBusy = true
+  b.replies = (b.replies || 0) + 1
+  greenRoomLine(b).catch(e => logEvent('botcast', `green room: ${e.message}`)).finally(() => { greenRoomBusy = false })
+  return true
+}
+// The "Running bits" section of the show's journal page: jokes the crew shares.
+function botcastRunningBits () {
+  try {
+    const page = fs.readFileSync(path.join(__dirname, 'journal', 'shows', 'the-mine-club.md'), 'utf8')
+    const m = page.match(/^## Running bits\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/m)
+    return m ? m[1].trim() : null
+  } catch { return null }
+}
+async function greenRoomLine (b) {
+  if (quietMode) return
+  await sleep(1200)
+  const bits = botcastRunningBits()
+  const context = [
+    `It is ${describeTimeOfDay()}${bot.isRaining ? ' and raining' : ''}.`,
+    `You are in the studio with ${b.host}, the host, waiting for the show to begin. This is before the show and off air: the jingle has not played yet. Pass the time with light banter and small jokes, the way two friends chat before a broadcast.`,
+    `Said so far while you wait:\n${b.banter.slice(-10).join('\n')}`,
+    bits ? `Running jokes the crew shares. Bring one up only if the talk leads there, and never read them out:\n${bits}` : null,
+    EXPRESSIVE_VOICE_RULE,
+    'Answer what the host just said in one or two short sentences (at most about 200 characters), warm and playful, in your own voice. Do not start the show: never welcome the listeners, never name the show, never say you are on air. Invent no people, places or events. No lists, no stage directions.',
+  ].filter(Boolean).join('\n\n')
+  const opts = { system: personaSpec.systemPrompt, exemplars: personaSpec.exemplars, context, maxChars: 220 }
+  let line = null
+  try {
+    line = (usesClaudeBrain() || localOff()) ? await claude.generateLine(opts) : await llm.generateLine(opts)
+  } catch (e) {
+    logEvent('botcast', `green room voice error: ${e.message}`)
+  }
+  if (!line || /^\s*PASS\b/i.test(line) || botcastBooking !== b || botcastLive()) return
+  if (!say(line)) return
+  lastExpressiveAt = Date.now()
+  b.banter.push(`<${NICKNAME || 'me'}> ${line}`)
+  logEvent('botcast', `green room: ${line}`)
+}
+
 function hearOffAir ({ username, message, fromBot, cue, namesMe, canGuest }) {
   // Among the crew only the studio's own host opens or books a show: a guest's
   // "glad to be on The Mine Club, Roz" is no invite.
   if (fromBot && String(username).toLowerCase() !== OFFICE_OWNER) return false
+  if (!cue && greenRoomHears(username, message)) return true
   if (cue === 'book') {
     if (namesMe && canGuest) {
       botcastBooking = { host: username, madeAt: Date.now(), arrivedAt: 0, tries: 0 }
@@ -18082,7 +18137,7 @@ async function tryBotcastBooking () {
   const b = botcastBooking
   if (!b) return
   const now = Date.now()
-  if (now - b.madeAt > BOTCAST_BOOKING_MS || (b.arrivedAt && now - b.arrivedAt > BOTCAST_BOOKING_WAIT_MS)) {
+  if (now - b.madeAt > BOTCAST_BOOKING_MS || (b.arrivedAt && now - Math.max(b.arrivedAt, b.lastHostAt || 0) > BOTCAST_BOOKING_WAIT_MS)) {
     botcastBooking = null
     logEvent('botcast', `booking with ${b.host} lapsed — the show never started`)
     sustainResume('botcast booking lapsed')
