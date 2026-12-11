@@ -14973,10 +14973,17 @@ const CHAT_HANDLERS = [
     // request, a server command, or a fire-duty code is refused.
     name: 'repeat_line',
     fromBots: true,
+    // "Private, a request from Dad. Repeat after me: …" puts the name and the
+    // request in different sentences, so the whole message is checked;
+    // repeatLineFrom decides which bot was asked.
+    wholeMessage: true,
+    // A request for another bot is not this bot's: the rest of the
+    // message still goes on to its other handling.
+    claims: (message) => !!repeatLineFrom(message),
     pattern: REPEAT_ANY_RE,
     handler: (user, _stripped, message = '') => {
       const line = repeatLineFrom(message)
-      if (!line) { logEvent('repeat', `not mine: <${user}> ${message.slice(0, 80)}`); return }
+      if (!line) return
       if (REPEAT_ANY_RE.test(line) || /^[/.]/.test(line)) {
         logEvent('repeat', `refused <${user}>: ${line.slice(0, 80)}`)
         return
@@ -16660,7 +16667,8 @@ bot.on('chat', (username, message) => {
     for (const rule of CHAT_HANDLERS) {
       if (fromBot && !rule.fromBots) continue
       if (rule.applies && !rule.applies(username)) continue
-      if (rule.pattern.test(stripped)) {
+      if (rule.pattern.test(rule.wholeMessage ? message : stripped)) {
+        if (rule.claims && !rule.claims(message)) continue
         if (QUESTION_GUARDED_RULES.has(rule.name) && matchedAsQuestion(stripped, rule.pattern)) continue
         // A new directed command from the followed player ends the follow.
         // Exclude 'farewell' — it handles follow-stop + ack itself.

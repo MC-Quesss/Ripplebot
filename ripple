@@ -545,6 +545,9 @@ const PIPER_VOICES = (() => {
 })()
 const CREW_VOICES = { roz: 'Moira', muse: 'Sandy (English (UK))', private: 'Superstar' }
 const VOICE_POOL = ['Karen', 'Tessa', 'Flo (English (US))', 'Eddy (English (UK))', 'Shelley (English (UK))', 'Rocko (English (US))', 'Grandma (English (UK))']
+// Silence before each line: the audio device takes a moment to wake and
+// would clip the first word (tools/piper_render.py adds the same).
+const LEAD_IN_S = 0.5
 const NARRATE_QUEUE_MAX = 6 // a burst longer than this drops its oldest lines
 const NARRATE_NAMES = process.argv.includes('--say-names')
 const NARRATE_SKIP_NAME = /^\[?(server|console|rcon)\]?$/i
@@ -661,7 +664,7 @@ function narrateNext () {
     ? spawn(PIPER_SAY, [piperName.slice(6), speed ? String(1 / speed) : '', line, piperPitch || ''], { stdio: 'ignore' })
     : PERSONAL_VOICES.has(voice)
     ? spawn(PVSAY, ['-v', voice, ...(speed ? ['-s', String(speed)] : []), line], { stdio: 'ignore' })
-    : spawn('say', [...(voice && voice !== SYSTEM_VOICE ? ['-v', voice] : []), ...(speed ? ['-r', String(Math.round(SAY_WPM * speed))] : []), line], { stdio: 'ignore' })
+    : spawn('say', [...(voice && voice !== SYSTEM_VOICE ? ['-v', voice] : []), ...(speed ? ['-r', String(Math.round(SAY_WPM * speed))] : []), `[[slnc ${Math.round(LEAD_IN_S * 1000)}]] ${line}`], { stdio: 'ignore' })
   const done = () => { narr.proc = null; narrateNext() }
   narr.proc.on('exit', done)
   narr.proc.on('error', done)
