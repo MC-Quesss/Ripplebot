@@ -10,7 +10,7 @@ The rulebook for an episode. The bots follow these rules in code (the botcast se
 
 ## The shape of an episode
 
-1. **Jingle.** ctl `jingle` (Funkytown). At the studio desk it runs the train on the roof; anywhere else the host hums it in chat: ♪ Doo doo doo-doo doo... doo... doo, doo doo doo doo! ♪
+1. **Jingle.** ctl `jingle` (Funkytown), from the studio desk: it runs the train on the roof. Away from the desk there is no jingle.
 2. **Open and invite** in one line: "Welcome to episode one of The Mine Club. Muse, will you be my guest on the show?" Naming the episode number with the show numbers it in the archive; without one it is a beta episode.
 3. **Name the topic, then ask:** "Today: our new voices. Muse, how does it sound to you?"
 4. **Segments.** Talk to the listeners freely; the guest only answers when spoken to. Mark a new segment with the east button (`{"action":"jingle","args":{"which":"east"}}`, desk only).

@@ -17549,8 +17549,8 @@ async function officeVisitRefusal () {
 //    ("tomorrow", "at dawn") it books the guest instead. An opening line puts
 //    the show on air with no bot guest. A wrap ends it.
 //  • An episode opens and closes with the jingle (ctl `jingle`), before the
-//    opening line and after the wrap: from the studio desk the host runs the
-//    jingle train; anywhere else it hums the riff in chat.
+//    opening line and after the wrap: the host runs the jingle train from the
+//    studio desk. Away from the desk there is no jingle.
 //  • On air, every bot but the guest holds its plain chat and musings; /me
 //    actions and fire-duty codes still go out. A helm bot is never held.
 //  • The guest speaks when spoken to: one answer per burst of host lines that
@@ -17573,9 +17573,6 @@ const BOTCAST_BOOKING_WAIT_MS = 10 * 60_000 // in the studio, how long to wait f
 // The jingle buttons on the studio desk: west runs the train that plays the
 // show's jingle (episode open and close), east marks a segment.
 const BOTCAST_JINGLES = { west: { x: -299, y: 81, z: 488 }, east: { x: -296, y: 81, z: 488 } }
-// The west jingle is the Funkytown riff (C C B-flat C, G, G, C F E C). Away
-// from the desk the host hums it; ripple sings a line marked with notes.
-const BOTCAST_JINGLE_HUM = '\u266A Doo doo doo-doo doo... doo... doo, doo doo doo doo! \u266A'
 const BOTCAST_RE = {
   invite: /\b(?:guest|join\s+(?:me|us)|come\s+on(?:\s+air)?|be\s+on|on\s+air\s+with)\b[^.!?]{0,40}\b(?:botcast|bot\s*cast|podcast|mine\s+club|the\s+show)\b/i,
   open: /\b(?:welcome\s+(?:back\s+)?to\s+(?:the\s+)?(?:mine\s+club|botcast)|we(?:'?re|\s+are)\s+(?:on\s+(?:the\s+)?air|live)\b|(?:the\s+)?(?:botcast|mine\s+club)\s+is\s+(?:on\s+(?:the\s+)?air|live))/i,
@@ -18109,9 +18106,8 @@ async function walkToStudioForBooking (b) {
   }
 }
 
-// The host's jingle. At the studio desk it presses a button: west runs the
-// show's jingle train (open and close), east marks a segment. Anywhere else
-// the west jingle is hummed in chat; the east one needs the desk.
+// The host's jingle: press a studio desk button. West runs the show's jingle
+// train (open and close), east marks a segment.
 async function playJingle (which = 'west') {
   const p = BOTCAST_JINGLES[which]
   if (!p) return { ok: false, error: `no ${which} jingle` }
@@ -18121,10 +18117,7 @@ async function playJingle (which = 'west') {
     logEvent('botcast', `${which} jingle from the desk`)
     return { ok: true, which, how: 'button' }
   }
-  if (which !== 'west') return { ok: false, error: 'the east jingle needs the studio desk' }
-  if (!say(BOTCAST_JINGLE_HUM, { onAir: true, exact: true })) return { ok: false, error: 'could not say the hum' }
-  logEvent('botcast', 'west jingle hummed')
-  return { ok: true, which, how: 'hum' }
+  return { ok: false, error: 'the jingle needs the studio desk' }
 }
 
 // The walking road home from here: the one with a leg nearest to us.
@@ -19081,9 +19074,8 @@ registerCommand('botcast', (args) => {
   return { ok: true, onAir: true, host: botcast.host, guest: botcast.me, seat: botcast.seat, topic: botcast.topicId, hostTopic: botcast.hostTopic, turns: botcast.turns, idleSec: Math.round((Date.now() - botcast.lastHostAt) / 1000), holds: botcastHolds() }
 })
 
-// THE MINE CLUB host: the jingle. args.which: west (the show's jingle, at the
-// open and the close; hummed when away from the desk) or east (a segment
-// marker, desk only).
+// THE MINE CLUB host: the jingle, from the studio desk. args.which: west (the
+// show's jingle, at the open and the close) or east (a segment marker).
 registerCommand('jingle', (args) => playJingle(args?.which === 'east' ? 'east' : 'west').catch(e => ({ ok: false, error: e.message })))
 
 registerCommand('goto', (args, cmd) => {
