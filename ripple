@@ -580,7 +580,7 @@ function installedVoice (want) {
     for (const w of want) { const v = installedVoice(w); if (v) return v }
     return null
   }
-  if (/^piper:/i.test(want)) return PIPER_VOICES.has(want.split('@')[0]) ? want : null
+  if (/^piper:/i.test(want)) return PIPER_VOICES.has(want.split(/[@;]/)[0]) ? want : null
   if (VOICES.has(want)) return want
   for (const v of PERSONAL_VOICES) if (v.toLowerCase() === want.toLowerCase()) return v
   const base = want.split(' (')[0]
@@ -662,9 +662,11 @@ function narrateNext () {
   const line = pronounce(!NARRATE_NAMES || name === narr.lastSpeaker ? text : `${name}: ${text}`)
   narr.lastSpeaker = name
   const speed = PLAYER_SPEEDS[name.toLowerCase()]
-  const [piperName, piperPitch] = String(voice).split('@')
+  // piper:<voice>[@pitch][;options] — options go to tools/piper-say as is.
+  const [piperSpec, piperOpts = ''] = String(voice).split(';')
+  const [piperName, piperPitch] = piperSpec.split('@')
   narr.proc = PIPER_VOICES.has(piperName)
-    ? spawn(PIPER_SAY, [piperName.slice(6), speed ? String(1 / speed) : '', line, piperPitch || ''], { stdio: 'ignore' })
+    ? spawn(PIPER_SAY, [piperName.slice(6), speed ? String(1 / speed) : '', line, piperPitch || '', piperOpts], { stdio: 'ignore' })
     : PERSONAL_VOICES.has(voice)
     ? spawn(PVSAY, ['-v', voice, ...(speed ? ['-s', String(speed)] : []), line], { stdio: 'ignore' })
     : spawn('say', [...(voice && voice !== SYSTEM_VOICE ? ['-v', voice] : []), ...(speed ? ['-r', String(Math.round(SAY_WPM * speed))] : []), `[[slnc ${Math.round(LEAD_IN_S * 1000)}]] ${line}`], { stdio: 'ignore' })

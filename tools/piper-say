@@ -1,14 +1,15 @@
 #!/bin/sh
 # Speak one line in a Piper voice:
-#   tools/piper-say <voice> <length-scale or ""> <text> [pitch]
+#   tools/piper-say <voice> <length-scale or ""> <text> [pitch] [options]
 # Length scale above 1 is slower; pitch above 1 is higher at the same pace.
+# Options are passed to piper_render.py (len, ns, nw, comb).
 # Exits non-zero if the voice cannot be made.
 dir=$(cd "$(dirname "$0")" && pwd)
 py="$dir/piper/.venv/bin/python"
 model="$dir/piper/voices/$1.onnx"
 [ -x "$py" ] && [ -f "$model" ] || exit 2
 tmp="${TMPDIR:-/tmp}/piper-say.$$.wav"
-"$py" -I "$dir/piper_render.py" "$model" "$tmp" "${2:-1}" "${4:-1}" "$3" 2>/dev/null || { rm -f "$tmp" "$tmp.raw.wav"; exit 1; }
+"$py" -I "$dir/piper_render.py" "$model" "$tmp" "${2:-1}" "${4:-1}" "$3" "${5:-}" 2>/dev/null || { rm -f "$tmp" "$tmp.raw.wav"; exit 1; }
 rm -f "$tmp.raw.wav"
 afplay "$tmp" & pid=$!
 trap 'kill $pid 2>/dev/null; rm -f "$tmp"; exit 143' TERM INT HUP

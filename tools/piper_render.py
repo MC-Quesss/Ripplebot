@@ -1,5 +1,8 @@
 # Render one line with Piper to a WAV file, for tools/piper-say.
-# usage: piper_render.py <model.onnx> <out.wav> <length-scale> <pitch> <text>
+# usage: piper_render.py <model.onnx> <out.wav> <length-scale> <pitch> <text> [options]
+# options, comma-separated: len=<x> (extra length scale), ns=<x> (noise scale:
+# expressiveness), nw=<x> (noise width: timing variation), comb=<ms>:<gain>
+# (a short comb echo that gives the voice a metallic ring).
 # Pitch above 1 raises the voice: the line is rendered that much slower, then
 # marked to play that much faster, so the pace stays the same.
 import os, sys, wave
@@ -13,14 +16,24 @@ LEAD_IN_S = 0.5
 SPEECH_RMS = 4600
 
 model, out, length, pitch, text = sys.argv[1], sys.argv[2], float(sys.argv[3]), float(sys.argv[4]), sys.argv[5]
+opts = dict(kv.split('=', 1) for kv in (sys.argv[6] if len(sys.argv) > 6 else '').split(',') if '=' in kv)
+length *= float(opts.get('len', 1))
+syn = {'length_scale': length * pitch}
+if 'ns' in opts: syn['noise_scale'] = float(opts['ns'])
+if 'nw' in opts: syn['noise_w_scale'] = float(opts['nw'])
 voice = PiperVoice.load(model)
 tmp = out + '.raw.wav'
 with wave.open(tmp, 'wb') as w:
-    voice.synthesize_wav(text, w, syn_config=SynthesisConfig(length_scale=length * pitch))
+    voice.synthesize_wav(text, w, syn_config=SynthesisConfig(**syn))
 with wave.open(tmp, 'rb') as r:
     params, frames = r.getparams(), r.readframes(r.getnframes())
 if params.sampwidth == 2:
     a = np.frombuffer(frames, dtype='<i2').astype(np.float64)
+    if 'comb' in opts:
+        ms, gain = (float(v) for v in opts['comb'].split(':'))
+        d, dry = int(params.framerate * ms / 1000), a.copy()
+        for k in (1, 2, 3):
+            if d * k < a.size: a[d * k:] += (gain ** k) * dry[:-d * k]
     voiced = a[np.abs(a) > 300]
     if voiced.size:
         a *= SPEECH_RMS / np.sqrt(np.mean(voiced ** 2))
