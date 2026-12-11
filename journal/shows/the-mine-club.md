@@ -22,7 +22,7 @@ The show is in **beta** until its launch in **January 2027**. Betas are not vers
 
 - [[the-mine-club-episodes|Episode list]]: every show, written by the host's bot when it goes off air.
 - [[../procedures/botcast|The rulebook]]: the shape of an episode, the cue phrases, what a guest does.
-- The jingle: the Funkytown riff, from the west button on the desk (a train on the roof plays it). Every episode in the studio opens and closes with it.
+- The jingle: the Funkytown riff. Every episode opens and closes with it: the narrator plays it as soft tones before the opening line and after the wrap, and in the studio the west button on the desk runs a train on the roof that plays it.
 - The topic bank: `data/botcast.json`, true histories of this world for the guests to tell.
 
 ## Ideas for future episodes

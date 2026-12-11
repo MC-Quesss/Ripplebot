@@ -662,6 +662,7 @@ function pronounce (text) {
   return text.replace(SCORE_RE, '$1 to $2')
 }
 function narrate (name, text) {
+  const jingle = jingleAt(name, text)
   if (!narr.on || NARRATE_SKIP_NAME.test(name)) return
   // Bot coordination codes are not read aloud: a bare code line (".n",
   // ".t3 @61234") is skipped, and a code tail on a spoken line
@@ -672,19 +673,37 @@ function narrate (name, text) {
     .replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, ', ')
     .replace(/[^\x20-\x7e\u00a0-\u00ff]+/g, ' ').trim()
   if (!spoken) return
+  if (jingle === 'before') narr.queue.push({ jingle: true })
   narr.queue.push({ name, text: spoken, raw: text, cloud: true })
+  if (jingle === 'after') narr.queue.push({ jingle: true })
   while (narr.queue.length > NARRATE_QUEUE_MAX) narr.queue.shift()
   narrateNext()
 }
-// The show's jingle. A chat line that hums the Funkytown riff (THE MINE CLUB
-// opens and closes with it) plays the riff as soft tones, the note-block
-// clicks of the studio's jingle train, instead of being read out.
+// The show's jingle: the Funkytown riff as soft tones, the note-block clicks
+// of the studio's jingle train. THE MINE CLUB opens and closes with it, so
+// ripple plays it just before a show's opening line and just after its wrap,
+// with nothing extra said in chat. A line that hums the riff plays it too,
+// instead of being read out.
+const { botcastCue, canHost } = require('./botcast-cues')
 const JINGLE_HUM_RE = /^[\u266A\u266B]\s*doo doo doo-doo doo/i
 const JINGLE_CLICKS = [6, 6, 4, 6, null, 1, null, 1, 6, 11, 10, 6] // null = a rest
-const JINGLE_WAV = path.join(require('os').tmpdir(), 'ripple-jingle.wav')
+const JINGLE_BEAT_S = 0.27
+const JINGLE_WAV = path.join(require('os').tmpdir(), `ripple-jingle-${JINGLE_BEAT_S}.wav`)
+const SHOW_IDLE_MS = 15 * 60_000 // a show with no lines this long is over
+const show = { onAir: false, lastAt: 0 }
+// 'before' or 'after' when this line opens or wraps a show, else null.
+function jingleAt (name, text) {
+  if (show.onAir && Date.now() - show.lastAt > SHOW_IDLE_MS) show.onAir = false
+  const cue = botcastCue(text)
+  if (show.onAir) show.lastAt = Date.now()
+  if (!canHost(name)) return null
+  if (!show.onAir && (cue === 'invite' || cue === 'open')) { show.onAir = true; show.lastAt = Date.now(); return 'before' }
+  if (show.onAir && cue === 'wrap') { show.onAir = false; return 'after' }
+  return null
+}
 function jingleWav () {
   if (fs.existsSync(JINGLE_WAV)) return JINGLE_WAV
-  const rate = 44100, beat = 0.45, gap = 0.05
+  const rate = 44100, beat = JINGLE_BEAT_S, gap = JINGLE_BEAT_S / 9
   const samples = []
   const rest = s => { for (let i = 0; i < Math.round(rate * s); i++) samples.push(0) }
   rest(0.5)
@@ -712,8 +731,8 @@ function narrateNext () {
   if (narr.proc || !narr.on || !narr.queue.length) return
   const item = narr.queue.shift()
   const { name, text, raw } = item
-  if (JINGLE_HUM_RE.test(String(raw || text))) {
-    narr.lastSpeaker = name
+  if (item.jingle || JINGLE_HUM_RE.test(String(raw || text))) {
+    narr.lastSpeaker = null
     try { narr.proc = spawn('afplay', [jingleWav()], { stdio: 'ignore' }) } catch { narr.proc = null; return narrateNext() }
     const done = () => { narr.proc = null; narrateNext() }
     narr.proc.on('exit', done)

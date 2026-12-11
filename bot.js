@@ -1742,6 +1742,7 @@ function clearControlStates () {
 }
 
 const claude = require('./claude')
+const { CREW_NAMES: KNOWN_BOT_NAMES, looksLikeBot } = require('./botcast-cues')
 claude.init({ logFn: logEvent })
 
 // Brain mode — how chat understanding and the bot's voice are produced:
@@ -17199,7 +17200,7 @@ const OFFICE = {
 const OFFICE_BEDS = [{ x: -292, y: 80, z: 488 }, { x: -291, y: 80, z: 488 }]
 // The office is Roz's. A visiting bot takes only the second bed, leaves the
 // first for her, and walks home before dusk when no show is on.
-const OFFICE_OWNER = 'roz'
+const OFFICE_OWNER = require('./botcast-cues').STUDIO_HOST
 const officeIsMine = () => PERSONA === OFFICE_OWNER
 const OFFICE_VISITOR_HOME_TICK = 10500
 // Which chair officeArrive ends in: the host's, or the guest chair beside it.
@@ -17563,6 +17564,9 @@ async function officeVisitRefusal () {
 //  • A wrap, BOTCAST_IDLE_END_MS of host silence, or ctl `botcast` end takes
 //    the show off air; the guest says goodbye, walks home if it came up by
 //    day, and fire duty resumes.
+// Cue phrases (invite, open, wrap, book, topic, ask) live in botcast-cues.js,
+// shared with ripple.
+const { BOTCAST_RE, botcastCue, inviteNamesBot: botcastInviteNamesBot } = require('./botcast-cues')
 const BOTCAST_BANK_FILE = path.join(__dirname, 'data', 'botcast.json')
 let botcastBank = { show: 'THE MINE CLUB', about: '', topics: [] }
 try { botcastBank = JSON.parse(fs.readFileSync(BOTCAST_BANK_FILE, 'utf8')) } catch (e) { console.error(`[botcast] could not read ${BOTCAST_BANK_FILE}: ${e.message}`) }
@@ -17573,30 +17577,7 @@ const BOTCAST_BOOKING_WAIT_MS = 10 * 60_000 // in the studio, how long to wait f
 // The jingle buttons on the studio desk: west runs the train that plays the
 // show's jingle (episode open and close), east marks a segment.
 const BOTCAST_JINGLES = { west: { x: -299, y: 81, z: 488 }, east: { x: -296, y: 81, z: 488 } }
-const BOTCAST_RE = {
-  invite: /\b(?:guest|join\s+(?:me|us)|come\s+on(?:\s+air)?|be\s+on|on\s+air\s+with)\b[^.!?]{0,40}\b(?:botcast|bot\s*cast|podcast|mine\s+club|the\s+show)\b/i,
-  open: /\b(?:welcome\s+(?:back\s+)?to\s+(?:the\s+)?(?:mine\s+club|botcast)|we(?:'?re|\s+are)\s+(?:on\s+(?:the\s+)?air|live)\b|(?:the\s+)?(?:botcast|mine\s+club)\s+is\s+(?:on\s+(?:the\s+)?air|live))/i,
-  wrap: /\b(?:that(?:'?s|\s+is)\s+a\s+wrap|end\s+of\s+(?:the\s+)?(?:show|botcast|episode)|we(?:'?re|\s+are)\s+off\s+(?:the\s+)?air|thank(?:s|\s+you)?\b[^.!?]{0,40}\bfor\s+(?:being|coming)\s+(?:on\s+(?:the\s+)?(?:show|botcast|mine\s+club)|(?:our|my|the)\s+guest))/i,
-  later: /\b(?:in\s+the\s+morning|tomorrow|at\s+(?:dawn|daybreak|sunrise|first\s+light)|first\s+thing|later\s+today|tonight)\b/i,
-  // "Today: our new voices", "Today's topic: the river", "let's talk about the bees"
-  topic: /\b(?:today'?s\s+topic|topic(?:\s+(?:for\s+)?today)?|today|this\s+episode)\s*(?:is\s*)?[:–—-]\s*([^.!?]{3,80})|\b(?:we(?:'?re|\s+are)\s+talking\s+about|let'?s\s+talk\s+about|this\s+episode\s+is\s+about)\s+([^.!?]{3,80})/i,
-  // asking the guest to choose: a fresh topic from the bank
-  ask: /\b(?:topic|story|vignette|tell\s+(?:us|me|the\s+listeners)|what'?s\s+on\s+your\s+mind|anything\s+(?:else|new)|pick\s+something|next\s+segment)\b/i,
-}
 let botcastBooking = null // { host, madeAt, arrivedAt, tries }
-
-// An invite counts only when it names one of the crew: talk about the show in
-// general never puts it on air.
-function botcastInviteNamesBot (message) {
-  const low = String(message).toLowerCase()
-  return [...KNOWN_BOT_NAMES].some(n => new RegExp(`\\b${n.replace(/[^a-z0-9]/g, '')}\\b`).test(low))
-}
-// The cue a line carries, if any: wrap, book (an invite for later), invite, open.
-function botcastCue (message) {
-  if (BOTCAST_RE.wrap.test(message)) return 'wrap'
-  if (BOTCAST_RE.invite.test(message) && botcastInviteNamesBot(message)) return BOTCAST_RE.later.test(message) ? 'book' : 'invite'
-  return BOTCAST_RE.open.test(message) ? 'open' : null
-}
 
 // Show state. seat (the guest's whereabouts): 'here' (joined from where it
 // is; walks up once it is light), 'walking', 'studio', or 'stays' (the walk
@@ -18641,21 +18622,6 @@ const CANT_SEE_LINES = [
 // names from personas/*.json ("Roz", "Muse", ...) — the server shows bots
 // under their nicknames, which don't end in "bot". Humans (e.g. "Quesss",
 // "Dad") match neither.
-const KNOWN_BOT_NAMES = new Set()
-try {
-  for (const f of fs.readdirSync(path.join(__dirname, 'personas'))) {
-    if (!f.endsWith('.json')) continue
-    try {
-      const spec = JSON.parse(fs.readFileSync(path.join(__dirname, 'personas', f), 'utf8'))
-      if (spec.name) KNOWN_BOT_NAMES.add(String(spec.name).toLowerCase())
-    } catch {}
-  }
-} catch {}
-
-function looksLikeBot (username) {
-  const u = String(username || '')
-  return /bot\d*$/i.test(u) || KNOWN_BOT_NAMES.has(u.toLowerCase())
-}
 
 function humanPlayersOnline () {
   return Object.keys(bot.players || {}).some(n => n !== bot.username && !looksLikeBot(n) && !isPlayerAfk(n))
