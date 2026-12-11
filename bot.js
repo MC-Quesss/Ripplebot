@@ -16398,6 +16398,28 @@ function buildClaudeChatHistory () {
   return history
 }
 
+// One answer for the room. A player's line that names no bot ("does anyone
+// know when the next eclipse is?") gets one reply from the crew, not one from
+// each bot. The crew bots online take turns in name order, ROOM_ANSWER_STAGGER_MS
+// apart: each holds its reply until its turn, then drops it if a crewmate has
+// already spoken since the line was said. Works across machines: chat is the
+// only signal.
+const ROOM_ANSWER_STAGGER_MS = 4000
+const humanLineAt = new Map() // player (lowercase) → when their last line was heard
+let crewLineAt = 0 // when another crew bot last spoke
+function crewRank () {
+  const crew = Object.keys(bot.players || {}).filter(n => isSameBot(n, bot.username) || looksLikeBot(n)).map(n => n.toLowerCase()).sort()
+  const i = crew.indexOf(String(bot.username).toLowerCase())
+  return i < 0 ? 0 : i
+}
+async function myTurnToAnswerRoom (username) {
+  const heardAt = humanLineAt.get(String(username).toLowerCase()) || Date.now()
+  const turnAt = heardAt + crewRank() * ROOM_ANSWER_STAGGER_MS
+  if (turnAt > Date.now()) await sleep(turnAt - Date.now())
+  if (crewLineAt > heardAt) { logEvent('chat-router', `a crewmate already answered ${username}; staying quiet`); return false }
+  return true
+}
+
 async function routeChat (username, message, { namedMe, fromBot }) {
   if (quietMode) return // quiet hours: no LLM/API engagement at all
   if (brainMode === 'helm') return // operator drives all chat from the terminal
@@ -16612,6 +16634,7 @@ async function routeChatLocal (username, message, { namedMe, fromBot, preVerdict
       : `${username} just said to the room: "${message}". Nobody addressed you, but it caught your attention and you may have something worth adding. One line, in your voice — or PASS if not.`),
   })
   if (line) {
+    if (!namedMe && !(await myTurnToAnswerRoom(username))) return
     say(line)
     logEvent('player-chat', `<${username}> ${message} -> ${line}`)
   }
@@ -16639,8 +16662,9 @@ async function executeClaudeResponse (username, message, result, { namedMe, from
       // converse at robot-smalltalk speed, not API speed. The turn was already
       // counted when the call was made.
       if (fromBot) await sleep(5_000 + Math.random() * 7_000)
-      facePlayer(username).catch(() => {})
-      const chunks = splitChatLines(text, 230)
+      if (!fromBot && !namedMe && !(await myTurnToAnswerRoom(username))) text = ''
+      if (text) facePlayer(username).catch(() => {})
+      const chunks = text ? splitChatLines(text, 230) : []
       for (let i = 0; i < chunks.length; i++) {
         if (i > 0) await sleep(1500 + Math.random() * 1000)
         say(chunks[i])
@@ -16734,6 +16758,8 @@ bot.on('chat', (username, message) => {
   rememberRecentChat(username, message)
   trackPlayerChat(username)
   const fromBot = looksLikeBot(username)
+  if (fromBot) crewLineAt = Date.now()
+  else humanLineAt.set(String(username).toLowerCase(), Date.now())
 
   // Quiet-hours triggers: human-only, deterministic, no addressing needed.
   // Checked before ANY routing so they work with the LLM/API down and cost
@@ -17390,6 +17416,10 @@ const OFFICE = {
   chairs: [{ x: -298, y: 80, z: 488 }, { x: -297, y: 80, z: 488 }],
   seatedZ: 488.8,
   bedApproach: { x: -292, y: 80, z: 487 },
+  // From the desk's east end to the balcony: north of the desk front, west
+  // along z 485 past the chests, through the opening in the west wall
+  // (x -301, z 485…487) to the middle of the balcony. Back is the reverse.
+  balconyWalk: [{ x: -295, y: 80, z: 486 }, { x: -297, y: 80, z: 485 }, { x: -300, y: 80, z: 485 }, { x: -302, y: 80, z: 486 }, { x: -304, y: 80, z: 486 }],
 }
 const OFFICE_BEDS = [{ x: -292, y: 80, z: 488 }, { x: -291, y: 80, z: 488 }]
 // The office is Roz's. A visiting bot takes only the second bed, leaves the
@@ -17400,8 +17430,13 @@ const OFFICE_VISITOR_HOME_TICK = 10500
 // Which chair officeArrive ends in: the host's, or the guest chair beside it.
 let officeSeat = 'host'
 
+// The balcony off floor three, west of the studio's west wall: through the
+// opening at x -301, z 485…487, railed, walls at x -307 and z 490. It is part
+// of floor three, so a walk out to it never leaves the studio by the elevator.
+function onStudioBalcony (p) { return p.x >= -307 && p.x < -301 && p.z >= 481 && p.z <= 490 && p.y >= 78.5 && p.y < 86 }
 function officeZone () {
   const p = bot.entity?.position
+  if (p && onStudioBalcony(p)) return 'three'
   if (!p || p.x < -301 || p.x > -286 || p.z < 476 || p.z > 493) return null
   if (p.y >= 78.5 && p.y < 86) return 'three'
   if (p.y >= 72.5 && p.y < 78.5) return 'two'
@@ -17412,6 +17447,7 @@ let officeTraversalBusy = false
 function officeContainsXZ (x, z) { return x >= -301 && x <= -286 && z >= 476 && z <= 493 }
 // officeZone() for any point: 'three', 'two' (the kitchen), 'lobby' or null.
 function officeZoneAt (pt) {
+  if (pt && onStudioBalcony(pt)) return 'three'
   if (!pt || !officeContainsXZ(pt.x, pt.z)) return null
   if (pt.y >= 78.5 && pt.y < 86) return 'three'
   if (pt.y >= 72.5 && pt.y < 78.5) return 'two'
@@ -19900,6 +19936,29 @@ async function waitForNarration (maxMs = 60000, beatMs = 0, leadMs = NARRATION_S
   return { waitedMs: Date.now() - start, caughtUp: !narrationBusy(leadMs) }
 }
 registerCommand('studio_idle', () => ({ ok: true, ...studioIdleHolds() }))
+// Walk between the desk and the balcony off floor three, either way.
+// args.back: true walks from the balcony to the desk (and into the chair).
+registerCommand('studio_balcony', async (args) => {
+  if (officeZone() !== 'three') {
+    if (args?.back) return { ok: false, error: 'not on floor three' }
+    // From anywhere else: into the studio and up to floor three first.
+    officeSeat = 'host'
+    await officeArrive(abortGen)
+    if (officeZone() !== 'three') return { ok: false, error: 'could not get up to floor three', at: posStr(bot.entity.position) }
+  }
+  // Out of the chair and round the desk's east end, as when fetching the page.
+  if (!args?.back) await officeLeaveDesk(abortGen)
+  const legs = args?.back ? [...OFFICE.balconyWalk].reverse() : OFFICE.balconyWalk
+  // Start at the leg nearest the bot, so a walk from midway does not double back.
+  const p = bot.entity.position
+  let start = 0; let best = Infinity
+  legs.forEach((wp, i) => { const d = Math.hypot(wp.x + 0.5 - p.x, wp.z + 0.5 - p.z); if (d < best) { best = d; start = i } })
+  for (const wp of legs.slice(start)) {
+    if (!(await pathToSure(wp, 0, 1.2, 3, 10000))) return { ok: false, error: `stuck on the way to ${wp.x}, ${wp.z}`, at: posStr(bot.entity.position) }
+  }
+  if (args?.back) { officeSeat = 'host'; await officeArrive(abortGen).catch(() => {}) }
+  return { ok: true, at: posStr(bot.entity.position) }
+})
 registerCommand('narration', async (args) => {
   const estLeftS = Math.max(0, Math.round((narrationEst.end - Date.now()) / 1000))
   if (args?.wait) return { ok: true, ...(await waitForNarration(Number(args.max_ms) || 60000)), status: narrationStatus(), estLeftS }

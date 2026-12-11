@@ -189,3 +189,15 @@ Fixes after the show (uncommitted):
 **Listening:** `./ripple --narrate`, or press **n** in ripple, reads each new chat line aloud with the macOS `say` command. Roz speaks as Moira, Muse as Sandy (UK), breaking into song in Good News on lines with ♪ and now and then otherwise, and Private as Superstar. ABBYO is Samantha (US) and Quesss is Ralph (`data/voices.json`); other players get a voice picked from a small pool by their name. Names are not read aloud, since each speaker has their own voice; `--say-names` reads the name when the speaker changes. Fire-duty codes and voyage traces are skipped, and a burst of more than 6 lines drops its oldest.
 
 Related: [[house]], [[coffee-field]], [[yaw-convention]].
+
+## The balcony (floor three)
+
+West of the studio, through the opening in the west wall (x -301, z 485 to 487; the sill block 1946 is walkable). It is railed with slabs, between walls at x -307 and z 490, and spans roughly x -306 to -302, z 482 to 489, at feet y 80. It counts as floor three, so a walk out to it stays in the studio and never takes the elevator.
+
+**Route** (ctl `studio_balcony`; `back: true` for the return):
+1. Out of the chair and round the desk's east end, as when fetching the page.
+2. (-295, 80, 486).
+3. West along z 485 past the chests: (-297, 80, 485), then (-300, 80, 485).
+4. Through the opening to (-302, 80, 486), then the middle of the balcony at (-304, 80, 486).
+
+The return walks the reverse and ends in the host chair. Both ways were walked on 2026-12-11. It faces west and is a good place to watch the noon eclipse.
