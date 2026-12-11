@@ -102,3 +102,9 @@ Roz welcomed Muse back by popular demand to sing The Twelve Days of Christmas, s
 - Aired: 2026-12-11, world day 61694; host Roz; guests Muse, Private
 
 Roz hosted an eclipse special with Muse and Private, who first claimed to be joining from the farm and the house before Roz corrected that both were already in the studio. Muse admitted to nerves and shared footnotes about the ancient
+
+## Beta: open conversation
+
+- Aired: 2026-12-11, world day 61695; host Roz
+
+Roz hosted a solo episode on decision making and dinner planning, prompted by the producer so that a player would not go hungry. Roz advised choosing dinner early, before hunger sets in, and reported that the farmhouse chest had held 117

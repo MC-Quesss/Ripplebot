@@ -17734,6 +17734,9 @@ function describeCuePage (page) {
     .map(p => p.replace(/\s+/g, ' ').replace(/([^.!?])$/, '$1.'))
   return kept.length ? kept.join(' ') : 'It is blank.'
 }
+// The cue page is spoken of as a note from the show's producer.
+const PRODUCER_NOTE_LINES = ['A note from the producer.', 'A note from the producer, in hand.', 'Here is a note from the producer.', 'The producer has left a note.']
+const producerNoteLine = () => PRODUCER_NOTE_LINES[Math.floor(Math.random() * PRODUCER_NOTE_LINES.length)]
 async function officeCollectCuePage (myGen) {
   const frame = itemFramesNear(new Vec3(STUDIO_CUE_FRAME.x + 0.5, STUDIO_CUE_FRAME.y + 0.5, STUDIO_CUE_FRAME.z + 0.5), 1.5)[0]
   if (!frame) { logEvent('frame', 'cue page: no frame seen north of the monitor'); return }
@@ -18875,7 +18878,7 @@ async function fetchCueFramePage () {
   studioSignal.busy = true
   const myGen = abortGen
   try {
-    say('There is a page in the frame. One moment.', { onAir: botcastLive() })
+    say('The producer has left a note in the frame. One moment.', { onAir: botcastLive() })
     await officeLeaveDesk(myGen)
     const packBefore = new Set(bot.inventory.items().map(i => `${i.slot}:${i.count}`))
     studioCuePage = null
@@ -18885,7 +18888,7 @@ async function fetchCueFramePage () {
       await sleep(400)
       studioCuePage = bot.inventory.items().filter(i => !packBefore.has(`${i.slot}:${i.count}`)).map(readPrintout).find(Boolean) || null
     }
-    if (studioCuePage) say(`Page in hand. ${describeCuePage(studioCuePage)}`, { onAir: botcastLive() })
+    if (studioCuePage) say(`${producerNoteLine()} ${describeCuePage(studioCuePage)}`, { onAir: botcastLive() })
     officeSeat = 'host'
     await officeArrive(myGen)
     return true
@@ -18934,7 +18937,7 @@ async function answerStudioSignal (which, by) {
     // No page in the frame: nothing is planned, so the ordinary short idle
     // wait applies instead of the summons' longer one.
     if (r.ok && !studioCuePage) studioIdle.summoned = false
-    if (r.ok && studioCuePage) say(`Page in hand. ${describeCuePage(studioCuePage)}`)
+    if (r.ok && studioCuePage) say(`${producerNoteLine()} ${describeCuePage(studioCuePage)}`)
     else say(r.ok ? studioSignalLine('arrived') : `I did not reach the studio: ${r.error}${r.leg ? `, at leg ${r.leg}` : ''}.`)
   } finally {
     studioCuePageWanted = false

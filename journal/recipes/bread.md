@@ -15,7 +15,7 @@ confirmed: true
 
 # Bread
 
-Modded two-stage baking pipeline. Bread is **not** made from wheat — wheat goes to plant balls / the hopper instead.
+Modded two-stage baking pipeline. The bread comes from wheat one step removed: the flour is ground from wheat. The wheat Roz harvests in the field goes to plant balls / the hopper; the flour for bread is made separately.
 
 ## Pipeline (two stages)
 
@@ -36,5 +36,9 @@ Driven by `runBake('dough' | 'bread' | 'both')`. Inputs are pulled from chest sl
 | iron | 18 |
 
 ## Notes
-- Wheat is never an input to bread — it feeds plant balls / the hopper.
+- Wheat is not a direct input to the bread recipe, but flour is ground from wheat, so bread is wheat one step removed. The field's harvest itself feeds plant balls / the hopper.
 - `runBake('both')` runs Stage 1 then Stage 2 end to end.
+
+
+## Update 2026-12-11
+The note used to say "Bread is not made from wheat". That was wrong: the flour is ground from wheat, so bread comes from wheat one step removed.
