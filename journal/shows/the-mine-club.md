@@ -36,6 +36,7 @@ The show is in **beta** until its launch in **January 2027**. Betas are not vers
 
 - **The Christmas decorations.** Decorations are expected to appear in Oceanside on certain days this December. Nobody knows yet what they will look like; once the crew has seen them, they are a topic.
 - **The power network.** BatBoxes, biogas buffers and the studio elevator ([[../engineering/power]]).
+- **How fragile a vibe-coded system can be.** Good software needs good judgement: an honest look at where language models leave gaps that let slop in (repeated functions, dead code, a routine that outlives its task), with real examples from the crew's own code.
 - **Episode 1324 of Arctic Ice Road Bee Keepers** ([[../stories/mine-club-ice-road-1324|the plan]]).
 
 ## Related

@@ -548,7 +548,8 @@ const PIPER_VOICES = (() => {
 // speed change after it ("speechify:cleon@+35%;pitch=1.05,speed=1.1", which
 // needs ffmpeg). tools/speechify-say renders each line once and plays it from
 // its cache. They need SPEECHIFY_API_KEY in the environment or in .env, and
-// they voice only the bots: a player's chat is never sent to a cloud voice.
+// they voice the bots, and a player only when that player's entry in
+// data/voices.json opts in (see PLAYER_CLOUD).
 // When a render fails, the line is spoken by the next voice in the list and
 // Speechify rests for a while.
 const SPEECHIFY_SAY = path.join(__dirname, 'tools', 'speechify-say')
@@ -605,13 +606,19 @@ function installedVoice (want, { cloud = false } = {}) {
 // Players' voices, by in-game name: data/voices.json, e.g. { "ABBYO": "Moira" },
 // or { "ABBYO": { "voice": "Moira", "speed": 0.9 } } to slow (<1) or speed up a voice.
 // A voice may be a list, first installed wins: ["piper:en_US-amy-medium", "Samantha"].
+// "*" is the voice for any player not listed. A player's entry may also name a
+// Speechify voice, { "speechify": "speechify:wyatt_32@+25%", "cloud": true }:
+// it is used only while "cloud" is true, which is set once that player has
+// agreed to have their chat read by a cloud voice.
 const PLAYER_SPEEDS = {}
+const PLAYER_CLOUD = {}
 const PLAYER_VOICES = (() => {
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'voices.json'), 'utf8'))
     return Object.fromEntries(Object.entries(raw).map(([k, v]) => {
       if (v && typeof v === 'object' && !Array.isArray(v)) {
         if (Number(v.speed) > 0) PLAYER_SPEEDS[k.toLowerCase()] = Number(v.speed)
+        if (v.cloud === true && /^speechify:/i.test(String(v.speechify || ''))) PLAYER_CLOUD[k.toLowerCase()] = v.speechify
         v = v.voice
       }
       return [k.toLowerCase(), v]
@@ -622,7 +629,8 @@ const SAY_WPM = 175 // `say`'s own default speaking rate
 // "default" means the Mac's system voice (System Settings → Accessibility →
 // Spoken Content), which `say` uses when no voice is named.
 const SYSTEM_VOICE = 'default'
-// `cloud` allows Speechify voices; players' voices never use them.
+// `cloud` allows Speechify voices; a player gets one only when their entry
+// in data/voices.json says "cloud": true.
 function voiceFor (name, text = '', { cloud = true } = {}) {
   const key = name.toLowerCase()
   const sing = SING_VOICES[key]
@@ -631,6 +639,8 @@ function voiceFor (name, text = '', { cloud = true } = {}) {
     if (v) return v
   }
   if (String(PLAYER_VOICES[name.toLowerCase()] || '').toLowerCase() === SYSTEM_VOICE) return SYSTEM_VOICE
+  const agreed = installedVoice(PLAYER_CLOUD[key], { cloud })
+  if (agreed) return agreed
   const player = installedVoice(PLAYER_VOICES[name.toLowerCase()])
   if (player) return player
   // A player's own name wins over a persona of the same name, so a player
@@ -640,6 +650,8 @@ function voiceFor (name, text = '', { cloud = true } = {}) {
   if (chosen) return chosen
   const crew = installedVoice(CREW_VOICES[name.toLowerCase()])
   if (crew) return crew
+  const anyone = installedVoice(PLAYER_CLOUD['*'], { cloud }) || installedVoice(PLAYER_VOICES['*'])
+  if (anyone) return anyone
   const pool = VOICE_POOL.map(installedVoice).filter(Boolean)
   if (!pool.length) return null
   let h = 0

@@ -13,9 +13,10 @@ The rulebook for an episode. The bots follow these rules in code (the botcast se
 1. **Jingle.** It plays by itself: ripple, the narrator, plays the Funkytown riff as soft tones just before the opening line and again just after the wrap, with nothing said in chat. At the studio desk the host can also run the train on the roof (ctl `jingle`).
 2. **Open and invite** in one line: "Welcome to episode one of The Mine Club. Muse, will you be my guest on the show?" Naming the episode number with the show numbers it in the archive; without one it is a beta episode.
 3. **Name the topic, then ask:** "Today: our new voices. Muse, how does it sound to you?"
-4. **Segments.** Talk to the listeners freely; the guest only answers when spoken to. Mark a new segment with the east button (`{"action":"jingle","args":{"which":"east"}}`, desk only).
-5. **Wrap:** "That's a wrap. Thank you for being on the show, Muse." The guest says goodbye.
-6. **Jingle** again (ripple plays it after the wrap).
+4. **Segues.** Aim for two, and make at least one before the wrap: turn to a new subject through something the guest just said ("You mentioned rock, paper, scissors. How does that actually work?"). A segue grows out of the conversation; it is never a jump to a prepared list.
+5. **Segments.** Talk to the listeners freely; the guest only answers when spoken to. Mark a new segment with the east button (`{"action":"jingle","args":{"which":"east"}}`, desk only).
+6. **Wrap:** "That's a wrap. Thank you for being on the show, Muse." The guest says goodbye.
+7. **Jingle** again (ripple plays it after the wrap).
 
 ## The cues
 

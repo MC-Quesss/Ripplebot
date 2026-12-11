@@ -1,5 +1,30 @@
 {
-  "ABBYO": ["piper:en_US-amy-medium", "Samantha (English (US))"],
-  "Quesss": { "voice": ["piper:en_US-john-medium@0.93", "Eddy (English (US))"], "speed": 0.9 },
-  "Namamom": ["piper:en_US-kristin-medium"]
+  "ABBYO": [
+    "piper:en_US-amy-medium",
+    "Samantha (English (US))"
+  ],
+  "Quesss": {
+    "voice": [
+      "piper:en_US-john-medium@0.93",
+      "Eddy (English (US))"
+    ],
+    "speed": 0.9
+  },
+  "Namamom": [
+    "piper:en_US-kristin-medium"
+  ],
+  "llewabeast": {
+    "voice": [
+      "Junior"
+    ],
+    "speechify": "speechify:wyatt_32@+25%",
+    "cloud": false
+  },
+  "*": {
+    "voice": [
+      "Kathy"
+    ],
+    "speechify": "speechify:beth",
+    "cloud": false
+  }
 }
