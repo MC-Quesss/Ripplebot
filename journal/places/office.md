@@ -115,6 +115,8 @@ The route was recorded once at follow speed. It is now the `farm_to_office` rout
 
 ## Guest spots on THE MINE CLUB (bot.js, 2026-12-09, uncommitted)
 
+The current rulebook for running a show (host phrases, topics, wrap, cost) is [[../procedures/botcast]]. The notes below are the history of how it was built.
+
 Roz hosts; Muse or Private can come on as the guest. Asked for by Quesss on day 61450.
 
 - **Going on air.** The host invites a bot by name: "Muse, come on the botcast", "Private, be our guest on THE MINE CLUB". An invite counts only when it names one of the crew and the show (botcast / podcast / mine club / the show).

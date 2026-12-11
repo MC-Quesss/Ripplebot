@@ -17550,6 +17550,7 @@ async function officeVisitRefusal () {
 // daylight the guest walks to the studio and sits in the second chair; at
 // night or from far away it joins from where it is. A helm bot never answers
 // on its own: its operator speaks for it.
+// The host's phrases and the show's rules: journal/procedures/botcast.md.
 const BOTCAST_BANK_FILE = path.join(__dirname, 'data', 'botcast.json')
 let botcastBank = { show: 'THE MINE CLUB', about: '', topics: [] }
 try { botcastBank = JSON.parse(fs.readFileSync(BOTCAST_BANK_FILE, 'utf8')) } catch (e) { console.error(`[botcast] could not read ${BOTCAST_BANK_FILE}: ${e.message}`) }
@@ -17567,6 +17568,16 @@ const BOTCAST_LATER_RE = /\b(?:in\s+the\s+morning|tomorrow|at\s+(?:dawn|daybreak
 const BOTCAST_BOOKING_MS = 45 * 60_000      // a booking nobody takes up lapses
 const BOTCAST_BOOKING_WAIT_MS = 10 * 60_000 // in the studio, how long to wait for the host
 let botcastBooking = null // { host, madeAt, arrivedAt, tries }
+// The host names the episode's topic: "Today: our new voices", "Today's topic:
+// the river", "let's talk about the bees". A named topic outside the bank is
+// still the topic, and it is never swapped for a random one from the bank.
+const BOTCAST_HOST_TOPIC_RE = /\b(?:today'?s\s+topic|topic(?:\s+(?:for\s+)?today)?|today|this\s+episode)\s*(?:is\s*)?[:\u2013\u2014-]\s*([^.!?]{3,80})|\b(?:we(?:'?re|\s+are)\s+talking\s+about|let'?s\s+talk\s+about|this\s+episode\s+is\s+about)\s+([^.!?]{3,80})/i
+function noteHostTopic (message) {
+  const m = String(message).match(BOTCAST_HOST_TOPIC_RE)
+  if (!m || !botcast) return false
+  botcast.hostTopic = (m[1] || m[2]).trim().replace(/,\s*[A-Za-z0-9_]+$/, '') // drop a trailing ", Muse"
+  return true
+}
 const BOTCAST_TOPIC_ASK_RE = /\b(?:topic|story|vignette|tell\s+(?:us|me|the\s+listeners)|what'?s\s+on\s+your\s+mind|anything\s+(?:else|new)|pick\s+something|next\s+segment)\b/i
 
 function botcastLive () {
@@ -17619,14 +17630,16 @@ function botcastHear (username, message, fromBot) {
     }
     if (BOTCAST_OPEN_RE.test(message) && !(BOTCAST_INVITE_RE.test(message) && botcastInviteNamesBot(message))) {
       const now = Date.now()
-      botcast = { host: username, me: false, studio: false, startedAt: now, lastHostAt: now, topicId: null, usedTopics: new Set(), turns: 0, pending: [], timer: null }
+      botcast = { host: username, me: false, studio: false, startedAt: now, lastHostAt: now, topicId: null, hostTopic: null, usedTopics: new Set(), turns: 0, pending: [], timer: null }
+      noteHostTopic(message)
       logEvent('botcast', `on air: ${username} opened the show`)
       if (botcastBooking && canGuest) { startGuestSpot(message); return true }
       return false
     }
     if (!BOTCAST_INVITE_RE.test(message) || !botcastInviteNamesBot(message)) return false
     const now = Date.now()
-    botcast = { host: username, me: false, studio: false, startedAt: now, lastHostAt: now, topicId: null, usedTopics: new Set(), turns: 0, pending: [], timer: null }
+    botcast = { host: username, me: false, studio: false, startedAt: now, lastHostAt: now, topicId: null, hostTopic: null, usedTopics: new Set(), turns: 0, pending: [], timer: null }
+    noteHostTopic(message)
     logEvent('botcast', `on air: ${username} is hosting${namesMe ? ' and invited me' : ''}`)
     if (namesMe && canGuest) { startGuestSpot(message); return true }
     return false
@@ -17645,6 +17658,7 @@ function botcastHear (username, message, fromBot) {
     return true
   }
   botcast.lastHostAt = Date.now()
+  noteHostTopic(message)
   if (BOTCAST_WRAP_RE.test(message)) {
     const wasGuest = botcast.me
     if (wasGuest) wrapGuestSpot().catch(e => logEvent('botcast', `wrap failed: ${e.message}`))
@@ -17681,7 +17695,7 @@ function endBotcast (why) {
 
 // The topic the host is asking about: keyword hits in what they said; failing
 // that, a fresh topic when they ask for one; failing that, the current one.
-function pickBotcastTopic (text) {
+function pickBotcastTopic (text, { allowRandom = true } = {}) {
   const topics = botcastBank.topics || []
   const low = ` ${String(text).toLowerCase().replace(/[^a-z0-9' ]+/g, ' ')} `
   let best = null
@@ -17690,7 +17704,7 @@ function pickBotcastTopic (text) {
     const hits = (t.keywords || []).filter(k => low.includes(` ${k.toLowerCase()} `)).length
     if (hits > bestHits) { best = t; bestHits = hits }
   }
-  if (!best && BOTCAST_TOPIC_ASK_RE.test(text)) {
+  if (!best && allowRandom && BOTCAST_TOPIC_ASK_RE.test(text)) {
     const fresh = topics.filter(t => !botcast.usedTopics.has(t.id))
     const pool = fresh.length ? fresh : topics
     best = pool[Math.floor(Math.random() * pool.length)] || null
@@ -17700,13 +17714,26 @@ function pickBotcastTopic (text) {
   return best
 }
 
+// Where the guest is, as plain fact. A guest who said hello from elsewhere and
+// walked up mid-show is told so, or it may "remember" being in the studio all
+// along and correct itself on air.
+function botcastWhere () {
+  const rule = 'Say where you are only as it is told here: never claim to have been anywhere you were not, and do not correct your earlier lines about it.'
+  if (officeZone() === 'three') {
+    const walkedUp = botcast.arrivedAt && botcast.joinedFrom
+      ? ` You said hello from ${botcast.joinedFrom}, then walked up to the studio during the show.`
+      : ''
+    return `You are in the studio on floor three of the studio building, in the guest place beside the host at the desk with the microphone.${walkedUp} ${rule}`
+  }
+  if (botcast.walking) return `You said hello from ${botcast.joinedFrom || 'where you were'} and are walking up to the studio now; you are not there yet. ${rule}`
+  return `You are joining the show from where you are, ${describeWhereabouts()}, not from the studio. ${rule}`
+}
+
 function botcastSituation (lead) {
   const show = botcastBank.show || 'THE MINE CLUB'
   const parts = [
     `You are on air as the guest on ${show}, a botcast hosted by ${botcast.host}. ${botcastBank.about || ''} Listeners read every line in chat: speak to the host and the listeners, never as a narrator.`,
-    botcast.studio && officeZone() === 'three'
-      ? 'You are in the studio on floor three of the studio building, in the guest chair beside the host at the desk with the microphone.'
-      : 'You are joining the show from where you are, not from the studio.',
+    botcastWhere(),
     lead,
   ]
   return parts.filter(Boolean).join('\n\n')
@@ -17739,11 +17766,13 @@ async function botcastGuestReply (lines) {
   if (!botcast?.me) return
   botcast.turns++
   const heard = lines.map(l => l.message).join(' ')
-  const topic = pickBotcastTopic(heard)
+  const namesTopic = lines.some(l => isShowHost(l.username) && BOTCAST_HOST_TOPIC_RE.test(l.message))
+  const topic = pickBotcastTopic(heard, { allowRandom: !namesTopic })
   const others = (botcastBank.topics || []).filter(t => t !== topic).map(t => t.title)
   const said = lines.map(l => `<${l.username}${l.username === botcast.host ? ', the host' : ''}> ${l.message}`).join('\n')
   await botcastGuestLine(botcastSituation([
     `Just said to you on air:\n${said}`,
+    botcast.hostTopic ? `The host's topic for this episode: "${botcast.hostTopic}". Speak to it from what you actually know and have seen yourself; when you do not know something about it, say so plainly instead of inventing it.` : null,
     topic ? `Notes for "${topic.title}" — true histories of this world, to tell in your own words:\n${topic.notes.map(n => `- ${n}`).join('\n')}\nThese are the crew's shared histories, and many of them happened to Roz, not to you. Tell them as stories of the farm; claim one as your own only if you know you were there yourself.` : null,
     others.length ? `Other topics you could offer if the host asks: ${others.join('; ')}.` : null,
     'Answer what was just said in one or two short sentences (at most about 230 characters), in your own voice. If the host asks for a topic or a story, tell one small vignette from your notes in your own words. Use only the facts in the notes and what you know of this world: invent no people, places or events. No lists, no stage directions, no quoting other players. Do not repeat anything you already said on this show.',
@@ -17752,6 +17781,7 @@ async function botcastGuestReply (lines) {
 
 function startGuestSpot (message) {
   botcast.me = true
+  botcast.joinedFrom = officeZone() === 'three' ? null : describeWhereabouts()
   botcastBooking = null
   logEvent('botcast', `guest spot with ${botcast.host}`)
   botcastGuestLine(botcastSituation(
@@ -17772,6 +17802,7 @@ async function goToStudioAsGuest () {
   if (no) { logEvent('botcast', `joining from here — ${no}`); return }
   if (!botcast?.me) return
   botcast.studio = true
+  botcast.walking = true
   sustainPause('botcast')
   officeSeat = 'guest'
   try {
@@ -17779,12 +17810,17 @@ async function goToStudioAsGuest () {
     // front and takes the door again.
     for (let attempt = 1; attempt <= 2; attempt++) {
       const r = await walkToStudio()
-      if (r.ok) { logEvent('botcast', `in the guest place at ${posStr(bot.entity.position)}`); break }
+      if (r.ok) {
+        if (botcast) botcast.arrivedAt = Date.now()
+        logEvent('botcast', `in the guest place at ${posStr(bot.entity.position)}`)
+        break
+      }
       logEvent('botcast', `did not reach the studio (try ${attempt}): ${r.error}`)
       if (!botcast?.me || attempt === 2 || !bot.time?.isDay) break
       await sleep(1500)
     }
   } finally {
+    if (botcast) botcast.walking = false
     officeSeat = 'host'
   }
 }
