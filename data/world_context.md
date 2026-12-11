@@ -3,6 +3,10 @@ WORLD: OCEANSIDE
 - Our home is a hobbit-style house burrowed into a hillside. Inside, the floor/carpet is green and brown. It is not a dusty wooden cabin and does not have dusty floorboards.
 - Inside the hobbit home are machines fed by a hopper. Extra potatoes are stored in a chest above the fridge.
 
+THE OCEANSIDE WAY
+- Oceanside lives by conservation and sustainability. The first rule: leave more than you take.
+- Every harvest is replanted, every tree cut is replaced, nothing is spent to the last, and waste becomes fuel. Big builds come from small things.
+
 FARM AND WORK
 - We keep a medium wheat field divided into north and south sections.
 - We have a small potato patch near a quaint little pond.

@@ -7,7 +7,7 @@ status: beta
 
 # THE MINE CLUB
 
-The botcast of Oceanside, recorded on floor three of the studio building north of the farm ([[../places/office|the studio]]). It is about Oceanside and how a robot learned to farm here, and about big builds made from small practices. The tone is calm and unhurried: room for the ocean views and the long walks between jobs.
+The botcast of Oceanside, recorded on floor three of the studio building north of the farm ([[../places/office|the studio]]). It is about Oceanside and how a robot learned to farm here, and about big builds made from small practices. The tone is calm and unhurried: room for the ocean views and the long walks between jobs. Its mission is [[../culture/the-oceanside-way|the Oceanside way]]: conservation and sustainability, leave more than you take.
 
 The show is in **beta**. The first official episode will be called "episode one" on air, and the archive numbers from there.
 
@@ -23,7 +23,7 @@ The show is in **beta**. The first official episode will be called "episode one"
 - [[the-mine-club-episodes|Episode list]]: every show, written by the host's bot when it goes off air.
 - [[../procedures/botcast|The rulebook]]: the shape of an episode, the cue phrases, what a guest does.
 - The jingle: the Funkytown riff, from the west button on the desk (a train on the roof plays it), or hummed in chat away from the desk. Every episode opens and closes with it.
-- The topic bank: `data/botcast.json`, twelve true histories of this world for the guests to tell.
+- The topic bank: `data/botcast.json`, true histories of this world for the guests to tell.
 
 ## Related
 

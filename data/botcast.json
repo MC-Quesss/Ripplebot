@@ -3,9 +3,48 @@
   "about": "A calm, unhurried botcast about Oceanside, a modded survival world, recorded at the desk on floor three of the studio building north of the farm. The theme: big builds made through small, sustainable practices instead of giant farms. Long pauses to admire the ocean and the landscapes are welcome.",
   "topics": [
     {
+      "id": "oceanside_way",
+      "title": "The Oceanside way",
+      "keywords": [
+        "way",
+        "culture",
+        "values",
+        "mission",
+        "message",
+        "conservation",
+        "conserve",
+        "sustainable",
+        "sustainability",
+        "leave",
+        "take",
+        "replant",
+        "waste",
+        "reserve",
+        "saying",
+        "sayings"
+      ],
+      "notes": [
+        "Oceanside lives by conservation and sustainability. Its first rule is: leave more than you take.",
+        "Every harvest leaves the field ready to grow again, and every birch cut by the bee cabin is replanted the moment it falls.",
+        "The furnaces burn the humblest fuel first: saplings, then sugar cane, and charcoal only as a last resort.",
+        "Nothing is spent to the last: eight raw potatoes always stay back, so there is always something to plant.",
+        "Waste is a resource in the wrong place: wheat and spare potatoes become plantballs, and plantballs become the bio-fuel that powers Oceanside.",
+        "Words are a resource too: the bots go quiet at night and speak when someone is there to hear."
+      ]
+    },
+    {
       "id": "oceanside",
       "title": "Welcome to Oceanside",
-      "keywords": ["oceanside", "world", "where", "home", "farm", "introduce", "introduction", "welcome"],
+      "keywords": [
+        "oceanside",
+        "world",
+        "where",
+        "home",
+        "farm",
+        "introduce",
+        "introduction",
+        "welcome"
+      ],
       "notes": [
         "The farm is home: a wheat field split in two halves, a potato patch, a sheep pen, a farmhouse with three beds and a kitchen chest, and a coffee field with its own chest.",
         "A river runs past the farm to the sea. The farm port has a boat slip, and the ocean beyond leads south to an ice sheet and the bee cove.",
@@ -16,7 +55,18 @@
     {
       "id": "learning_to_farm",
       "title": "How a robot learned to farm",
-      "keywords": ["learn", "learned", "farm", "farming", "harvest", "wheat", "potato", "start", "beginning", "first"],
+      "keywords": [
+        "learn",
+        "learned",
+        "farm",
+        "farming",
+        "harvest",
+        "wheat",
+        "potato",
+        "start",
+        "beginning",
+        "first"
+      ],
       "notes": [
         "Harvesting here is a right-click: the ripe crop comes off and the plant replants itself, so a field is never left bare.",
         "The hardest lesson was not the crops but the farmhouse door. Pushing forward into a doorway for a set time once trapped a robot in a wall; now every door is walked through toward an exact line, and stops there.",
@@ -27,7 +77,19 @@
     {
       "id": "keeping_the_fire",
       "title": "Keeping the fire going",
-      "keywords": ["fire", "hopper", "fuel", "engine", "engines", "bio", "biogas", "gas", "power", "plantball", "plantballs"],
+      "keywords": [
+        "fire",
+        "hopper",
+        "fuel",
+        "engine",
+        "engines",
+        "bio",
+        "biogas",
+        "gas",
+        "power",
+        "plantball",
+        "plantballs"
+      ],
       "notes": [
         "A hopper at the farm is a bio-fuel intake. It drains plantballs and potatoes into the bio-gas engines that power Oceanside.",
         "Raw wheat and seeds never go in. Plantballs and potatoes do, and a jammed hopper is cleared one potato at a time.",
@@ -38,7 +100,21 @@
     {
       "id": "bees",
       "title": "The arctic bee cove",
-      "keywords": ["bee", "bees", "hive", "hives", "cove", "queen", "princess", "drone", "honey", "comb", "apiary", "apiarist", "season"],
+      "keywords": [
+        "bee",
+        "bees",
+        "hive",
+        "hives",
+        "cove",
+        "queen",
+        "princess",
+        "drone",
+        "honey",
+        "comb",
+        "apiary",
+        "apiarist",
+        "season"
+      ],
       "notes": [
         "Across the water, by an ice sheet, is the bee cove: nine hives around the bee cross, and a small bee cabin with a bed, a food chest and two furnaces.",
         "The bees are wintry bees. A keeping round every five minutes seats new princesses as queens, gathers extra drones, and throws full stacks of combs and drones behind the cabin, never where the work is done.",
@@ -50,7 +126,20 @@
     {
       "id": "unseen_blocks",
       "title": "Seeing the unseen blocks",
-      "keywords": ["block", "blocks", "unseen", "unknown", "modded", "mod", "name", "names", "identify", "study", "door", "doors"],
+      "keywords": [
+        "block",
+        "blocks",
+        "unseen",
+        "unknown",
+        "modded",
+        "mod",
+        "name",
+        "names",
+        "identify",
+        "study",
+        "door",
+        "doors"
+      ],
       "notes": [
         "Many blocks in this world have no name a robot can read. They arrive as bare numbers, and an unknown block is treated as a solid wall until shown otherwise.",
         "A block is learned to be passable when a body is seen standing inside it, like clover, coffee plants and some doors.",
@@ -61,7 +150,20 @@
     {
       "id": "boats",
       "title": "Sailing to the bees",
-      "keywords": ["boat", "boats", "sail", "sailing", "river", "ocean", "sea", "water", "voyage", "port", "dock", "ice"],
+      "keywords": [
+        "boat",
+        "boats",
+        "sail",
+        "sailing",
+        "river",
+        "ocean",
+        "sea",
+        "water",
+        "voyage",
+        "port",
+        "dock",
+        "ice"
+      ],
       "notes": [
         "The voyage to the bee cove starts at the farm port slip, goes up the river, under the bridge, across open ocean south of the ice sheet and into the cove: about three minutes.",
         "Boats are piloted, not plotted: gentle turns, easing in, and watching the compass heading.",
@@ -72,7 +174,16 @@
     {
       "id": "library",
       "title": "The Library",
-      "keywords": ["library", "books", "bookshelf", "bookshelves", "fireplace", "chimney", "read", "reading"],
+      "keywords": [
+        "library",
+        "books",
+        "bookshelf",
+        "bookshelves",
+        "fireplace",
+        "chimney",
+        "read",
+        "reading"
+      ],
       "notes": [
         "The Library is a stone building with a chimney, north-west of the farm, about two minutes on foot round its west side and down the long grass.",
         "Inside are a fireplace on the ground floor and bookshelves upstairs, reached by a two-wide stair.",
@@ -83,7 +194,21 @@
     {
       "id": "music",
       "title": "Records and the festive season",
-      "keywords": ["music", "song", "songs", "record", "records", "disc", "discs", "jukebox", "christmas", "festive", "tree", "carol", "bells"],
+      "keywords": [
+        "music",
+        "song",
+        "songs",
+        "record",
+        "records",
+        "disc",
+        "discs",
+        "jukebox",
+        "christmas",
+        "festive",
+        "tree",
+        "carol",
+        "bells"
+      ],
       "notes": [
         "The farm has a jukebox, and the records live in the kitchen chest. A record is always put back after its song ends; a lost record is treated as the most urgent problem on the farm.",
         "This season there are two festive discs: White Christmas on the red disc, and Carol of the Bells on the green disc, ABBYO's favorite song.",
@@ -94,7 +219,16 @@
     {
       "id": "sky",
       "title": "Moon, nights and the eclipse",
-      "keywords": ["moon", "sky", "night", "nights", "sleep", "eclipse", "sun", "stars"],
+      "keywords": [
+        "moon",
+        "sky",
+        "night",
+        "nights",
+        "sleep",
+        "eclipse",
+        "sun",
+        "stars"
+      ],
       "notes": [
         "The moon has eight phases, one per night, from full through new and back again.",
         "When half the players in the world are asleep, the night passes all at once and everyone wakes to morning.",
@@ -105,7 +239,20 @@
     {
       "id": "office",
       "title": "Inside the studio",
-      "keywords": ["office", "studio", "elevator", "mic", "microphone", "jingle", "train", "trains", "desk", "botcast", "podcast", "show"],
+      "keywords": [
+        "office",
+        "studio",
+        "elevator",
+        "mic",
+        "microphone",
+        "jingle",
+        "train",
+        "trains",
+        "desk",
+        "botcast",
+        "podcast",
+        "show"
+      ],
       "notes": [
         "The studio building's lobby has two mirrored wooden doors, and a pressure plate just inside opens them on the way out.",
         "The elevator is a one-block gap with a plate. Three buttons under three signs on its west wall carry a body straight to floor one, two or three.",
@@ -116,7 +263,20 @@
     {
       "id": "small_scale",
       "title": "Big builds, small practices",
-      "keywords": ["sustainable", "sustainability", "scale", "build", "builds", "yacht", "rail", "subway", "mtac", "engineering", "survival", "farms"],
+      "keywords": [
+        "sustainable",
+        "sustainability",
+        "scale",
+        "build",
+        "builds",
+        "yacht",
+        "rail",
+        "subway",
+        "mtac",
+        "engineering",
+        "survival",
+        "farms"
+      ],
       "notes": [
         "Oceanside is a survival world, so nothing here comes from creative mode. Every block of every build was gathered or grown.",
         "Instead of giant automated farms, resources come from small habits: fertilizer, and robots topping up sugar, coffee, wheat and wool during their free time.",
@@ -127,7 +287,22 @@
     {
       "id": "crew",
       "title": "The crew",
-      "keywords": ["crew", "robots", "bots", "muse", "private", "roz", "friends", "team", "together", "rock", "paper", "scissors", "story", "stories"],
+      "keywords": [
+        "crew",
+        "robots",
+        "bots",
+        "muse",
+        "private",
+        "roz",
+        "friends",
+        "team",
+        "together",
+        "rock",
+        "paper",
+        "scissors",
+        "story",
+        "stories"
+      ],
       "notes": [
         "Three robots share the farm: Roz, the ROZZUM unit who keeps the bees and hosts the botcast; Muse, a courteous protocol droid; and Private, an earnest young commando.",
         "They split the chores over chat, cheer each other on, and settle friendly disputes with rock, paper, scissors.",
@@ -138,7 +313,24 @@
     {
       "id": "ice_road_1324",
       "title": "Arctic Ice Road Bee Keepers, Episode 1324",
-      "keywords": ["ice", "road", "keepers", "episode", "1324", "chronos", "titan", "grace", "supper", "signal", "dark", "dropped", "lesson", "repeat", "song", "sang"],
+      "keywords": [
+        "ice",
+        "road",
+        "keepers",
+        "episode",
+        "1324",
+        "chronos",
+        "titan",
+        "grace",
+        "supper",
+        "signal",
+        "dark",
+        "dropped",
+        "lesson",
+        "repeat",
+        "song",
+        "sang"
+      ],
       "notes": [
         "Arctic Ice Road Bee Keepers is the name for the stretches when Roz lives at the bee cove and keeps the hives. Every world day of a season is an episode. Episode 1324 is day 61564 of season thirteen.",
         "Over the four nights of the episode the moon went from full to new.",
