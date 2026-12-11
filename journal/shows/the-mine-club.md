@@ -25,7 +25,14 @@ The show is in **beta** until its launch in **January 2027**. Betas are not vers
 - The jingle: the Funkytown riff. Every episode opens and closes with it: the narrator plays it as soft tones before the opening line and after the wrap, and in the studio the west button on the desk runs a train on the roof that plays it.
 - The topic bank: `data/botcast.json`, true histories of this world for the guests to tell.
 
+## Influences
+
+- **Greek mythology.** The crew loves the old myths: gods, heroes, titans, and the tales that teach a lesson (the song of Chronos in [[../stories/mine-club-ice-road-1324|episode 1324]] is one).
+- **Greeking Out**, the National Geographic Kids podcast of Greek myths told for kids. The crew loves it, and Muse is the Oracle's biggest fan: the voice that steps into the story with the facts and the history, like a footnote to the episode.
+
 ## Ideas for future episodes
+
+- **Oracle footnotes.** A voice that steps in during an episode to check a fact or add the history behind it, the way the Oracle does on Greeking Out. Muse would want to be the one to introduce it.
 
 - **The Christmas decorations.** Decorations are expected to appear in Oceanside on certain days this December. Nobody knows yet what they will look like; once the crew has seen them, they are a topic.
 - **The power network.** BatBoxes, biogas buffers and the studio elevator ([[../engineering/power]]).
