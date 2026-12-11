@@ -7643,6 +7643,37 @@ function pickWheatReadyLine () {
   return pickAvoidingRecentPhrase(pool)
 }
 
+// Who each person is talking with: the crewmate their last named line was
+// for. An unnamed line within CHAT_CONVO_MS of it continues that exchange.
+const CHAT_CONVO_MS = 120_000
+const chatConvo = new Map() // speaker (lowercase) → { with, at }
+function crewNamedIn (message) {
+  const mine = new Set([NICKNAME, bot.username].filter(Boolean).map(n => n.toLowerCase()))
+  const named = []
+  for (const n of KNOWN_BOT_NAMES) {
+    const name = String(n).toLowerCase()
+    if (!name || mine.has(name)) continue
+    if (new RegExp(`\\b${name.replace(/[^a-z0-9]/g, '')}\\b`, 'i').test(message)) named.push(name)
+  }
+  return named
+}
+function noteChatAddressee (username, message, fromBot) {
+  if (fromBot) return
+  const key = String(username).toLowerCase()
+  if (nickRe && nickRe.test(message)) { chatConvo.set(key, { with: 'me', at: Date.now() }); return }
+  const others = crewNamedIn(message)
+  if (others.length) chatConvo.set(key, { with: others[0], at: Date.now() })
+}
+// The crewmate a line is meant for, when it is not this bot; null otherwise.
+function addressedToOtherCrew (username, message, fromBot) {
+  const others = crewNamedIn(message)
+  if (others.length) return others[0]
+  if (fromBot) return null
+  const c = chatConvo.get(String(username).toLowerCase())
+  if (c && c.with !== 'me' && Date.now() - c.at <= CHAT_CONVO_MS) return c.with
+  return null
+}
+
 const WHEAT_ACK_RE = /\b(got it|we know|i know|i hear you|heard you|enough|ok ok|okay okay|we get it|yes we know|yeah we know)\b/i
 // Nothing left once the acknowledgment, names and filler words are gone.
 function isBareAck (message) {
@@ -16751,6 +16782,8 @@ bot.on('chat', (username, message) => {
     }
   }
 
+  noteChatAddressee(username, message, fromBot)
+
   // Reflex tier: deterministic commands, only when addressed by name. Safety
   // commands (stop, stand down) live here so they never wait on inference.
   // When following a player, anything they say is implicitly addressed to us.
@@ -16812,6 +16845,14 @@ bot.on('chat', (username, message) => {
       deliverPunchline()
       return
     }
+  }
+
+  // A line for someone else is not ours to answer: one that names another
+  // crewmate and not this bot, or an unnamed line from a person who is in
+  // the middle of talking with another crewmate.
+  if (!namedMe && !implicitlyAddressed) {
+    const toOther = addressedToOtherCrew(username, message, fromBot)
+    if (toOther) { logEvent('chat-router', `left to ${toOther}: <${username}> ${message.slice(0, 60)}`); return }
   }
 
   // Everything else — named conversation, unaddressed chatter, group-wide
@@ -17509,6 +17550,10 @@ async function officeArriveSteps (myGen) {
   for (const wp of OFFICE.deskWalk) {
     await pathTo(wp, 0, 15000)
     checkAbort(myGen)
+    if (wp === OFFICE.deskWalk[0] && officeSeat !== 'guest' && studioCuePageWanted) {
+      studioCuePageWanted = false
+      await officeCollectCuePage(myGen)
+    }
   }
   if (officeSeat === 'guest') {
     // The deskWalk ends just behind the guest's place: align, step north into it.
@@ -17525,6 +17570,49 @@ async function officeArriveSteps (myGen) {
   await ghostWalk(myGen, OFFICE.chairs, 0, 'z', OFFICE.seatedZ, 'lte', 2500)
   await bot.look(0, 0.2, true)
   logEvent('office', `in the chair at the desk on floor three, ${posStr(bot.entity.position)}`)
+}
+
+// The episode's cue page waits in the item frame on the north side of the
+// monitor. Answering the studio signal, the host stops there on the way from
+// the elevator to the desk: from the north side of the desk the page drops
+// within reach (tapped from the chair it lands on the desk top, out of reach).
+const STUDIO_CUE_FRAME = { x: -298, y: 81, z: 486 }
+const STUDIO_CUE_SPOT = { x: -297, y: 80, z: 485 }
+let studioCuePageWanted = false
+let studioCuePage = null // the page collected on the last summons, read
+// The page's words after the show's name and the episode line. Printed lines
+// wrap mid-phrase: lines run together within a paragraph, and a blank line
+// ends one.
+function describeCuePage (page) {
+  const paras = []
+  let cur = []
+  for (const raw of [...page.lines, '']) {
+    const l = raw.trim()
+    if (l) { cur.push(l); continue }
+    if (cur.length) paras.push(cur.join(' ')); cur = []
+  }
+  const kept = paras.filter(p => !/^the mine club$/i.test(p) && !/^episode\s*:/i.test(p))
+    .map(p => p.replace(/\s+/g, ' ').replace(/([^.!?])$/, '$1.'))
+  return kept.length ? kept.join(' ') : 'It is blank.'
+}
+async function officeCollectCuePage (myGen) {
+  const frame = itemFramesNear(new Vec3(STUDIO_CUE_FRAME.x + 0.5, STUDIO_CUE_FRAME.y + 0.5, STUDIO_CUE_FRAME.z + 0.5), 1.5)[0]
+  if (!frame) { logEvent('frame', 'cue page: no frame seen north of the monitor'); return }
+  if (!frameItem(frame)) { logEvent('frame', 'cue page: the frame is empty'); return }
+  try {
+    await pathTo(STUDIO_CUE_SPOT, 0, 8000)
+    checkAbort(myGen)
+    const before = new Set(bot.inventory.items().map(i => `${i.slot}:${i.count}`))
+    const r = await takeFromFrame(frame)
+    logEvent('frame', `cue page: ${r.ok ? 'collected' : `not collected (${r.error || 'nothing picked up'})`}`)
+    if (r.ok) {
+      const fresh = bot.inventory.items().filter(i => !before.has(`${i.slot}:${i.count}`)).map(readPrintout).find(Boolean)
+      studioCuePage = fresh || readPrintout(frame) || null
+    }
+  } catch (e) {
+    if (e instanceof AbortError) throw e
+    logEvent('frame', `cue page stopped: ${e.message}`)
+  }
 }
 
 // From floor three or the lobby out to the ground in front of the doors.
@@ -18293,6 +18381,8 @@ async function goToStudioAsGuest () {
   }
 }
 
+const GUEST_LINGER_MAX_MS = 90_000
+const GUEST_LINGER_AFTER_JINGLE_MS = 12_000
 async function wrapGuestSpot () {
   const inStudio = officeZone() !== null // however the guest got there
   await botcastGuestLine(botcastSituation(
@@ -18301,6 +18391,12 @@ async function wrapGuestSpot () {
   const walkHome = inStudio && bot.time?.isDay && !isBedtime()
   endBotcast('the host wrapped the show', { resume: !walkHome })
   if (!walkHome) return
+  // The listeners hear the show a little behind the chat: the guest stays in
+  // place until the host's closing jingle has played (heard as the west desk
+  // button), then a beat more, so it does not walk off mid-narration.
+  const wrapAt = Date.now()
+  while (Date.now() - wrapAt < GUEST_LINGER_MAX_MS && !(jingleHeard.last && jingleHeard.last.at > wrapAt && jingleHeard.last.which === 'west')) await sleep(1000)
+  await sleep(GUEST_LINGER_AFTER_JINGLE_MS)
   runWalkRoute('farm_to_office', { reverse: true, fromNearest: true })
     .then(r => logEvent('botcast', r.ok ? 'home from the studio' : `did not get home from the studio: ${r.error}`))
     .catch(e => logEvent('botcast', `walk home failed: ${e.message}`))
@@ -18410,6 +18506,7 @@ bot.on('blockUpdate', (oldBlock, newBlock) => {
   const here = bot.entity?.position
   const dist = here ? here.distanceTo(newBlock.position).toFixed(0) : '?'
   jingleHeard.last = { which, by, at: Date.now(), dist: Number(dist) }
+  noteNarrated(NARRATION_JINGLE_S)
   jingleHeard.count++
   logEvent('jingle', `${which} desk button pressed${by ? ` (by ${by})` : ''}, heard from ${dist} blocks away`)
   answerStudioSignal(which, by).catch(e => logEvent('jingle', `studio signal: ${e.message}`))
@@ -18436,6 +18533,7 @@ async function answerStudioSignal (which, by) {
   if (officeZone() === 'three') { say(studioSignalLine('alreadyUp')); return }
   const no = await officeVisitRefusal()
   if (no) { say(`Signal received. ${no}`); return }
+  studioCuePageWanted = true
   studioSignal.busy = true
   abortGen++
   followTarget = null; followEntity = null; followChainPos = 0
@@ -18443,9 +18541,14 @@ async function answerStudioSignal (which, by) {
   say(studioSignalLine('setOff'))
   logEvent('jingle', `answering the studio signal (${which} button${by ? `, ${by}` : ''}) from ${posStr(bot.entity.position)}`)
   try {
+    studioCuePage = null
     const r = await walkToStudio()
-    say(r.ok ? studioSignalLine('arrived') : `I did not reach the studio: ${r.error}${r.leg ? `, at leg ${r.leg}` : ''}.`)
+    // A collected cue page says what happens next: the host reads it out
+    // instead of asking what is needed.
+    if (r.ok && studioCuePage) say(`Page in hand. ${describeCuePage(studioCuePage)}`)
+    else say(r.ok ? studioSignalLine('arrived') : `I did not reach the studio: ${r.error}${r.leg ? `, at leg ${r.leg}` : ''}.`)
   } finally {
+    studioCuePageWanted = false
     studioSignal.busy = false
     sustainResume('walk_route ended')
   }
@@ -18462,6 +18565,19 @@ const STUDIO_SUMMONED_IDLE_MS = 120_000
 const STUDIO_IDLE_SPOT = { x: -291, y: 73, z: 486 }
 const studioIdle = { since: 0, busy: false, summoned: false }
 function studioIdleWaitMs () { return studioIdle.summoned ? STUDIO_SUMMONED_IDLE_MS : STUDIO_IDLE_MS }
+// What keeps the studio's owner on floor three right now (empty: nothing).
+function studioIdleHolds () {
+  const wait = studioIdleWaitMs()
+  const now = Date.now()
+  const holds = {
+    notMine: !officeIsMine(), sleeping: !!bot.isSleeping, zone: officeZone(), task: taskBusy(),
+    show: broadcastUnderway(), bedtime: isBedtime(), night: !bot.time?.isDay, follow: !!followTarget,
+    signal: studioSignal.busy, traversal: officeTraversalBusy,
+    saidAgoS: Math.round((now - lastSaidAt) / 1000), operatorAgoS: Math.round((now - lastOperatorAt) / 1000),
+    jingleAgoS: Math.round((now - (jingleHeard.selfPressAt || 0)) / 1000),
+  }
+  return { waitS: wait / 1000, summoned: studioIdle.summoned, busy: studioIdle.busy, sinceS: studioIdle.since ? Math.round((now - studioIdle.since) / 1000) : null, holds }
+}
 async function goIdleToFloorTwo () {
   const task = beginTask('studio-idle', 'down to floor two')
   if (!task.allowed) return
@@ -19445,7 +19561,56 @@ registerCommand('botcast', (args) => {
 registerCommand('studio_fridge', (args) => runStudioFridge({ take: Number(args?.take) || STUDIO_FRIDGE_TAKE, user: 'ctl' }))
 // The last desk-button press heard, and how many since launch.
 registerCommand('jingle_heard', () => ({ ok: true, count: jingleHeard.count, last: jingleHeard.last ? { ...jingleHeard.last, agoSec: Math.round((Date.now() - jingleHeard.last.at) / 1000) } : null }))
-registerCommand('jingle', (args) => playJingle(args?.which === 'east' ? 'east' : 'west').catch(e => ({ ok: false, error: e.message })))
+// The narrator (ripple, on this machine) reads the show aloud a little behind
+// the chat. data/narration.json holds its backlog; a status older than the
+// stale limit, or none, means no narrator is running and nothing to wait for.
+const NARRATION_STATUS_FILE = path.join(__dirname, 'data', 'narration.json')
+const NARRATION_STALE_MS = 10 * 60_000
+function narrationStatus () {
+  try {
+    const st = JSON.parse(fs.readFileSync(NARRATION_STATUS_FILE, 'utf8'))
+    if (!st.on || Date.now() - st.at > NARRATION_STALE_MS) return null
+    return st
+  } catch { return null }
+}
+// Without a narrator's status (ripple on another computer, or none), the
+// backlog is estimated from the chat itself: every line said in game is read
+// aloud at about NARRATION_WORDS_PER_S, one after another, so the speaker
+// finishes at narrationEst.end. A jingle adds its own length.
+const NARRATION_WORDS_PER_S = 2.4
+const NARRATION_LINE_GAP_S = 0.7
+const NARRATION_JINGLE_S = 9
+const narrationEst = { end: 0 }
+function noteNarrated (seconds) { narrationEst.end = Math.max(Date.now(), narrationEst.end) + seconds * 1000 }
+bot.on('chat', (username, message) => {
+  const words = String(message).split(/\s+/).filter(Boolean).length
+  if (words) noteNarrated(words / NARRATION_WORDS_PER_S + NARRATION_LINE_GAP_S)
+})
+function narrationBusy () {
+  const st = narrationStatus()
+  if (st) return st.playing || st.pending > 0
+  return Date.now() < narrationEst.end
+}
+// Wait for the narrator to finish what it has (capped), then a short beat.
+async function waitForNarration (maxMs = 60000, beatMs = 1200) {
+  const start = Date.now()
+  await sleep(1500) // the narrator picks up the latest line first
+  while (narrationBusy() && Date.now() - start < maxMs) await sleep(500)
+  await sleep(beatMs)
+  return { waitedMs: Date.now() - start, caughtUp: !narrationBusy() }
+}
+registerCommand('studio_idle', () => ({ ok: true, ...studioIdleHolds() }))
+registerCommand('narration', async (args) => {
+  const estLeftS = Math.max(0, Math.round((narrationEst.end - Date.now()) / 1000))
+  if (args?.wait) return { ok: true, ...(await waitForNarration(Number(args.max_ms) || 60000)), status: narrationStatus(), estLeftS }
+  return { ok: true, status: narrationStatus(), source: narrationStatus() ? 'ripple' : 'estimate', estLeftS, busy: narrationBusy() }
+})
+// The host presses a jingle only once the narrator has caught up with the
+// show (args.now skips the wait).
+registerCommand('jingle', async (args) => {
+  const waited = args?.now ? null : await waitForNarration(Number(args?.max_ms) || 60000)
+  try { return { ...(await playJingle(args?.which === 'east' ? 'east' : 'west')), waited } } catch (e) { return { ok: false, error: e.message } }
+})
 
 registerCommand('goto', (args, cmd) => {
   preemptIdleWander('ctl goto')
@@ -20164,32 +20329,48 @@ registerCommand('activate_entity', (args, cmd) => {
     .then(() => ({ ok: true, mode, name: ent.name, id, x: ent.position.x, y: ent.position.y, z: ent.position.z }))
     .catch(e => ({ ok: false, error: e.message }))
 })
-// Take the item out of an item frame: one left-click pops it out as a drop
-// (a second would break the frame itself, so there is never a second), then
-// walk onto the drop to pick it up. args: { id?, radius? } (default: the
-// nearest frame holding an item within radius 5).
-registerCommand('take_from_frame', async (args) => {
-  const radius = Number(args?.radius) || 5
-  const me = bot.entity.position
-  const frames = Object.values(bot.entities).filter(e => e && /item_frame/i.test(e.name || '') && e.position.distanceTo(me) <= radius)
-  const frame = args?.id != null ? bot.entities[Number(args.id)] : frames.sort((a, b) => a.position.distanceTo(me) - b.position.distanceTo(me))[0]
-  if (!frame) return { ok: false, error: `no item frame within ${radius}`, seen: frames.length }
+// Item frames. A frame's item rides in its entity metadata (1.12: index 6, a
+// slot; an empty frame has none or an empty slot). One left-click pops the
+// item out as a drop; a left-click on an EMPTY frame breaks the frame itself,
+// so a frame is only ever tapped when it holds something, and only once.
+function frameItem (frame) {
+  const md = frame?.metadata
+  if (!md) return null
+  const slot = md[6]
+  if (!slot || typeof slot !== 'object') return null
+  const id = slot.itemId ?? slot.blockId
+  if (id == null || id === -1 || slot.present === false || slot.itemCount === 0) return null
+  return slot
+}
+function itemFramesNear (pos, radius) {
+  return Object.values(bot.entities).filter(e => e && /item_frame/i.test(e.name || '') && e.position.distanceTo(pos) <= radius)
+}
+async function takeFromFrame (frame) {
+  if (!frameItem(frame)) return { ok: false, error: 'the frame is empty', frame: { id: frame.id, x: frame.position.x, y: frame.position.y, z: frame.position.z } }
   const before = bot.inventory.items().reduce((n, i) => n + i.count, 0)
-  try {
-    await bot.lookAt(frame.position, true)
-    bot.attack(frame)
-  } catch (e) { return { ok: false, error: e.message } }
+  await bot.lookAt(frame.position, true)
+  bot.attack(frame)
   await sleep(600)
   const drop = Object.values(bot.entities)
-    .filter(e => e && (e.name === 'item' || e.objectType === 'Item' || e.type === 'object') && e.position.distanceTo(frame.position) <= 3)
+    .filter(e => e && e.name === 'item' && e.position.distanceTo(frame.position) <= 3)
     .sort((a, b) => a.position.distanceTo(frame.position) - b.position.distanceTo(frame.position))[0]
   if (drop) {
     try { await pathTo({ x: Math.floor(drop.position.x), y: Math.floor(drop.position.y), z: Math.floor(drop.position.z) }, 0, 6000) } catch (_) {}
   }
   await sleep(800)
-  const after = bot.inventory.items().reduce((n, i) => n + i.count, 0)
-  logEvent('frame', `tapped the frame at ${posStr(frame.position)}: ${after > before ? 'took its item' : 'nothing picked up'}`)
-  return { ok: after > before, frame: { id: frame.id, x: frame.position.x, y: frame.position.y, z: frame.position.z }, picked: after - before, dropSeen: !!drop }
+  const picked = bot.inventory.items().reduce((n, i) => n + i.count, 0) - before
+  logEvent('frame', `tapped the frame at ${posStr(frame.position)}: ${picked > 0 ? 'took its item' : 'nothing picked up'}`)
+  return { ok: picked > 0, frame: { id: frame.id, x: frame.position.x, y: frame.position.y, z: frame.position.z }, picked, dropSeen: !!drop }
+}
+// ctl: take the item out of a frame and pick it up. args: { id?, radius?, dry? }
+// (default: the nearest frame within radius 5; dry: only report what it holds).
+registerCommand('take_from_frame', async (args) => {
+  const radius = Number(args?.radius) || 5
+  const frame = args?.id != null ? bot.entities[Number(args.id)]
+    : itemFramesNear(bot.entity.position, radius).sort((a, b) => a.position.distanceTo(bot.entity.position) - b.position.distanceTo(bot.entity.position))[0]
+  if (!frame) return { ok: false, error: `no item frame within ${radius}` }
+  if (args?.dry) return { ok: true, frame: { id: frame.id, x: frame.position.x, y: frame.position.y, z: frame.position.z }, holds: frameItem(frame), metadata6: frame.metadata?.[6] ?? null }
+  try { return await takeFromFrame(frame) } catch (e) { return { ok: false, error: e.message } }
 })
 registerCommand('activate_block', (args, cmd) => {
   // args: { x, y, z } — right-click the block at those absolute coords.
@@ -20814,13 +20995,13 @@ registerCommand('quit', (args, cmd) => {
 
 // Reads (state queries a monitor may poll) do not count as the operator
 // acting; every other ctl command does, which keeps studio idle time waiting.
-const PASSIVE_CTL = new Set(['pos', 'time', 'deaths', 'task_status', 'botcast', 'heath', 'inventory', 'nearby_entities', 'nearby_players', 'whoami', 'sustain_status', 'jingle_heard', 'pathfind_status', 'block_at', 'find_blocks', 'auto_food', 'collision'])
+const PASSIVE_CTL = new Set(['studio_idle', 'narration', 'keep_bees_status', 'window_slots', 'jukebox_status', 'pos', 'time', 'deaths', 'task_status', 'botcast', 'heath', 'inventory', 'nearby_entities', 'nearby_players', 'whoami', 'sustain_status', 'jingle_heard', 'pathfind_status', 'block_at', 'find_blocks', 'auto_food', 'collision'])
 let lastOperatorAt = 0
 function handleCommand (cmd) {
   const { action, args = {} } = cmd
   const handler = COMMANDS[action]
   if (!handler) return { ok: false, error: `unknown action: ${action}` }
-  if (!PASSIVE_CTL.has(action)) lastOperatorAt = Date.now()
+  if (!PASSIVE_CTL.has(action) && !/_status$|_slots$|^read_/.test(action)) lastOperatorAt = Date.now()
   return handler(args, cmd)
 }
 

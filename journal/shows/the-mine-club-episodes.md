@@ -66,3 +66,9 @@ Roz hosted Muse from the desk on floor three and welcomed home a listener back f
 - Aired: 2026-12-11, world day 61683; host Roz
 
 Roz opened the episode by reading a printed page from a player, titled episode.lua, which named the show and episode one and praised Roz, and Roz kept it as the first letter ever printed for her. The player explained that a printer turns
+
+## Beta: how we get better through iteration
+
+- Aired: 2026-12-11, world day 61685; host Roz; guests Private
+
+On The Mine Club, Roz hosted Private, the rookie who trips and learns, for an episode about getting better through iteration, and Private admitted he still clutches his flippers riding the elevator up but trusts it a little more each time. Roz shared that her first trip to the kitchen and fridge on floor two stalled at an invisible wall, and Private described his recipe for failure: have a small wobble, write down exactly what went wrong, then walk up to the wall knowing it In a new segment on iterating the show itself, they talked about wheat reports interrupting broadcasts until a player asked for quiet on air, and Roz corrected her own claim of five tries to fix the wrap, admitting it was several and For next time, Private asked that they practice pausing to admire the ocean together, naming the farm port by the boat slip as the place to do it, where the river takes its time out to the sea.

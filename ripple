@@ -765,8 +765,20 @@ function renderAhead () {
     } catch {}
   }
 }
+// The narration's backlog, for the show's host: data/narration.json says how
+// many lines are still to be spoken and whether one is playing now, so the
+// host can let the speaker catch up before the next jingle or line.
+const NARRATION_STATUS = path.join(__dirname, 'data', 'narration.json')
+let narrStatusLast = ''
+function writeNarrStatus () {
+  const status = { on: narr.on, playing: !!narr.proc, pending: narr.queue.length, at: Date.now() }
+  const key = `${status.on}|${status.playing}|${status.pending}`
+  if (key === narrStatusLast) return
+  narrStatusLast = key
+  try { fs.writeFileSync(NARRATION_STATUS, JSON.stringify(status)) } catch {}
+}
 function narrateNext () {
-  renderAhead()
+  try { renderAhead() } finally { setImmediate(writeNarrStatus) }
   if (narr.proc || !narr.on || !narr.queue.length) return
   const item = narr.queue.shift()
   const { name, text, raw } = item

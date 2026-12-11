@@ -22,6 +22,9 @@ data/heath.json
 # Whose disc is in the jukebox (per-bot runtime state)
 data/now-playing.json
 
+# The narrator's backlog (ripple runtime state)
+data/narration.json
+
 # Personal Voice helper, built from tools/pvsay.swift by ripple
 tools/pvsay
 # Piper text-to-speech for ripple, installed by tools/piper-setup

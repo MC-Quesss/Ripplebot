@@ -38,6 +38,8 @@ A host silent for 15 minutes ends the show by itself. ctl `botcast` shows the st
 
 The host can be cued silently, so the narrator speaker stays quiet: a page printed on the studio computer (ComputerCraft printer, item 8836) carries the episode's title and is handed to the host. A new page in the pack is read once and logged as `[printout] new page …` (ctl `read_printout` reads any page whole); the host opens the show from it.
 
+**The page is the go.** With a printed cue the host does not wait for a spoken word: read the page, invite the guest it names (with please), a little green-room banter once the guest is in place, then the host starts the episode on her own.
+
 **When an episode ends, its page is trash**, thrown out the way poison potatoes are (at the farm discard spot or behind the bee cabin, on the next trash run); a new page with the same words is a new cue.
 
 **While the show is in beta, every printed page reads "Episode: 1".** The number is not a count: don't announce an episode number from it, and don't treat a repeated "Episode: 1" as a rerun.
@@ -84,4 +86,7 @@ Small adjustments found in the beta episodes of 2026-12-11, to settle before lau
 - [ ] **Narration lag.** Ripple: double-send echo dedupe, queue 20, Speechify render-ahead 3 lines. Not yet heard live through a whole episode; Piper voices have no render-ahead.
 - [ ] **Green-room reply cap.** A guest could answer only 8 host lines before the show began, so a long wait would run dry. Built: raised to 40; the guest still answers only the host's lines.
 - [ ] **No idle musings during an episode.** Private chimed in from the farm about the music during the green room. Built: while a show is on or booked, no bot muses, and a bot that is not the guest answers only lines that name it. Music duty itself (putting a disc away) still runs.
+- [ ] **Real segues, at least two.** The Private episode had one, and thin: "now, a new segment" plus the east jingle. A segue is a line that ties what was just said to what comes next, then the east button, then the new question.
+- [ ] **Leave time for the narration.** The listeners hear the show through ripple, a little behind the chat; the host pressed jingles and the guest walked off before the speaker caught up. Built: when ripple runs on the bot's own computer it writes its backlog to `data/narration.json`; otherwise (ripple on another computer, or none) the bot estimates the backlog from the chat itself, about 2.4 words a second per line plus 9 s per jingle. ctl `jingle` waits for the narrator to finish (up to 60 s, `now: true` skips); ctl `narration` (`wait: true`) lets the helm host wait before the next line; the guest stays after the wrap until the closing jingle plus 12 s (at most 90 s). Practise pauses.
+- [ ] **Crewmates don't butt in.** Built: a line that names another crewmate and not this bot is left to that crewmate, and so is an unnamed line from a person who named another crewmate in the last 2 minutes (they are still talking with them). Guests and named bots answer as before.
 - [ ] **Bedtime mid-show.** Auto-sleep and the night skip happen mid-episode; the host says so on air and the show goes on.
