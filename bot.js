@@ -6495,6 +6495,7 @@ async function _tryIdleWander () {
     } else if (action === 'port') {
       await runIdleWanderToPort()
     }
+    if (abortGen === myGen) maybeWanderSong(action)
   } catch (e) {
     if (e.name === 'AbortError') return
     logEvent('idle-wander', `${action} failed: ${e.message}`)
@@ -6506,6 +6507,21 @@ async function _tryIdleWander () {
       await clearHand()
     }
   }
+}
+
+// A persona with a "wanderSong" pool and a "wanderSongChance" sometimes sings
+// a short line at the end of an outdoor idle walk: never indoors, on air, in
+// quiet hours, or more often than WANDER_SONG_GAP_MS.
+const WANDER_SONG_GAP_MS = 10 * 60_000
+let lastWanderSongAt = 0
+function maybeWanderSong (action) {
+  const chance = Number(personaSpec.wanderSongChance) || 0
+  const pool = personaSpec.functional.wanderSong
+  if (!chance || !pool?.length || action === 'stay' || action === 'inside') return
+  if (quietMode || botcastLive() || isBedtime() || insideHouse()) return
+  if (Date.now() - lastWanderSongAt < WANDER_SONG_GAP_MS || Math.random() >= chance) return
+  lastWanderSongAt = Date.now()
+  say(pickLine(pool))
 }
 
 function startIdleWanderTimer () {

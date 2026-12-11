@@ -635,9 +635,12 @@ const PRONOUNCE = (() => {
     return Object.entries(raw).map(([word, said]) => [new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'gi'), said])
   } catch { return [] }
 })()
+// A score like 1-0 or 2-1 is read "one to nothing" style: "1 to 0". Only a
+// lone pair of short numbers, so dates and longer runs are left alone.
+const SCORE_RE = /(?<![\d-])(\d{1,2})-(\d{1,2})(?![\d-])/g
 function pronounce (text) {
   for (const [re, said] of PRONOUNCE) text = text.replace(re, said)
-  return text
+  return text.replace(SCORE_RE, '$1 to $2')
 }
 function narrate (name, text) {
   if (!narr.on || NARRATE_SKIP_NAME.test(name)) return

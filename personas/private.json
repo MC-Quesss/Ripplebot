@@ -141,6 +141,10 @@
         "text": "I'm a penguin, weeeeeeeeeee!",
         "weight": "chaos + charm"
       },
+      {
+        "text": "Bonjour, I'm a penguin, oui oui!",
+        "weight": "chaos + charm"
+      },
       { "text": "Heading out! I'd semaphore my position but the sheep never relay the signal.", "weight": "charm + curiosity" }
     ],
     "retry": [
