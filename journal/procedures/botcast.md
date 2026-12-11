@@ -6,47 +6,45 @@ show: THE MINE CLUB
 
 # Running THE MINE CLUB
 
-The rulebook for a show: what the host says, and what the guest and the other bots do in response. The code is the botcast section of `bot.js`; the topic bank is `data/botcast.json`; the studio itself is in [[../places/office]].
+The rulebook for an episode. The bots follow these rules in code (the botcast section of `bot.js`); the topic bank is `data/botcast.json`; the studio is in [[../places/office]].
 
-## Cast
+## The shape of an episode
 
-- **Host:** Roz, usually from helm (the operator speaks for her), at the mic on floor three or from wherever she is. A player can host too.
-- **Guest:** one crew bot (Muse or Private), or a player. A bot guest answers in its own voice; a player guest just talks.
-- **Everyone else:** while a show is on air, the bots that are not the guest hold their ordinary chat and musings. Fire-duty codes and /me actions still go out, so chores carry on quietly. A helm bot is never held.
+1. **Jingle.** ctl `jingle` (Funkytown). At the studio desk it runs the train on the roof; anywhere else the host hums it in chat: ♪ Doo doo doo-doo doo... doo... doo, doo doo doo doo! ♪
+2. **Open and invite** in one line: "Welcome to The Mine Club. Muse, will you be my guest on the show?"
+3. **Name the topic, then ask:** "Today: our new voices. Muse, how does it sound to you?"
+4. **Segments.** Talk to the listeners freely; the guest only answers when spoken to. Mark a new segment with the east button (`{"action":"jingle","args":{"which":"east"}}`, desk only).
+5. **Wrap:** "That's a wrap. Thank you for being on the show, Muse." The guest says goodbye.
+6. **Jingle** again.
 
-## The host's lines
+## The cues
 
-The guest only reacts to these patterns, so use them as written.
+The bots react to these patterns only.
 
-| To do this | Say something like |
-|---|---|
-| Open the show, no bot guest | "Welcome to The Mine Club." / "We're on the air." / "The botcast is live." |
-| Open and invite a bot guest | Name the bot **and** the show in one line: "Muse, will you be my guest on the show?", "Private, come on the botcast." |
-| Book a guest for later | The same invite plus a time: "…tomorrow", "…in the morning", "…at dawn", "…tonight". Nobody goes on air; the guest walks to the studio at first light and waits. |
-| Name the episode's topic | "Today: our new voices." / "Today's topic: the river." / "Let's talk about the bees." Any topic works, in the bank or not. |
-| Ask the guest to pick | Use "topic", "story", "tell us", or "next segment" **without** naming one: the guest picks a fresh topic from the bank. |
-| Take a listener's question | A listener names the guest in their line; the guest answers them. |
-| Bring a second bot on | Invite it by name mid-show. |
-| Wrap | "That's a wrap." / "That is a wrap." / "End of the show." / "We're off the air." / "Thank you for being on the show, Muse." Any player may wrap too. |
+| Cue | Say something like | What happens |
+|---|---|---|
+| Invite | name a crew bot **and** the show: "Muse, come on the botcast", "Private, be our guest on The Mine Club" | the show is on air; the named bot is the guest |
+| Book | an invite with a time: "…tomorrow", "…in the morning", "…at dawn", "…tonight" | nothing goes on air; the guest walks to the studio at first light and waits (45 min; 10 min once there) |
+| Open | "Welcome to The Mine Club", "We're on the air", "The botcast is live" | on air with no bot guest (a player guest, or a booked bot) |
+| Topic | "Today: …", "Today's topic: …", "Let's talk about …" | the episode's topic, in the bank or not |
+| Wrap | "That's a wrap", "End of the show", "We're off the air", "Thank you for being on the show, Muse" | off air; the host or any player may wrap |
 
 A host silent for 15 minutes ends the show by itself. ctl `botcast` shows the state; `{"action":"botcast","args":{"end":true}}` takes it off air.
 
-## What the guest does
+## The guest
 
-- **Hello:** one warm line on the invite.
-- **Answers:** one reply per burst of host lines, at most about 230 characters, in its persona's voice. It draws on the host's named topic and on any bank topic whose keywords the host used. It invents no people, places or events, quotes no players, and says plainly when it doesn't know something.
-- **Where it is:** told as fact each turn. By daylight (before tick 11000) it walks up to the guest place east of the host chair; otherwise it joins from where it is. If it said hello from elsewhere and walked up mid-show, it is told so, and it never claims to have been somewhere it wasn't.
-- **Goodbye:** on the wrap, one thank-you line; then it walks home if it came to the studio by day, and fire duty resumes.
-- **Orders by name** (stop, stand down, follow, walk home, walk to the studio) still reach it on air.
+- **Speaks when spoken to.** One answer per burst of host lines that names it, asks a question, or asks for a story ("tell us…", "a topic", "next segment"). Lines to the listeners get no answer, so the host can do intros and transitions.
+- **Two guests on air:** each answers only when named.
+- **Listeners** reach the guest by naming it.
+- **Topics.** It speaks to the host's named topic from what it knows, and says so when it doesn't know. Asked to pick, it takes a fresh topic from the bank and tells one small true vignette. It invents no people, places or events and quotes no players.
+- **Where it is** is told to it each turn. By daylight it walks to the guest place east of the host chair; invited in the dark, it walks up at first light. It never claims to have been somewhere it wasn't.
+- **Goodbye** on the wrap; then it walks home if it came up by day, and fire duty resumes.
+- **Orders by name** (stop, stand down, follow, walk home, walk to the studio) reach it on air.
+
+## Everyone else
+
+While on air, the bots that are not the guest hold their ordinary chat and musings. /me actions and fire-duty codes still go out, so chores carry on quietly. A helm bot is never held: its operator decides.
 
 ## Cost
 
-A Claude-brain guest makes one API call per answer, about 9k input tokens each. A ten-exchange show is roughly 100k tokens. Keep shows to a handful of exchanges unless there is a reason to run long.
-
-## Host checklist (helm)
-
-1. By daylight, if the guest should be in the studio; at night it joins from where it is.
-2. Opening line with the invite, then name the topic in your next line.
-3. Wait for each answer before the next question: one burst gets one answer.
-4. Wrap with a pattern from the table, then watch for the guest's goodbye.
-5. Optional: the west button runs the jingle train at the open; the east button marks a segment.
+A Claude-brain guest makes one API call per answer. On air the guest's context is the show itself (the time, recent chat, where it is, the topic notes), not the farm, so each answer costs a few thousand tokens. Lines it isn't asked about cost nothing.

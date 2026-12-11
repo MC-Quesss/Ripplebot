@@ -6870,6 +6870,7 @@ function describeHeath () {
   ].join('\n')
 }
 
+const EXPRESSIVE_VOICE_RULE = 'Voice rule: NEVER say "task acquired", "task complete", "processing", "initiating", "commencing", "observation noted", or any robotic task-language. Speak with warmth, like a person.'
 function buildExpressiveContext (situation) {
   const parts = []
   const atCabin = nearCabin() || insideCabinBedroom()
@@ -6968,7 +6969,7 @@ function buildExpressiveContext (situation) {
   const others = Object.keys(bot.players || {}).filter(n => n !== bot.username)
   if (others.length) parts.push(`Also on the server: ${others.join(', ')}.`)
   if (recentChat.length) parts.push(`Recent chat:\n${recentChat.join('\n')}`)
-  parts.push('Voice rule: NEVER say "task acquired", "task complete", "processing", "initiating", "commencing", "observation noted", or any robotic task-language. Speak with warmth, like a person.')
+  parts.push(EXPRESSIVE_VOICE_RULE)
   parts.push(situation)
   return parts.join('\n\n')
 }
@@ -17540,62 +17541,94 @@ async function officeVisitRefusal () {
   return yieldTaskForOrder('walk to the studio')
 }
 
-// ── THE MINE CLUB: guest spots on the botcast ───────────────────────────────
-// A host invites a bot on air by name ("Muse, come on the botcast"). Every bot
-// that hears the invite treats the show as on air until the host wraps ("that's
-// a wrap") or has been silent for BOTCAST_IDLE_END_MS. The guest answers the
-// host — one reply per burst of host lines — in its own voice, drawing on the
-// topic bank in data/botcast.json for true histories of this world; every
-// other bot holds its plain chat (say) and its generated speech meanwhile. By
-// daylight the guest walks to the studio and sits in the second chair; at
-// night or from far away it joins from where it is. A helm bot never answers
-// on its own: its operator speaks for it.
-// The host's phrases and the show's rules: journal/procedures/botcast.md.
+// ── THE MINE CLUB: the botcast ──────────────────────────────────────────────
+// The show's rules, in one place (the host's side, with the exact phrases, is
+// journal/procedures/botcast.md):
+//  • Cues come from chat. An invite names a crew bot and the show; with a time
+//    ("tomorrow", "at dawn") it books the guest instead. An opening line puts
+//    the show on air with no bot guest. A wrap ends it.
+//  • An episode opens and closes with the jingle (ctl `jingle`), before the
+//    opening line and after the wrap: from the studio desk the host runs the
+//    jingle train; anywhere else it hums the riff in chat.
+//  • On air, every bot but the guest holds its plain chat and musings; /me
+//    actions and fire-duty codes still go out. A helm bot is never held.
+//  • The guest speaks when spoken to: one answer per burst of host lines that
+//    names it, asks a question, or asks for a story. With another guest on
+//    air, it answers only when named. Listeners reach it by name.
+//  • The host may name the episode's topic. Asked to pick, the guest takes a
+//    fresh topic from data/botcast.json, whose notes are true histories.
+//  • The guest is told where it is each turn. By daylight it walks to the
+//    guest place in the studio; invited in the dark, it walks up at first light.
+//  • A wrap, BOTCAST_IDLE_END_MS of host silence, or ctl `botcast` end takes
+//    the show off air; the guest says goodbye, walks home if it came up by
+//    day, and fire duty resumes.
 const BOTCAST_BANK_FILE = path.join(__dirname, 'data', 'botcast.json')
 let botcastBank = { show: 'THE MINE CLUB', about: '', topics: [] }
 try { botcastBank = JSON.parse(fs.readFileSync(BOTCAST_BANK_FILE, 'utf8')) } catch (e) { console.error(`[botcast] could not read ${BOTCAST_BANK_FILE}: ${e.message}`) }
 const BOTCAST_BURST_MS = 2500
 const BOTCAST_ORDER_REFLEXES = new Set(['stop', 'stand_down', 'follow', 'walk_home', 'walk_to_office'])
-const BOTCAST_INVITE_RE = /\b(?:guest|join\s+(?:me|us)|come\s+on(?:\s+air)?|be\s+on|on\s+air\s+with)\b[^.!?]{0,40}\b(?:botcast|bot\s*cast|podcast|mine\s+club|the\s+show)\b/i
-const BOTCAST_WRAP_RE = /\b(?:that(?:'?s|\s+is)\s+a\s+wrap|end\s+of\s+(?:the\s+)?(?:show|botcast|episode)|we(?:'?re|\s+are)\s+off\s+(?:the\s+)?air|thank(?:s|\s+you)?\b[^.!?]{0,40}\bfor\s+(?:being|coming)\s+(?:on\s+(?:the\s+)?(?:show|botcast|mine\s+club)|(?:our|my|the)\s+guest))/i
-// A show opening with a player as guest (or no guest): every bot listens.
-const BOTCAST_OPEN_RE = /\b(?:welcome\s+(?:back\s+)?to\s+(?:the\s+)?(?:mine\s+club|botcast)|we(?:'?re|\s+are)\s+(?:on\s+(?:the\s+)?air|live)\b|(?:the\s+)?(?:botcast|mine\s+club)\s+is\s+(?:on\s+(?:the\s+)?air|live))/i
-// An invite for later ("in the morning", "tomorrow") books the guest instead
-// of putting the show on air: nobody goes on air or holds their chat. The
-// booked guest walks to the studio at first light, waits there for the host,
-// and goes on air when the host invites it or opens the show.
-const BOTCAST_LATER_RE = /\b(?:in\s+the\s+morning|tomorrow|at\s+(?:dawn|daybreak|sunrise|first\s+light)|first\s+thing|later\s+today|tonight)\b/i
 const BOTCAST_BOOKING_MS = 45 * 60_000      // a booking nobody takes up lapses
 const BOTCAST_BOOKING_WAIT_MS = 10 * 60_000 // in the studio, how long to wait for the host
+// The jingle buttons on the studio desk: west runs the train that plays the
+// show's jingle (episode open and close), east marks a segment.
+const BOTCAST_JINGLES = { west: { x: -299, y: 81, z: 488 }, east: { x: -296, y: 81, z: 488 } }
+// The west jingle is the Funkytown riff (C C B-flat C, G, G, C F E C). Away
+// from the desk the host hums it; ripple sings a line marked with notes.
+const BOTCAST_JINGLE_HUM = '\u266A Doo doo doo-doo doo... doo... doo, doo doo doo doo! \u266A'
+const BOTCAST_RE = {
+  invite: /\b(?:guest|join\s+(?:me|us)|come\s+on(?:\s+air)?|be\s+on|on\s+air\s+with)\b[^.!?]{0,40}\b(?:botcast|bot\s*cast|podcast|mine\s+club|the\s+show)\b/i,
+  open: /\b(?:welcome\s+(?:back\s+)?to\s+(?:the\s+)?(?:mine\s+club|botcast)|we(?:'?re|\s+are)\s+(?:on\s+(?:the\s+)?air|live)\b|(?:the\s+)?(?:botcast|mine\s+club)\s+is\s+(?:on\s+(?:the\s+)?air|live))/i,
+  wrap: /\b(?:that(?:'?s|\s+is)\s+a\s+wrap|end\s+of\s+(?:the\s+)?(?:show|botcast|episode)|we(?:'?re|\s+are)\s+off\s+(?:the\s+)?air|thank(?:s|\s+you)?\b[^.!?]{0,40}\bfor\s+(?:being|coming)\s+(?:on\s+(?:the\s+)?(?:show|botcast|mine\s+club)|(?:our|my|the)\s+guest))/i,
+  later: /\b(?:in\s+the\s+morning|tomorrow|at\s+(?:dawn|daybreak|sunrise|first\s+light)|first\s+thing|later\s+today|tonight)\b/i,
+  // "Today: our new voices", "Today's topic: the river", "let's talk about the bees"
+  topic: /\b(?:today'?s\s+topic|topic(?:\s+(?:for\s+)?today)?|today|this\s+episode)\s*(?:is\s*)?[:–—-]\s*([^.!?]{3,80})|\b(?:we(?:'?re|\s+are)\s+talking\s+about|let'?s\s+talk\s+about|this\s+episode\s+is\s+about)\s+([^.!?]{3,80})/i,
+  // asking the guest to choose: a fresh topic from the bank
+  ask: /\b(?:topic|story|vignette|tell\s+(?:us|me|the\s+listeners)|what'?s\s+on\s+your\s+mind|anything\s+(?:else|new)|pick\s+something|next\s+segment)\b/i,
+}
 let botcastBooking = null // { host, madeAt, arrivedAt, tries }
-// The host names the episode's topic: "Today: our new voices", "Today's topic:
-// the river", "let's talk about the bees". A named topic outside the bank is
-// still the topic, and it is never swapped for a random one from the bank.
-const BOTCAST_HOST_TOPIC_RE = /\b(?:today'?s\s+topic|topic(?:\s+(?:for\s+)?today)?|today|this\s+episode)\s*(?:is\s*)?[:\u2013\u2014-]\s*([^.!?]{3,80})|\b(?:we(?:'?re|\s+are)\s+talking\s+about|let'?s\s+talk\s+about|this\s+episode\s+is\s+about)\s+([^.!?]{3,80})/i
-function noteHostTopic (message) {
-  const m = String(message).match(BOTCAST_HOST_TOPIC_RE)
-  if (!m || !botcast) return false
-  botcast.hostTopic = (m[1] || m[2]).trim().replace(/,\s*[A-Za-z0-9_]+$/, '') // drop a trailing ", Muse"
-  return true
-}
-const BOTCAST_TOPIC_ASK_RE = /\b(?:topic|story|vignette|tell\s+(?:us|me|the\s+listeners)|what'?s\s+on\s+your\s+mind|anything\s+(?:else|new)|pick\s+something|next\s+segment)\b/i
-
-function botcastLive () {
-  if (!botcast) return false
-  if (Date.now() - botcast.lastHostAt > BOTCAST_IDLE_END_MS) {
-    const wasGuest = botcast.me
-    endBotcast('the host went quiet')
-    if (wasGuest) sustainResume('botcast over')
-    return false
-  }
-  return true
-}
 
 // An invite counts only when it names one of the crew: talk about the show in
 // general never puts it on air.
 function botcastInviteNamesBot (message) {
   const low = String(message).toLowerCase()
   return [...KNOWN_BOT_NAMES].some(n => new RegExp(`\\b${n.replace(/[^a-z0-9]/g, '')}\\b`).test(low))
+}
+// The cue a line carries, if any: wrap, book (an invite for later), invite, open.
+function botcastCue (message) {
+  if (BOTCAST_RE.wrap.test(message)) return 'wrap'
+  if (BOTCAST_RE.invite.test(message) && botcastInviteNamesBot(message)) return BOTCAST_RE.later.test(message) ? 'book' : 'invite'
+  return BOTCAST_RE.open.test(message) ? 'open' : null
+}
+
+// Show state. seat (the guest's whereabouts): 'here' (joined from where it
+// is; walks up once it is light), 'walking', 'studio', or 'stays' (the walk
+// was refused or failed).
+function openShow (host, message) {
+  const now = Date.now()
+  botcast = {
+    host, me: false, seat: null, joinedFrom: null, arrivedAt: 0,
+    startedAt: now, lastHostAt: now,
+    topicId: null, hostTopic: null, usedTopics: new Set(),
+    otherGuests: new Set(), turns: 0, pending: [], timer: null,
+  }
+  noteHostTopic(message)
+}
+// resume: false when the guest still has a walk home ahead; the walk resumes
+// fire duty when it ends.
+function endBotcast (why, { resume = true } = {}) {
+  if (!botcast) return
+  const wasGuest = botcast.me
+  if (botcast.timer) clearTimeout(botcast.timer)
+  logEvent('botcast', `off air (${why})${wasGuest ? ` after ${botcast.turns} guest turns` : ''}`)
+  botcast = null
+  if (wasGuest && resume) sustainResume('botcast over')
+}
+// On air? A host silent for BOTCAST_IDLE_END_MS ends the show here.
+function botcastLive () {
+  if (!botcast) return false
+  if (Date.now() - botcast.lastHostAt <= BOTCAST_IDLE_END_MS) return true
+  endBotcast('the host went quiet')
+  return false
 }
 // Plain chat is held while a show is on air. A helm bot's operator decides.
 function botcastHolds () { return brainMode !== 'helm' && botcastLive() }
@@ -17604,6 +17637,12 @@ function botcastHolds () { return brainMode !== 'helm' && botcastLive() }
 // own host bot (the office owner at the mic), whoever did the inviting.
 function isShowHost (username) {
   return username === botcast?.host || String(username).toLowerCase() === OFFICE_OWNER
+}
+function noteHostTopic (message) {
+  const m = String(message).match(BOTCAST_RE.topic)
+  if (!m || !botcast) return false
+  botcast.hostTopic = (m[1] || m[2]).trim().replace(/,\s*[A-Za-z0-9_]+$/, '') // drop a trailing ", Muse"
+  return true
 }
 
 // Called for every chat line from someone else. Returns true when the line
@@ -17616,81 +17655,71 @@ function botcastHear (username, message, fromBot) {
   if (!fromBot && canGuest && !namesMe && WALK_TO_STUDIO_RE.test(message)) callGuestToStudio()
   // Orders by name (stop, stand down, follow, walk to the office or home)
   // always reach the reflex tier, on air or not.
-  if (namesMe && !fromBot && !BOTCAST_INVITE_RE.test(message)) {
+  if (namesMe && !fromBot && !BOTCAST_RE.invite.test(message)) {
     const stripped = extractMySegment(message).replace(nickRe, ' ').trim()
     if (CHAT_HANDLERS.some(r => BOTCAST_ORDER_REFLEXES.has(r.name) && r.pattern.test(stripped))) return false
   }
-  if (!botcastLive()) {
-    if (BOTCAST_INVITE_RE.test(message) && botcastInviteNamesBot(message) && BOTCAST_LATER_RE.test(message)) {
-      if (namesMe && canGuest) {
-        botcastBooking = { host: username, madeAt: Date.now(), arrivedAt: 0, tries: 0 }
-        logEvent('botcast', `booked as ${username}'s guest for later — to the studio at first light`)
-      }
-      return false // the router answers it as ordinary conversation
+  const cue = botcastCue(message)
+  const ctx = { username, message, fromBot, cue, namesMe, canGuest }
+  return botcastLive() ? hearOnAir(ctx) : hearOffAir(ctx)
+}
+
+function hearOffAir ({ username, message, cue, namesMe, canGuest }) {
+  if (cue === 'book') {
+    if (namesMe && canGuest) {
+      botcastBooking = { host: username, madeAt: Date.now(), arrivedAt: 0, tries: 0 }
+      logEvent('botcast', `booked as ${username}'s guest for later — to the studio at first light`)
     }
-    if (BOTCAST_OPEN_RE.test(message) && !(BOTCAST_INVITE_RE.test(message) && botcastInviteNamesBot(message))) {
-      const now = Date.now()
-      botcast = { host: username, me: false, studio: false, startedAt: now, lastHostAt: now, topicId: null, hostTopic: null, usedTopics: new Set(), turns: 0, pending: [], timer: null }
-      noteHostTopic(message)
-      logEvent('botcast', `on air: ${username} opened the show`)
-      if (botcastBooking && canGuest) { startGuestSpot(message); return true }
-      return false
-    }
-    if (!BOTCAST_INVITE_RE.test(message) || !botcastInviteNamesBot(message)) return false
-    const now = Date.now()
-    botcast = { host: username, me: false, studio: false, startedAt: now, lastHostAt: now, topicId: null, hostTopic: null, usedTopics: new Set(), turns: 0, pending: [], timer: null }
-    noteHostTopic(message)
-    logEvent('botcast', `on air: ${username} is hosting${namesMe ? ' and invited me' : ''}`)
-    if (namesMe && canGuest) { startGuestSpot(message); return true }
-    return false
+    return false // the router answers it as ordinary conversation
   }
-  // A player may wrap the show as well as the host.
-  if (!isShowHost(username) && !fromBot && BOTCAST_WRAP_RE.test(message)) {
-    const wasGuest = botcast.me
-    if (wasGuest) wrapGuestSpot().catch(e => logEvent('botcast', `wrap failed: ${e.message}`))
-    else endBotcast(`${username} wrapped the show`)
-    return wasGuest
-  }
-  // Besides the host, anyone may put a question to the guest by name.
-  if (!isShowHost(username)) {
-    if (!botcast.me || !namesMe) return false
-    queueBotcastLine(username, message)
+  if (cue !== 'invite' && cue !== 'open') return false
+  openShow(username, message)
+  logEvent('botcast', cue === 'open' ? `on air: ${username} opened the show` : `on air: ${username} is hosting${namesMe ? ' and invited me' : ''}`)
+  // A booked guest goes on air when the host opens the show.
+  const guest = canGuest && (cue === 'invite' ? namesMe : !!botcastBooking)
+  if (guest) startGuestSpot(message)
+  return guest
+}
+
+function hearOnAir ({ username, message, fromBot, cue, namesMe, canGuest }) {
+  const host = isShowHost(username)
+  // Only a guest's lines go out while the show is on air, so a crewmate other
+  // than the host speaking now is a guest too.
+  if (fromBot && !host) botcast.otherGuests.add(username)
+  // The host or any player may wrap.
+  if (cue === 'wrap' && (host || !fromBot)) {
+    if (!botcast.me) { endBotcast(`${username} wrapped the show`); return false }
+    wrapGuestSpot().catch(e => logEvent('botcast', `wrap failed: ${e.message}`))
     return true
   }
-  botcast.lastHostAt = Date.now()
-  noteHostTopic(message)
-  if (BOTCAST_WRAP_RE.test(message)) {
-    const wasGuest = botcast.me
-    if (wasGuest) wrapGuestSpot().catch(e => logEvent('botcast', `wrap failed: ${e.message}`))
-    else endBotcast('the host wrapped the show')
-    return wasGuest
-  }
-  if (!botcast.me) {
-    // The host may bring this bot on as a further guest mid-show.
-    if (namesMe && canGuest && BOTCAST_INVITE_RE.test(message)) { startGuestSpot(message); return true }
-    return false
-  }
-  queueBotcastLine(username, message)
+  if (host) {
+    botcast.lastHostAt = Date.now()
+    noteHostTopic(message)
+    if (!botcast.me) {
+      // The host may bring this bot on as a further guest mid-show.
+      if (cue === 'invite' && namesMe && canGuest) { startGuestSpot(message); return true }
+      return false
+    }
+  } else if (!botcast.me || !namesMe) return false // listeners reach the guest by name
+  queueBotcastLine(username, message, namesMe)
   return true
 }
 
-// Lines said to the guest in one burst get one answer.
-function queueBotcastLine (username, message) {
-  botcast.pending.push({ username, message })
+// Lines said to the guest in one burst get at most one answer: when the burst
+// names the guest, or (with no other guest on air) asks a question or asks
+// for a story. Lines the host says to the listeners get none.
+function queueBotcastLine (username, message, namesMe) {
+  botcast.pending.push({ username, message, namesMe })
   if (botcast.timer) clearTimeout(botcast.timer)
   botcast.timer = setTimeout(() => {
     if (!botcast?.me) return
     const lines = botcast.pending.splice(0)
     botcast.timer = null
+    const solo = botcast.otherGuests.size === 0
+    const spokenTo = lines.some(l => l.namesMe || (solo && (/\?/.test(l.message) || BOTCAST_RE.ask.test(l.message))))
+    if (!spokenTo) { logEvent('botcast', 'not spoken to; listening'); return }
     botcastGuestReply(lines).catch(e => logEvent('botcast', `reply failed: ${e.message}`))
   }, BOTCAST_BURST_MS)
-}
-
-function endBotcast (why) {
-  if (!botcast) return
-  if (botcast.timer) clearTimeout(botcast.timer)
-  logEvent('botcast', `off air (${why})${botcast.me ? ` after ${botcast.turns} guest turns` : ''}`)
-  botcast = null
 }
 
 // The topic the host is asking about: keyword hits in what they said; failing
@@ -17704,7 +17733,7 @@ function pickBotcastTopic (text, { allowRandom = true } = {}) {
     const hits = (t.keywords || []).filter(k => low.includes(` ${k.toLowerCase()} `)).length
     if (hits > bestHits) { best = t; bestHits = hits }
   }
-  if (!best && allowRandom && BOTCAST_TOPIC_ASK_RE.test(text)) {
+  if (!best && allowRandom && BOTCAST_RE.ask.test(text)) {
     const fresh = topics.filter(t => !botcast.usedTopics.has(t.id))
     const pool = fresh.length ? fresh : topics
     best = pool[Math.floor(Math.random() * pool.length)] || null
@@ -17725,18 +17754,28 @@ function botcastWhere () {
       : ''
     return `You are in the studio on floor three of the studio building, in the guest place beside the host at the desk with the microphone.${walkedUp} ${rule}`
   }
-  if (botcast.walking) return `You said hello from ${botcast.joinedFrom || 'where you were'} and are walking up to the studio now; you are not there yet. ${rule}`
+  if (botcast.seat === 'walking') return `You said hello from ${botcast.joinedFrom || 'where you were'} and are walking up to the studio now; you are not there yet. ${rule}`
   return `You are joining the show from where you are, ${describeWhereabouts()}, not from the studio. ${rule}`
 }
 
 function botcastSituation (lead) {
   const show = botcastBank.show || 'THE MINE CLUB'
-  const parts = [
+  return [
     `You are on air as the guest on ${show}, a botcast hosted by ${botcast.host}. ${botcastBank.about || ''} Listeners read every line in chat: speak to the host and the listeners, never as a narrator.`,
     botcastWhere(),
     lead,
-  ]
-  return parts.filter(Boolean).join('\n\n')
+  ].filter(Boolean).join('\n\n')
+}
+
+// On air the show is the context: the time, the recent chat and the show's
+// situation. The farm, the pack and the record shelf stay out.
+function onAirContext (situation) {
+  return [
+    `It is ${describeTimeOfDay()}${bot.isRaining ? ' and raining' : ''}.`,
+    recentChat.length ? `Recent chat:\n${recentChat.join('\n')}` : null,
+    EXPRESSIVE_VOICE_RULE,
+    situation,
+  ].filter(Boolean).join('\n\n')
 }
 
 // One generated line from the guest, spoken on air. The Claude brains speak
@@ -17746,7 +17785,7 @@ async function botcastGuestLine (situation) {
   const opts = {
     system: personaSpec.systemPrompt,
     exemplars: personaSpec.exemplars,
-    context: buildExpressiveContext(situation),
+    context: onAirContext(situation),
     maxChars: 240,
   }
   let line = null
@@ -17766,7 +17805,7 @@ async function botcastGuestReply (lines) {
   if (!botcast?.me) return
   botcast.turns++
   const heard = lines.map(l => l.message).join(' ')
-  const namesTopic = lines.some(l => isShowHost(l.username) && BOTCAST_HOST_TOPIC_RE.test(l.message))
+  const namesTopic = lines.some(l => isShowHost(l.username) && BOTCAST_RE.topic.test(l.message))
   const topic = pickBotcastTopic(heard, { allowRandom: !namesTopic })
   const others = (botcastBank.topics || []).filter(t => t !== topic).map(t => t.title)
   const said = lines.map(l => `<${l.username}${l.username === botcast.host ? ', the host' : ''}> ${l.message}`).join('\n')
@@ -17781,6 +17820,7 @@ async function botcastGuestReply (lines) {
 
 function startGuestSpot (message) {
   botcast.me = true
+  botcast.seat = 'here'
   botcast.joinedFrom = officeZone() === 'three' ? null : describeWhereabouts()
   botcastBooking = null
   logEvent('botcast', `guest spot with ${botcast.host}`)
@@ -17790,19 +17830,18 @@ function startGuestSpot (message) {
   goToStudioAsGuest().catch(e => logEvent('botcast', `could not get to the studio: ${e.message}`))
 }
 
-// By daylight, from anywhere the office road reaches: to the guest chair.
+// By daylight, from anywhere the office road reaches: to the guest place.
 function studioWalkDaylight () {
   return !!bot.time?.isDay && !isBedtime() && (bot.time?.timeOfDay ?? 0) < 11000
 }
 async function goToStudioAsGuest () {
-  if (botcast) botcast.studioTried = true
-  if (!studioWalkDaylight()) { logEvent('botcast', 'joining from here — too late in the day to walk to the studio'); return }
-  if (officeZone() === 'three') { botcast.studio = true; return }
-  const no = await officeVisitRefusal()
-  if (no) { logEvent('botcast', `joining from here — ${no}`); return }
   if (!botcast?.me) return
-  botcast.studio = true
-  botcast.walking = true
+  if (officeZone() === 'three') { botcast.seat = 'studio'; return }
+  if (!studioWalkDaylight()) { botcast.seat = 'here'; logEvent('botcast', 'joining from here — the walk to the studio waits for daylight'); return }
+  botcast.seat = 'walking'
+  const no = await officeVisitRefusal()
+  if (!botcast?.me) return
+  if (no) { botcast.seat = 'stays'; logEvent('botcast', `joining from here — ${no}`); return }
   sustainPause('botcast')
   officeSeat = 'guest'
   try {
@@ -17811,7 +17850,7 @@ async function goToStudioAsGuest () {
     for (let attempt = 1; attempt <= 2; attempt++) {
       const r = await walkToStudio()
       if (r.ok) {
-        if (botcast) botcast.arrivedAt = Date.now()
+        if (botcast) { botcast.seat = 'studio'; botcast.arrivedAt = Date.now() }
         logEvent('botcast', `in the guest place at ${posStr(bot.entity.position)}`)
         break
       }
@@ -17820,7 +17859,7 @@ async function goToStudioAsGuest () {
       await sleep(1500)
     }
   } finally {
-    if (botcast) botcast.walking = false
+    if (botcast?.seat === 'walking') botcast.seat = 'stays'
     officeSeat = 'host'
   }
 }
@@ -17830,9 +17869,9 @@ async function wrapGuestSpot () {
   await botcastGuestLine(botcastSituation(
     `${botcast.host} is wrapping up the show. Thank the host and the listeners in one short line, in your own voice.`
   ))
-  endBotcast('the host wrapped the show')
   const walkHome = inStudio && bot.time?.isDay && !isBedtime()
-  if (!walkHome) { sustainResume('botcast over'); return }
+  endBotcast('the host wrapped the show', { resume: !walkHome })
+  if (!walkHome) return
   runWalkRoute('farm_to_office', { reverse: true, fromNearest: true })
     .then(r => logEvent('botcast', r.ok ? 'home from the studio' : `did not get home from the studio: ${r.error}`))
     .catch(e => logEvent('botcast', `walk home failed: ${e.message}`))
@@ -17841,7 +17880,7 @@ async function wrapGuestSpot () {
 
 function callGuestToStudio () {
   if (officeZone() === 'three' || !studioWalkDaylight()) return
-  if (botcastLive() && botcast.me && !botcast.studio) {
+  if (botcastLive() && botcast.me && botcast.seat !== 'studio' && botcast.seat !== 'walking') {
     logEvent('botcast', 'called to the studio')
     goToStudioAsGuest().catch(e => logEvent('botcast', `could not get to the studio: ${e.message}`))
   } else if (!botcastLive() && botcastBooking && !botcastBookingBusy) {
@@ -17858,7 +17897,7 @@ let botcastBookingBusy = false
 async function tryBotcastBooking () {
   if (brainMode === 'helm' || botcastBookingBusy || !bot.entity || bot.isSleeping) return
   if (botcastLive()) {
-    if (botcast.me && !botcast.studio && !botcast.studioTried && studioWalkDaylight() && !taskBusy()) {
+    if (botcast.me && botcast.seat === 'here' && studioWalkDaylight() && !taskBusy()) {
       goToStudioAsGuest().catch(e => logEvent('botcast', `could not get to the studio: ${e.message}`))
     }
     return
@@ -17891,6 +17930,24 @@ async function walkToStudioForBooking (b) {
     officeSeat = 'host'
     botcastBookingBusy = false
   }
+}
+
+// The host's jingle. At the studio desk it presses a button: west runs the
+// show's jingle train (open and close), east marks a segment. Anywhere else
+// the west jingle is hummed in chat; the east one needs the desk.
+async function playJingle (which = 'west') {
+  const p = BOTCAST_JINGLES[which]
+  if (!p) return { ok: false, error: `no ${which} jingle` }
+  const block = officeZone() === 'three' ? bot.blockAt(new Vec3(p.x, p.y, p.z)) : null
+  if (block && bot.entity.position.distanceTo(block.position.offset(0.5, 0.5, 0.5)) <= 4.5) {
+    await bot.activateBlock(block)
+    logEvent('botcast', `${which} jingle from the desk`)
+    return { ok: true, which, how: 'button' }
+  }
+  if (which !== 'west') return { ok: false, error: 'the east jingle needs the studio desk' }
+  if (!say(BOTCAST_JINGLE_HUM, { onAir: true, exact: true })) return { ok: false, error: 'could not say the hum' }
+  logEvent('botcast', 'west jingle hummed')
+  return { ok: true, which, how: 'hum' }
 }
 
 // The walking road home from here: the one with a leg nearest to us.
@@ -18839,14 +18896,15 @@ registerCommand('ghost_walk', async (args, cmd) => {
 })
 // THE MINE CLUB: whether a show is on air here, and a way to take it off air.
 registerCommand('botcast', (args) => {
-  if (args?.end && botcast) {
-    const wasGuest = botcast.me
-    endBotcast('ended over ctl')
-    if (wasGuest) sustainResume('botcast over')
-  }
+  if (args?.end && botcast) endBotcast('ended over ctl')
   if (!botcastLive()) return { ok: true, onAir: false, topics: (botcastBank.topics || []).length, booking: botcastBooking && { host: botcastBooking.host, ageSec: Math.round((Date.now() - botcastBooking.madeAt) / 1000), inStudio: !!botcastBooking.arrivedAt } }
-  return { ok: true, onAir: true, host: botcast.host, guest: botcast.me, studio: botcast.studio, topic: botcast.topicId, turns: botcast.turns, idleSec: Math.round((Date.now() - botcast.lastHostAt) / 1000), holds: botcastHolds() }
+  return { ok: true, onAir: true, host: botcast.host, guest: botcast.me, seat: botcast.seat, topic: botcast.topicId, hostTopic: botcast.hostTopic, turns: botcast.turns, idleSec: Math.round((Date.now() - botcast.lastHostAt) / 1000), holds: botcastHolds() }
 })
+
+// THE MINE CLUB host: the jingle. args.which: west (the show's jingle, at the
+// open and the close; hummed when away from the desk) or east (a segment
+// marker, desk only).
+registerCommand('jingle', (args) => playJingle(args?.which === 'east' ? 'east' : 'west').catch(e => ({ ok: false, error: e.message })))
 
 registerCommand('goto', (args, cmd) => {
   preemptIdleWander('ctl goto')
