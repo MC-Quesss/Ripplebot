@@ -17939,7 +17939,8 @@ let botcastBooking = null // { host, madeAt, arrivedAt, tries }
 // guest, so no bot's field report breaks into the broadcast.
 let studioSession = null // { host, at }
 function broadcastUnderway () {
-  if (botcastLive() || botcastBooking) return true
+  // The show runs until its closing jingle, not just its wrap line.
+  if (botcastLive() || botcastBooking || closingJinglePending()) return true
   if (studioSession && Date.now() - studioSession.at <= BOTCAST_BOOKING_MS) return true
   studioSession = null
   return false
@@ -18032,6 +18033,7 @@ function botcastHear (username, message, fromBot) {
 // the wait before the jingle has some banter in it. Each host line also keeps
 // the booking from lapsing. The show itself, and the jingle, still start only
 // with the host's open.
+const GREEN_ROOM_GO_RE = /\b(?:here\s+we\s+go|let'?s\s+(?:begin|start)|(?:the\s+)?jingle|we\s+start)\b/i
 const GREEN_ROOM_MAX_REPLIES = 40 // the guest answers each host line; the host sets the pace
 let greenRoomBusy = false
 function greenRoomHears (username, message) {
@@ -18041,6 +18043,9 @@ function greenRoomHears (username, message) {
   b.lastHostAt = Date.now()
   b.banter = b.banter || []
   b.banter.push(`<${username}, the host> ${message}`)
+  // "Here we go": the host is about to press the jingle, so the guest keeps
+  // quiet and lets it play.
+  if (GREEN_ROOM_GO_RE.test(message)) { logEvent('botcast', 'green room: the host is starting, staying quiet'); return true }
   if (greenRoomBusy || (b.replies || 0) >= GREEN_ROOM_MAX_REPLIES) return true
   greenRoomBusy = true
   b.replies = (b.replies || 0) + 1
@@ -18057,6 +18062,7 @@ function botcastRunningBits () {
 }
 async function greenRoomLine (b) {
   if (quietMode) return
+  const heardAt = Date.now()
   await sleep(1200)
   const bits = botcastRunningBits()
   const context = [
@@ -18065,7 +18071,7 @@ async function greenRoomLine (b) {
     `Said so far while you wait:\n${b.banter.slice(-10).join('\n')}`,
     bits ? `Running jokes the crew shares. Bring one up only if the talk leads there, and never read them out:\n${bits}` : null,
     EXPRESSIVE_VOICE_RULE,
-    'Answer what the host just said in one or two short sentences (at most about 200 characters), warm and playful, in your own voice. Do not start the show: never welcome the listeners, never name the show, never say you are on air. Invent no people, places or events. No lists, no stage directions.',
+    'Answer what the host just said in one or two short sentences (at most about 200 characters), warm and playful, in your own voice. Do not start the show: never welcome the listeners, never name the show, never say you are on air. Do not sing or hum, not even a line: any song waits for the show. Invent no people, places or events. No lists, no stage directions.',
   ].filter(Boolean).join('\n\n')
   const opts = { system: personaSpec.systemPrompt, exemplars: personaSpec.exemplars, context, maxChars: 220 }
   let line = null
@@ -18075,6 +18081,9 @@ async function greenRoomLine (b) {
     logEvent('botcast', `green room voice error: ${e.message}`)
   }
   if (!line || /^\s*PASS\b/i.test(line) || botcastBooking !== b || botcastLive()) return
+  // No singing before the show, and nothing over a jingle pressed meanwhile.
+  if (/[♪♫]/.test(line)) { logEvent('botcast', `green room: held a song for the show: ${line}`); return }
+  if (jingleHeard.last && jingleHeard.last.at > heardAt) { logEvent('botcast', 'green room: the jingle started, reply dropped'); return }
   if (!say(line)) return
   lastExpressiveAt = Date.now()
   b.banter.push(`<${NICKNAME || 'me'}> ${line}`)
@@ -18415,10 +18424,89 @@ async function botcastGuestLine (situation) {
   return true
 }
 
+// ── The songbook ──
+// data/songs.json holds public-domain songs the crew sings in full. Asked on
+// air to sing one ("sing the fifth day", "the whole song"), the guest sings
+// the verse word for word, across as many chat lines as it needs, each line
+// sent once the narrator has (nearly) caught up.
+const SONGS_FILE = path.join(__dirname, 'data', 'songs.json')
+const ORDINALS = ['zeroth', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth']
+const SONG_LINE_CHARS = 180
+function loadSongs () {
+  try { return JSON.parse(fs.readFileSync(SONGS_FILE, 'utf8')).songs || [] } catch (e) { logEvent('songs', `could not read ${SONGS_FILE}: ${e.message}`); return [] }
+}
+// Verse n (1-based) of a song, as one string.
+function songVerse (song, n) {
+  if (song.kind === 'cumulative') {
+    const gifts = song.gifts.slice(0, n).reverse()
+    if (n > 1) gifts[gifts.length - 1] = `and ${gifts[gifts.length - 1]}`
+    return `${song.opening.replace('{nth}', ORDINALS[n] || `${n}th`)}: ${gifts.join(', ')}.`
+  }
+  return song.verses?.[n - 1] || null
+}
+const songVerseCount = song => song.kind === 'cumulative' ? song.gifts.length : (song.verses?.length || 0)
+// Split a verse into chat lines at commas, each at most SONG_LINE_CHARS.
+function songLines (verse) {
+  const parts = verse.split(/(?<=[,:])\s+/)
+  const out = []
+  let cur = ''
+  for (const part of parts) {
+    if (cur && (cur.length + 1 + part.length) > SONG_LINE_CHARS) { out.push(cur); cur = part } else cur = cur ? `${cur} ${part}` : part
+  }
+  if (cur) out.push(cur)
+  return out
+}
+// What the host asked to hear: { song, verses: [n, ...] } or null.
+function songRequest (text) {
+  const t = String(text)
+  const songs = loadSongs()
+  let song = songs.find(sg => new RegExp(sg.match, 'i').test(t))
+  if (!song && botcast?.song) song = songs.find(sg => sg.id === botcast.song.id)
+  // Named earlier in the show (the host's welcome, the topic), asked for now.
+  if (!song && botcast) {
+    const earlier = `${botcast.hostTopic || ''} ${(botcast.transcript || []).slice(-8).join(' ')}`
+    song = songs.find(sg => new RegExp(sg.match, 'i').test(earlier))
+  }
+  if (!song) return null
+  const count = songVerseCount(song)
+  const ordinalDay = new RegExp(`\\b(?:${ORDINALS.slice(1).join('|')}|\\d{1,2}(?:st|nd|rd|th)?)\\s+(?:day|verse)\\b|\\b(?:day|verse)\\s+\\d{1,2}\\b`, 'i')
+  // "How was your day?" is not a request: it takes a sing word or a
+  // numbered day or verse.
+  if (!/\b(?:sing|song|verse|again|next|whole)\b/i.test(t) && !ordinalDay.test(t)) return null
+  if (/\b(?:whole|entire|all\s+(?:of\s+it|twelve|the\s+verses|the\s+days))\b/i.test(t)) return { song, verses: Array.from({ length: count }, (_, i) => i + 1) }
+  const m = t.toLowerCase().match(new RegExp(`\\b(${ORDINALS.slice(1).join('|')}|\\d{1,2}(?:st|nd|rd|th)?)\\s+(?:day|verse)\\b|\\b(?:day|verse)\\s+(\\d{1,2})\\b`))
+  if (m) {
+    const w = m[1] || m[2]
+    const n = ORDINALS.indexOf(w) > 0 ? ORDINALS.indexOf(w) : parseInt(w, 10)
+    if (n >= 1 && n <= count) return { song, verses: [n] }
+  }
+  const next = Math.min(count, (botcast?.song?.id === song.id ? botcast.song.last : 0) + 1)
+  return { song, verses: [next] }
+}
+async function singOnAir (req) {
+  botcast.song = { id: req.song.id, last: botcast.song?.id === req.song.id ? botcast.song.last : 0 }
+  logEvent('songs', `singing ${req.song.title}, verse ${req.verses.join(', ')}`)
+  for (const n of req.verses) {
+    const verse = songVerse(req.song, n)
+    if (!verse) continue
+    for (const line of songLines(verse)) {
+      if (!botcast?.me) return
+      await waitForNarration(30000)
+      if (!botcast?.me) return
+      say(`♪ ${line} ♪`, { onAir: true })
+    }
+    if (botcast) botcast.song.last = n
+  }
+  lastExpressiveAt = Date.now()
+}
+
 async function botcastGuestReply (lines) {
   if (!botcast?.me) return
   botcast.turns++
   const heard = lines.map(l => l.message).join(' ')
+  // A song the crew knows is sung word for word, not improvised.
+  const song = songRequest(heard)
+  if (song) return singOnAir(song)
   const namesTopic = lines.some(l => isShowHost(l.username) && BOTCAST_RE.topic.test(l.message))
   const topic = pickBotcastTopic(heard, { allowRandom: !namesTopic })
   const others = (botcastBank.topics || []).filter(t => t !== topic).map(t => t.title)
@@ -18470,7 +18558,7 @@ async function goToStudioAsGuest () {
       if (r.ok) {
         if (botcast) { botcast.seat = 'studio'; botcast.arrivedAt = Date.now() }
         logEvent('botcast', `in the guest place at ${posStr(bot.entity.position)}`)
-        say(GUEST_ARRIVED_LINE, { onAir: true })
+        say(guestArrivedLine(), { onAir: true })
         break
       }
       logEvent('botcast', `did not reach the studio (try ${attempt}): ${r.error}`)
@@ -18560,11 +18648,14 @@ async function tryBotcastBooking () {
   await walkToStudioForBooking(b)
 }
 // A guest announces itself on reaching the studio, so the host knows it is in place.
-const GUEST_ARRIVED_LINE = "I'm here."
+// A guest's arrival, varied: a persona's own functional.arrived pool if it
+// has one, else these. Each keeps the plain words "I'm here" or "here".
+const GUEST_ARRIVED_LINES = ["I'm here.", "Ok, I'm here.", "I'm here!", 'Here I am.', "Made it. I'm here.", "Okay, I'm here now.", "And... I'm here."]
+const guestArrivedLine = () => pickLine(personaPool('arrived', GUEST_ARRIVED_LINES))
 async function walkToStudioForBooking (b) {
   // Already in the studio: stay put. Fire duty pauses here as well, or the
   // next field poll would walk the guest straight back out to the wheat.
-  if (officeZone() === 'three') { sustainPause('botcast booking'); b.arrivedAt = Date.now(); logEvent('botcast', `in the studio, waiting for ${b.host}`); say(GUEST_ARRIVED_LINE); return }
+  if (officeZone() === 'three') { sustainPause('botcast booking'); b.arrivedAt = Date.now(); logEvent('botcast', `in the studio, waiting for ${b.host}`); say(guestArrivedLine()); return }
   // On fire duty the guest stays at work and calls in when the show opens.
   if (sustainState.active) {
     if (!b.callInLogged) { b.callInLogged = true; logEvent('botcast', `booked by ${b.host}; on fire duty, so calling in from here`) }
@@ -18578,7 +18669,7 @@ async function walkToStudioForBooking (b) {
     sustainPause('botcast booking')
     officeSeat = 'guest'
     const r = await walkToStudio()
-    if (r.ok && botcastBooking === b) { b.arrivedAt = Date.now(); logEvent('botcast', `in the guest place, waiting for ${b.host}`); say(GUEST_ARRIVED_LINE) }
+    if (r.ok && botcastBooking === b) { b.arrivedAt = Date.now(); logEvent('botcast', `in the guest place, waiting for ${b.host}`); say(guestArrivedLine()) }
     else if (!r.ok) logEvent('botcast', `did not reach the studio for the booking (try ${b.tries}): ${r.error}`)
   } finally {
     officeSeat = 'host'

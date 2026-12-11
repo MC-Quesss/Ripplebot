@@ -38,6 +38,8 @@ Jokes and habits the listeners are in on. They come from real moments on the sho
 - **Muse and the outdoors.** Muse does not trust the outdoors, and says so every time it comes back inside.
 - **Muse and the Oracle.** Muse is the Oracle's biggest fan, and would love a calm voice with the facts in every episode.
 - **Roz counts things.** Seconds from the door to the studio, potatoes, nights at the bee cove. Roz's dry answer to most problems is to count again.
+- **A partridge in a birch tree.** Oceanside has no pear trees, only birches, so when Muse sang The Twelve Days of Christmas on the show, the partridge moved into a birch tree, and it stays there in our version.
+- **Outstanding in our field.** The scarecrow pun belongs to the wheat: whoever is left standing in the field is outstanding in it.
 - **The ground has the final word.** Write it down, then go and look anyway (from "how I got here").
 
 ## Ideas for future episodes

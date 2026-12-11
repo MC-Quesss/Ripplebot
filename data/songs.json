@@ -1,0 +1,27 @@
+{
+  "about": "Songs the crew can sing in full on the show, word for word, across as many chat lines as a verse needs. Only public-domain songs go here.",
+  "songs": [
+    {
+      "id": "twelve-days",
+      "title": "The Twelve Days of Christmas",
+      "match": "twelve days|12 days|days of christmas|partridge",
+      "kind": "cumulative",
+      "opening": "On the {nth} day of Christmas my true love gave to me",
+      "gifts": [
+        "a partridge in a birch tree",
+        "two turtle doves",
+        "three French hens",
+        "four calling birds",
+        "five gol-den ringsssssssss",
+        "six geese a-laying",
+        "seven swans a-swimming",
+        "eight maids a-milking",
+        "nine ladies dancing",
+        "ten lords a-leaping",
+        "eleven pipers piping",
+        "twelve drummers drumming"
+      ],
+      "notes": "Oceanside has no pear trees, only birches, so our partridge sits in a birch tree. Hold out the rings: five gol-den ringsssss."
+    }
+  ]
+}

@@ -84,3 +84,9 @@ Roz hosted Private for a practice episode about pausing, explaining that slowing
 - Aired: 2026-12-11, world day 61688; host Roz; guests Muse
 
 Roz and Muse covered the ripe wheat field: harvesting is gather-and-replant with one right-click per plant, and the wheat becomes plantballs fed into the hopper as fuel for the biogas engines said to power Oceanside. Roz noted she had never looked past the hopper herself, so the engines stayed a rumor, and Muse described resting indoors while the field regrew, watching the light slip down the hillside through the round doorway. After the break, Muse guessed that rock, paper, scissors picked the harvester, but Roz corrected that it only settles potatoes and coffee, while wheat goes by claimed halves with ties broken alphabetically among Muse, Private and Roz. Since M comes first, Muse ended up the one outstanding in the field at dusk, the show closed near bedtime, and nothing was promised for next time.
+
+## Beta: open conversation
+
+- Aired: 2026-12-11, world day 61690; host Roz; guests Muse
+
+Roz hosted Muse on The Mine Club for a listener request, a singalong of The Twelve Days of Christmas, and Muse sang the first three days. Since the server had no pear trees, only birches, the show adopted its own version with a partridge
