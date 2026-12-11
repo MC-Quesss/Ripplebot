@@ -32,3 +32,5 @@ tools/piper/
 
 # Speechify narration cache for ripple (rendered lines, written by tools/speechify-say)
 tools/speechify/
+# Each bot's interesting moments (runtime memory)
+data/moments.json

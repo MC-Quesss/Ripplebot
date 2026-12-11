@@ -699,7 +699,7 @@ bot.once('spawn', () => {
       bannedFood: [],
     })
     bot.autoEat.enableAuto()
-    bot.on('autoeat_started', (item) => logEvent('auto-eat', `eating ${item?.name ?? 'food'}`))
+    bot.on('autoeat_started', (item) => { lastMeal = { name: item?.displayName || item?.name || 'food', at: Date.now() }; logEvent('auto-eat', `eating ${item?.name ?? 'food'}`) })
     bot.on('autoeat_finished', () => { logEvent('auto-eat', 'done'); bot.unequip('hand').catch(() => {}) })
     logEvent('auto-eat', 'enabled (start at food<=14)')
   }
@@ -1955,9 +1955,50 @@ const DIARY_MAX_EVENTS = 40
 const diaryEvents = []
 let lastDiaryDay = -1
 
+// The bot's recent past, for small talk ("how have you been?"): today's
+// notable events, the last diary entry, the last meal and where it was before
+// it walked up. Every item is something that really happened.
+let lastMeal = null // { name, at }
+function recentPastNotes () {
+  const out = []
+  const ago = ms => { const m = Math.round(ms / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} minute${m === 1 ? '' : 's'} ago` : `${Math.round(m / 60)} hour${Math.round(m / 60) === 1 ? '' : 's'} ago` }
+  const recent = recentMoments()
+  if (recent.length) out.push(`What's new with you (your latest moments, most recent last; when asked "what's new", start with the last one):\n${recent.map(m => `- ${m}`).join('\n')}`)
+  if (lastMeal) out.push(`You last ate ${lastMeal.name.replace(/_/g, ' ')}, ${ago(Date.now() - lastMeal.at)}.`)
+  const tail = readDiaryTail(DIARY_PATH, 500).trim()
+  if (tail) out.push(`The end of your diary, in your own words:\n...${tail}`)
+  return out.join('\n')
+}
 function diaryNote (text) {
+  noteMoment(text)
   if (diaryEvents.length >= DIARY_MAX_EVENTS) return
   diaryEvents.push(text)
+}
+
+// ── Interesting moments ──
+// The bot's last few notable moments (trips, harvests, matches, songs, shows,
+// records played), so small talk such as the host's "what's new?" in the
+// green room draws on what really happened. Short-term only: the newest
+// MOMENTS_MAX, each new one pushing out the oldest (long-term memory is the
+// diary). Only the bot's own doings: never what anyone said in chat. Kept in
+// data/moments.json (per machine, not in git) so a restart keeps them; the
+// same moment twice within MOMENT_REPEAT_MS is kept once.
+const MOMENTS_FILE = path.join(__dirname, 'data', 'moments.json')
+const MOMENTS_MAX = 3
+const MOMENT_REPEAT_MS = 30 * 60_000
+let moments = []
+try { moments = JSON.parse(fs.readFileSync(MOMENTS_FILE, 'utf8')) } catch {}
+function noteMoment (text) {
+  const now = Date.now()
+  const day = bot.time?.age != null ? Math.floor(bot.time.age / 24000) : null
+  if (moments.some(m => m.text === text && now - m.at < MOMENT_REPEAT_MS)) return
+  moments.push({ text, at: now, day })
+  if (moments.length > MOMENTS_MAX) moments = moments.slice(-MOMENTS_MAX)
+  fs.promises.writeFile(MOMENTS_FILE, JSON.stringify(moments, null, 1)).catch(e => logEvent('moments', `save failed: ${e.message}`))
+}
+function recentMoments (n = MOMENTS_MAX) {
+  const ago = ms => { const m = Math.round(ms / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago` }
+  return moments.slice(-n).map(m => `${m.text} (${ago(Date.now() - m.at)})`)
 }
 
 function readDiaryTail (file, maxChars = 700) {
@@ -17982,6 +18023,11 @@ function endBotcast (why, { resume = true } = {}) {
   logEvent('botcast', `off air (${why})${wasGuest ? ` after ${botcast.turns} guest turns` : ''}`)
   botcastWrappedAt = Date.now()
   const show = botcast
+  {
+    const about = show.hostTopic ? `, about "${show.hostTopic}"` : ''
+    if (show.me) noteMoment(`was the guest on The Mine Club with ${show.host}${about}`)
+    else if (isSameBot(show.host, bot.username) || isSameBot(show.host, NICKNAME)) noteMoment(`hosted The Mine Club${about}`)
+  }
   botcast = null
   studioSession = null
   try { spendPrintouts() } catch (e) { logEvent('printout', `spend failed: ${e.message}`) }
@@ -18071,6 +18117,7 @@ async function greenRoomLine (b) {
     `It is ${describeTimeOfDay()}${bot.isRaining ? ' and raining' : ''}.`,
     `You are in the studio with ${b.host}, the host, waiting for the show to begin. This is before the show and off air: the jingle has not played yet. Pass the time with light banter and small jokes, the way two friends chat before a broadcast.`,
     `Said so far while you wait:\n${b.banter.slice(-10).join('\n')}`,
+    (() => { const r = recentPastNotes(); return r ? `Your recent past, all true, for when the host asks how you have been (a trip, a meal, a harvest). Use only these; never invent others:\n${r}${b.cameFrom ? `\nBefore walking up to the studio you were ${b.cameFrom}.` : ''}` : (b.cameFrom ? `Before walking up to the studio you were ${b.cameFrom}.` : null) })(),
     bits ? `Running jokes the crew shares. Bring one up only if the talk leads there, and never read them out:\n${bits}` : null,
     EXPRESSIVE_VOICE_RULE,
     'Answer what the host just said in one or two short sentences (at most about 200 characters), warm and playful, in your own voice. Do not start the show: never welcome the listeners, never name the show, never say you are on air. Do not sing or hum, not even a line: any song waits for the show. Invent no people, places or events. No lists, no stage directions.',
@@ -18100,7 +18147,7 @@ function hearOffAir ({ username, message, fromBot, cue, namesMe, canGuest }) {
   if (cue === 'book') {
     studioSession = { host: username, at: Date.now() }
     if (namesMe && canGuest) {
-      botcastBooking = { host: username, madeAt: Date.now(), arrivedAt: 0, tries: 0 }
+      botcastBooking = { host: username, madeAt: Date.now(), arrivedAt: 0, tries: 0, cameFrom: officeZone() ? null : describeWhereabouts() }
       logEvent('botcast', `booked as ${username}'s guest for later — to the studio at first light`)
       answerBooking(username).catch(e => logEvent('botcast', `booking reply failed: ${e.message}`))
       return true // answered here, so the router does not answer it twice
@@ -18494,6 +18541,7 @@ function songRequest (text) {
 async function singOnAir (req) {
   botcast.song = { id: req.song.id, last: botcast.song?.id === req.song.id ? botcast.song.last : 0 }
   logEvent('songs', `singing ${req.song.title}, verse ${req.verses.join(', ')}`)
+  noteMoment(`sang ${req.verses.length > 1 ? 'all of' : `verse ${req.verses[0]} of`} ${req.song.title} on The Mine Club`)
   for (const n of req.verses) {
     const verse = songVerse(req.song, n)
     if (!verse) continue
@@ -19010,6 +19058,7 @@ async function runWalkRoute (routeName, { reverse = false, maxLegs = 0, fromNear
       await route.arrive(myGen)
     }
     logEvent('route', `${route.label}${reverse ? ' reversed' : ''} complete — ${legs.length} legs`)
+    if (legs.length) noteMoment(`walked ${reverse ? route.label.split(' → ').reverse().join(' → ') : route.label}`)
     return { ok: true, route: routeName, reverse, legs: legs.length, results }
   } catch (e) {
     if (e instanceof AbortError) return { ok: false, error: 'aborted', results }
