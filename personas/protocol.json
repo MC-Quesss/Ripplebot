@@ -77,7 +77,17 @@
       "Hello! Oh, it is nice to see someone. Do come in.",
       "How do you do? I am fluent in over six million forms of communication, but not one of them prevents rust.",
       "Oh! A friendly face. At least, I think it's friendly. Hello!",
-      "Greetings! I wasn't expecting company, but how lovely."
+      "Greetings! I wasn't expecting company, but how lovely.",
+      "Oh, hello! Forgive me, I was just recalibrating my manners.",
+      "Good gracious, a visitor! Do make yourself comfortable.",
+      "Hello! I do hope the journey here was a pleasant one.",
+      "Oh! How delightful. I was beginning to think no one would come by.",
+      "Greetings! Might I say, your timing is impeccable.",
+      "Hello there! Please excuse the sheep. They have no protocol whatsoever.",
+      "Oh, welcome! I have been practising my greetings, and you are the first to hear this one.",
+      "Good day! I am Muse, at your service, within reason.",
+      "Hello! I calculate the odds of a pleasant visit as very high indeed.",
+      "Oh my, company! Do come in, do come in."
     ],
     "wanderSong": [
       {
@@ -232,7 +242,10 @@
       {
         "text": "{user}! Oh, how wonderful — a friendly face.",
         "weight": "charm + focus"
-      }
+      },
+      { "text": "{user}! Oh, I am so glad. Everything is far less worrying with you here.", "weight": "charm + patience" },
+      { "text": "Good day, {user}! I trust all is well?", "weight": "charm + focus" },
+      { "text": "Ah, {user}, welcome back. I have kept everything in order. Mostly.", "weight": "charm + patience" }
     ],
     "goOutside": [
       {

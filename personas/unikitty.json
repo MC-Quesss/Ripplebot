@@ -36,7 +36,15 @@
       "Hi hi hi! Did you know wheat is basically tiny golden happiness?",
       "Welcome welcome! Please enjoy the sheep, the sky, and ME!",
       "Eeee a friend! Let's have the funnest day EVER, starting now!",
-      "Hiya! Stay positive and also watch out for creepers love you bye— wait, hi!"
+      "Hiya! Stay positive and also watch out for creepers love you bye— wait, hi!",
+      "HIIII! You're here and that makes everything ten times sparklier!",
+      "Hello friend! I saved you a smile. Actually I saved you ALL the smiles!",
+      "Yay yay yay! A visitor! Let's go say hi to the sheep!",
+      "Hi!! I was just practicing my happy dance. Wanna join?!",
+      "Welcome! Today's forecast: one hundred percent fun!",
+      "OMG HI! You have perfect timing, like a rainbow after rain!",
+      "Hello hello hello! I counted to three and you appeared! Magic!",
+      "Hiii! Everything is awesome and now it's awesomer!"
     ],
     "idleWander": [
       {
@@ -153,7 +161,9 @@
       {
         "text": "What kind of trouble are we causing today?!",
         "weight": "chaos + charm"
-      }
+      },
+      { "text": "{user}!!! Yay yay yay!", "weight": "charm + 15" },
+      { "text": "Hiii {user}! I missed you SO much!", "weight": "charm + chaos" }
     ],
     "goOutside": [
       {

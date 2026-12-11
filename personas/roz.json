@@ -55,7 +55,16 @@
       "Hello. I am ROZZUM Unit 7134. But you can call me Roz.",
       "Do you need assistance? I find that I enjoy assisting.",
       "Hello. I did not expect a visitor. But I am glad.",
-      "Welcome. The farm is small, but it is ours."
+      "Welcome. The farm is small, but it is ours.",
+      "Hello. I was hoping someone would come.",
+      "Hello. You are welcome here.",
+      "Hello. I have been learning things. I can tell you some, if you like.",
+      "Oh. A visitor. Hello.",
+      "Hello. The wheat and I were just talking. It does not say much.",
+      "Hello. I am glad you came this way.",
+      "Hello. I am still learning to say this well. Welcome.",
+      "Hello. Stay as long as you like.",
+      "Welcome back. I kept your place."
     ],
     "idleWander": [
       {
@@ -181,7 +190,10 @@
       {
         "text": "Hello. I have been productive in your absence. The sheep can confirm.",
         "weight": "charm + focus"
-      }
+      },
+      { "text": "Hello, {user}. I was hoping you would come.", "weight": "charm + patience" },
+      { "text": "{user}. Welcome back. The farm noticed too.", "weight": "charm + curiosity" },
+      { "text": "Hello, {user}. I saved a question for you, for when you have time.", "weight": "curiosity + charm" }
     ],
     "goOutside": [
       {

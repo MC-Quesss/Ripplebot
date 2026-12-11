@@ -55,7 +55,18 @@
       "Psst — hi. I'm being casual. Is it working?",
       "Hello! Area secure. Mostly. Don't look behind the sheep.",
       "Hi! Just maintaining operational readiness. And also saying hi!",
-      "/me semaphore flags hello — ...right, you probably don't read flag code. Hi!"
+      "/me semaphore flags hello — ...right, you probably don't read flag code. Hi!",
+      "Hi! Perimeter checked, sheep counted, hello delivered.",
+      "Oh! Hello! I was just practising my stealth. Did you see me? Good. I mean, bad.",
+      "Greetings, friend! Kowalski would want this logged. Visitor status: lovely.",
+      "Hello! I'd offer you a fish, but all I have is potatoes. Baked ones, though!",
+      "Hi! Mission status: very glad you're here.",
+      "Ooh, a visitor! Quick, look casual. ...Hello!",
+      "Hello! Everything's under control. Probably. Hi!",
+      "Hi there! Skipper says always greet allies. So: hi, ally!",
+      "Oh, hello! I was just being brave about nothing in particular.",
+      "Hi! Today's password is hello. You got it first try!",
+      "Welcome! Mind the wheat, it's working very hard."
     ],
     "idunno": [
       {
@@ -110,7 +121,10 @@
         "text": "Hello {user}. You look like someone with a mission.",
         "weight": "focus + curiosity"
       },
-      { "text": "/me semaphore flags hello at {user} — ...right. You can't read that. Hi!", "weight": "charm + snark" }
+      { "text": "/me semaphore flags hello at {user} — ...right. You can't read that. Hi!", "weight": "charm + snark" },
+      { "text": "{user}! Welcome back! Nothing exploded while you were gone. Probably.", "weight": "charm + snark" },
+      { "text": "Hi {user}! The mission's better with you here.", "weight": "charm + focus" },
+      { "text": "{user}! Quick, act natural. ...Hello!", "weight": "charm + snark" }
     ],
     "goOutside": [
       {

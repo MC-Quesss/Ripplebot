@@ -1064,9 +1064,10 @@ async function tryAutoSleep () {
   if (rpsCurrentRival) return
   if (!isBedtime()) return
   // A show on air finishes first, host and guests alike: bedtime waits for
-  // the wrap, then the next tick takes the bot to bed.
-  if (botcastLive()) {
-    if (!botcastSleepHeldLogged) { botcastSleepHeldLogged = true; logEvent('auto-sleep', 'holding bedtime: the show is on air') }
+  // the wrap and the closing jingle (capped), then the next tick takes the
+  // bot to bed.
+  if (botcastLive() || closingJinglePending()) {
+    if (!botcastSleepHeldLogged) { botcastSleepHeldLogged = true; logEvent('auto-sleep', 'holding bedtime: the show is on air or its closing jingle is still to come') }
     return
   }
   botcastSleepHeldLogged = false
@@ -6913,6 +6914,16 @@ function describeHeath () {
 }
 
 const EXPRESSIVE_VOICE_RULE = 'Voice rule: NEVER say "task acquired", "task complete", "processing", "initiating", "commencing", "observation noted", or any robotic task-language. Speak with warmth, like a person.'
+// The crew's wheat pun. When talk turns to wheat or the field, the voice is
+// offered it, at most once per WHEAT_PUN_MS, so it stays a treat.
+const WHEAT_PUN_MS = 60 * 60_000
+let wheatPunOfferedAt = 0
+function wheatPunHint (text) {
+  if (!/\b(?:wheat|field|harvest)\b/i.test(String(text || ''))) return null
+  if (Date.now() - wheatPunOfferedAt < WHEAT_PUN_MS) return null
+  wheatPunOfferedAt = Date.now()
+  return 'A crew favorite you may work in if it fits naturally (never forced, in your own words): being "outstanding in my field" (the scarecrow who won an award for being outstanding in his field).'
+}
 function buildExpressiveContext (situation) {
   const parts = []
   const atCabin = nearCabin() || insideCabinBedroom()
@@ -7012,6 +7023,8 @@ function buildExpressiveContext (situation) {
   if (others.length) parts.push(`Also on the server: ${others.join(', ')}.`)
   if (recentChat.length) parts.push(`Recent chat:\n${recentChat.join('\n')}`)
   parts.push(EXPRESSIVE_VOICE_RULE)
+  const pun = wheatPunHint(situation)
+  if (pun) parts.push(pun)
   parts.push(situation)
   return parts.join('\n\n')
 }
@@ -17620,6 +17633,7 @@ async function officeArriveSteps (myGen) {
 const STUDIO_CUE_FRAME = { x: -298, y: 81, z: 486 }
 const STUDIO_CUE_SPOT = { x: -297, y: 80, z: 485 }
 let studioCuePageWanted = false
+let studioCuePageTapped = false // the frame was tapped on this summons
 let studioCuePage = null // the page collected on the last summons, read
 // The page's words after the show's name and the episode line. Printed lines
 // wrap mid-phrase: lines run together within a paragraph, and a blank line
@@ -17645,6 +17659,7 @@ async function officeCollectCuePage (myGen) {
     checkAbort(myGen)
     const before = new Set(bot.inventory.items().map(i => `${i.slot}:${i.count}`))
     const r = await takeFromFrame(frame)
+    studioCuePageTapped = true
     logEvent('frame', `cue page: ${r.ok ? 'collected' : `not collected (${r.error || 'nothing picked up'})`}`)
     if (r.ok) {
       const fresh = bot.inventory.items().filter(i => !before.has(`${i.slot}:${i.count}`)).map(readPrintout).find(Boolean)
@@ -17949,11 +17964,20 @@ function openShow (host, message) {
 }
 // resume: false when the guest still has a walk home ahead; the walk resumes
 // fire duty when it ends.
+// The show ends with its closing jingle, which comes a little after the wrap.
+let botcastWrappedAt = 0
+const CLOSING_JINGLE_WAIT_MS = 90_000
+function closingJinglePending () {
+  if (!botcastWrappedAt || Date.now() - botcastWrappedAt > CLOSING_JINGLE_WAIT_MS) return false
+  const j = jingleHeard.last
+  return !(j && j.which === 'west' && j.at > botcastWrappedAt)
+}
 function endBotcast (why, { resume = true } = {}) {
   if (!botcast) return
   const wasGuest = botcast.me
   if (botcast.timer) clearTimeout(botcast.timer)
   logEvent('botcast', `off air (${why})${wasGuest ? ` after ${botcast.turns} guest turns` : ''}`)
+  botcastWrappedAt = Date.now()
   const show = botcast
   botcast = null
   studioSession = null
@@ -18067,6 +18091,8 @@ function hearOffAir ({ username, message, fromBot, cue, namesMe, canGuest }) {
     if (namesMe && canGuest) {
       botcastBooking = { host: username, madeAt: Date.now(), arrivedAt: 0, tries: 0 }
       logEvent('botcast', `booked as ${username}'s guest for later — to the studio at first light`)
+      answerBooking(username).catch(e => logEvent('botcast', `booking reply failed: ${e.message}`))
+      return true // answered here, so the router does not answer it twice
     }
     return false // the router answers it as ordinary conversation
   }
@@ -18336,12 +18362,38 @@ function onAirContext (situation) {
     `It is ${describeTimeOfDay()}${bot.isRaining ? ' and raining' : ''}.`,
     sofar.length ? `The episode so far:\n${sofar.join('\n')}` : null,
     EXPRESSIVE_VOICE_RULE,
+    wheatPunHint(`${situation}\n${sofar.slice(-3).join('\n')}`),
     situation,
   ].filter(Boolean).join('\n\n')
 }
 
 // One generated line from the guest, spoken on air. The Claude brains speak
 // through the API; the local brains through the local model.
+// The guest says yes to a booking in one short line: on its way, or, on fire
+// duty, that it will call in from the field. Without a voice, a plain line.
+async function answerBooking (host) {
+  if (quietMode || brainMode === 'helm') return // a helm operator answers for itself
+  const already = officeZone() === 'three'
+  const how = sustainState.active ? 'you are on fire duty, so you will call in from where you are'
+    : already ? 'you are already up in the studio'
+      : (bot.time?.isDay && !isBedtime()) ? 'you are on your way up to the studio now'
+        : 'it is dark, so you will walk up at first light'
+  const fallback = sustainState.active ? 'Delighted. I will call in from the field.'
+    : already ? 'Delighted. I am already up here.'
+      : (bot.time?.isDay && !isBedtime()) ? 'Delighted. On my way.' : 'Delighted. I will come up at first light.'
+  let line = null
+  try {
+    const opts = {
+      system: personaSpec.systemPrompt,
+      exemplars: personaSpec.exemplars,
+      context: `${host} has just asked you to be the guest on THE MINE CLUB, the botcast in the studio. Accept in one short, warm line in your own voice (like "Oh, delighted, see you in a bit"), and say that ${how}. Under 15 words.`,
+      maxChars: 120,
+    }
+    line = (usesClaudeBrain() || localOff()) ? await claude.generateLine(opts) : await llm.generateLine(opts)
+  } catch (e) { logEvent('botcast', `booking reply voice error: ${e.message}`) }
+  say(line && !/^\s*PASS\b/i.test(line) ? line : fallback)
+}
+
 async function botcastGuestLine (situation) {
   if (quietMode || !botcast?.me) return false
   const opts = {
@@ -18597,7 +18649,7 @@ const STUDIO_SIGNAL_GAP_MS = 20_000
 const studioSignal = { busy: false, at: 0 }
 const STUDIO_SIGNAL_LINES = {
   setOff: ['The studio signal. On my way.', 'Here we go. Heading to the studio.', 'Signal heard. Be right there.', 'Off I go, to the studio.', 'Coming, Dad. Up to floor three.'],
-  arrived: ['Here. What do you need?', 'I am at the desk. Ready when you are.', 'Here I am. What shall we do?', 'In my chair. Go ahead.', 'Made it. What is next?'],
+  arrived: ['At the desk.', 'In my chair.', 'Here, at the desk.', 'Made it to my chair.'],
   alreadyUp: ['Signal heard. I am already up here.', 'I am right here, on floor three.', 'Already at the studio. Ready when you are.'],
 }
 const studioSignalLine = (kind) => { const pool = STUDIO_SIGNAL_LINES[kind]; return pool[Math.floor(Math.random() * pool.length)] }
@@ -18619,9 +18671,19 @@ async function answerStudioSignal (which, by) {
   logEvent('jingle', `answering the studio signal (${which} button${by ? `, ${by}` : ''}) from ${posStr(bot.entity.position)}`)
   try {
     studioCuePage = null
+    studioCuePageTapped = false
+    const packBefore = new Set(bot.inventory.items().map(i => `${i.slot}:${i.count}`))
     const r = await walkToStudio()
+    // A page tapped from the frame can reach the pack after she sits down.
+    for (let t = 0; r.ok && !studioCuePage && studioCuePageTapped && t < 8000; t += 400) {
+      await sleep(400)
+      studioCuePage = bot.inventory.items().filter(i => !packBefore.has(`${i.slot}:${i.count}`)).map(readPrintout).find(Boolean) || null
+    }
     // A collected cue page says what happens next: the host reads it out
     // instead of asking what is needed.
+    // No page in the frame: nothing is planned, so the ordinary short idle
+    // wait applies instead of the summons' longer one.
+    if (r.ok && !studioCuePage) studioIdle.summoned = false
     if (r.ok && studioCuePage) say(`Page in hand. ${describeCuePage(studioCuePage)}`)
     else say(r.ok ? studioSignalLine('arrived') : `I did not reach the studio: ${r.error}${r.leg ? `, at leg ${r.leg}` : ''}.`)
   } finally {
@@ -19663,18 +19725,23 @@ bot.on('chat', (username, message) => {
   const words = String(message).split(/\s+/).filter(Boolean).length
   if (words) noteNarrated(words / NARRATION_WORDS_PER_S + NARRATION_LINE_GAP_S)
 })
-function narrationBusy () {
+// leadMs: count the narrator as free this long before it falls silent. A new
+// line takes about that long to type and voice, so it lands as the last one
+// ends instead of after a gap.
+function narrationBusy (leadMs = 0) {
   const st = narrationStatus()
-  if (st) return st.playing || st.pending > 0
-  return Date.now() < narrationEst.end
+  if (st) return leadMs > 0 ? st.pending > 0 : (st.playing || st.pending > 0)
+  return Date.now() < narrationEst.end - leadMs
 }
-// Wait for the narrator to finish what it has (capped), then a short beat.
-async function waitForNarration (maxMs = 60000, beatMs = 1200) {
+// Wait for the narrator to (nearly) finish what it has, capped. Speech goes
+// with NARRATION_SPEECH_LEAD_MS of lead; a jingle waits for silence.
+const NARRATION_SPEECH_LEAD_MS = 2000
+async function waitForNarration (maxMs = 60000, beatMs = 0, leadMs = NARRATION_SPEECH_LEAD_MS) {
   const start = Date.now()
-  await sleep(1500) // the narrator picks up the latest line first
-  while (narrationBusy() && Date.now() - start < maxMs) await sleep(500)
-  await sleep(beatMs)
-  return { waitedMs: Date.now() - start, caughtUp: !narrationBusy() }
+  await sleep(700) // the narrator picks up the latest line first
+  while (narrationBusy(leadMs) && Date.now() - start < maxMs) await sleep(250)
+  if (beatMs) await sleep(beatMs)
+  return { waitedMs: Date.now() - start, caughtUp: !narrationBusy(leadMs) }
 }
 registerCommand('studio_idle', () => ({ ok: true, ...studioIdleHolds() }))
 registerCommand('narration', async (args) => {
@@ -19685,7 +19752,7 @@ registerCommand('narration', async (args) => {
 // The host presses a jingle only once the narrator has caught up with the
 // show (args.now skips the wait).
 registerCommand('jingle', async (args) => {
-  const waited = args?.now ? null : await waitForNarration(Number(args?.max_ms) || 60000)
+  const waited = args?.now ? null : await waitForNarration(Number(args?.max_ms) || 60000, 300, 0)
   try { return { ...(await playJingle(args?.which === 'east' ? 'east' : 'west')), waited } } catch (e) { return { ok: false, error: e.message } }
 })
 
@@ -20434,8 +20501,10 @@ async function takeFromFrame (frame) {
   if (drop) {
     try { await pathTo({ x: Math.floor(drop.position.x), y: Math.floor(drop.position.y), z: Math.floor(drop.position.z) }, 0, 6000) } catch (_) {}
   }
-  await sleep(800)
-  const picked = bot.inventory.items().reduce((n, i) => n + i.count, 0) - before
+  // The pickup can land a few seconds after the tap: wait for it.
+  const total = () => bot.inventory.items().reduce((n, i) => n + i.count, 0)
+  for (let t = 0; t < 6000 && total() <= before; t += 300) await sleep(300)
+  const picked = total() - before
   logEvent('frame', `tapped the frame at ${posStr(frame.position)}: ${picked > 0 ? 'took its item' : 'nothing picked up'}`)
   return { ok: picked > 0, frame: { id: frame.id, x: frame.position.x, y: frame.position.y, z: frame.position.z }, picked, dropSeen: !!drop }
 }
