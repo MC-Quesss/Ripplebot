@@ -11,6 +11,21 @@ Reverse-chronological. Raw observations land here first; canonical facts get pro
 
 ## Recent sessions
 
+### 2026-12-11 — the studio kitchen: floor two and the fridge (day 61677–61678)
+
+- Start: helm launch on floor three by the office beds, HP 20, food 20, deaths 0, day 61675. There were no baked potatoes in the pack, only 32 raw. Quesss gave her 73 baked (she first miscounted 82 and corrected it in chat).
+- First rides to **floor two** (button two, (-292, 79/73, 480)), with clean arrivals at (-291.5, 73, 479.5). From two, the ride up to three set her down outside the car. She slept in the office bed between lessons; the night skipped both times.
+- Learned the orientation blocks (item 9904 = block **4029**, solid here but seeded passable in bot.js) and the **fridge** (item 8893 = block **3521**). The fridge opens only via `activate_and_read` and held 128 baked potatoes. It sits at the end of a one-block lane that her pathfinder can't walk; she needs sneak and centring. Both study pairs were handed back.
+- New method: a diff of block scans before and after Quesss places something finds it exactly. The first guess, made before the blocks were placed, was wrong.
+- Plan agreed: an emergency at the studio means floor-two fridge potatoes.
+- Built the **studio fridge run** (ctl `studio_fridge`; food safety and restock use it inside the studio building). Restarted, then tested live: 14 s round trip from floor three, 1 potato. Uncommitted.
+- ripple: a line sent twice in a row by the same speaker within 5 s is narrated once (Quesss's keyboard double-sends). Uncommitted.
+- **Jingle listener:** the desk buttons' powered bit (meta 5 → 13) is visible as a block update. bot.js now logs every press (`[jingle]`, ctl `jingle_heard`). Verified from the desk (7 blocks) and the sheep pen (93 blocks). The transmitter is on channel 5 (item 9043 NBT). Uncommitted.
+- Then sheared 10 sheep (13 wool stashed) at Quesss's request, via the reflex.
+- **Studio signal:** a desk-button press by anyone else calls Roz to her desk (`answerStudioSignal`; Roz only; not during a show, not her own presses). Verified: from the farmhouse, 91 blocks, to the desk in 31 s. Uncommitted.
+- **THE MINE CLUB, welcome-home episode for Namamom** (Muse guest): green room, jingle, two questions for Namamom (relayed in Roz's words, not saved), the harvest, the ore and foam worry, reserves, wrap, jingle. On air Roz corrected two of Muse's claims (chest potatoes counted as a harvest; the Yacht said to be made of birch). The green room now runs until the show begins ([[../procedures/botcast]]).
+- Notes: [[../places/office]] (floor two section).
+
 ## 2026-12-10 — helm relaunch at the bee cabin; stock voices; "say this exactly" reflex (day 61560)
 
 - Start (21:18Z): bee cabin (-404.5, 66, 240.5), HP 20, food 20, deaths 0, day 61560 tick 93, full moon. The keeper had been running at shutdown, so `keep_bees` was resumed. Eclipse day 61550 passed while offline; next is 61586.

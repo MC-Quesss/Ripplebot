@@ -2,6 +2,7 @@
 // Speaks one line in a Speechify voice for ripple's narration.
 //
 //   tools/speechify-say <voice> <text>
+//   tools/speechify-say --render-only <voice> <text>   render into the cache, do not play
 //
 // <voice> is the part after "speechify:" in a voice setting:
 //   imogen_32                       a Speechify voice id
@@ -93,7 +94,10 @@ function postProcess (ffmpeg, src, out, s) {
 }
 
 async function main () {
-  const [spec, text] = process.argv.slice(2)
+  const args = process.argv.slice(2)
+  const renderOnly = args[0] === '--render-only'
+  if (renderOnly) args.shift()
+  const [spec, text] = args
   if (!spec || !text) { process.stderr.write('usage: speechify-say <voice> <text>\n'); return 2 }
   const key = apiKey()
   if (!key) return 2
@@ -108,12 +112,17 @@ async function main () {
   const final = needsPost ? path.join(CACHE, `${id}-p${s.pitch}-s${s.speed}.mp3`) : raw
   if (!fs.existsSync(final)) {
     if (!fs.existsSync(raw)) {
-      const tmp = `${raw}.part`
+      const tmp = `${raw}.${process.pid}.part` // a render-ahead may be writing the same line
       if (!(await render(key, s, text, tmp))) { fs.rmSync(tmp, { force: true }); return 3 }
       fs.renameSync(tmp, raw)
     }
-    if (needsPost && !postProcess(ffmpeg, raw, final, s)) return 3
+    if (needsPost) {
+      const tmp = `${final}.${process.pid}.part.mp3`
+      if (!postProcess(ffmpeg, raw, tmp, s)) { fs.rmSync(tmp, { force: true }); return 3 }
+      fs.renameSync(tmp, final)
+    }
   }
+  if (renderOnly) return 0
   // Stopping this process (narration turned off) stops the playback too.
   const player = spawn('afplay', [final], { stdio: 'ignore' })
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { player.kill(); process.exit(0) })

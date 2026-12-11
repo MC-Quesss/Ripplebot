@@ -563,7 +563,10 @@ const VOICE_POOL = ['Karen', 'Tessa', 'Flo (English (US))', 'Eddy (English (UK))
 // Silence before each line: the audio device takes a moment to wake and
 // would clip the first word (tools/piper_render.py adds the same).
 const LEAD_IN_S = 0.5
-const NARRATE_QUEUE_MAX = 6 // a burst longer than this drops its oldest lines
+const NARRATE_QUEUE_MAX = 20 // a backlog longer than this drops its oldest lines
+// Cloud lines waiting in the queue are rendered ahead, this many at a time,
+// so each plays from the cache the moment the line before it ends.
+const RENDER_AHEAD = 3
 const NARRATE_NAMES = process.argv.includes('--say-names')
 const NARRATE_SKIP_NAME = /^\[?(server|console|rcon)\]?$/i
 const narr = { on: CAN_SAY && process.argv.includes('--narrate'), queue: [], proc: null, lastSpeaker: null }
@@ -744,7 +747,26 @@ function jingleWav () {
   return JINGLE_WAV
 }
 
+// Starts the cloud render of the next few queued lines while the current one
+// plays. A render-ahead only fills the cache; the line still plays in order.
+function renderAhead () {
+  let started = 0
+  for (const item of narr.queue) {
+    if (started >= RENDER_AHEAD) break
+    if (item.jingle) continue
+    started++
+    if (item.rendering) continue
+    const voice = voiceFor(item.name, item.raw, { cloud: item.cloud })
+    if (!/^speechify:/i.test(String(voice))) continue
+    item.rendering = true
+    try {
+      const p = spawn(SPEECHIFY_SAY, ['--render-only', String(voice).slice(10), pronounce(item.text)], { stdio: 'ignore' })
+      p.on('error', () => {})
+    } catch {}
+  }
+}
 function narrateNext () {
+  renderAhead()
   if (narr.proc || !narr.on || !narr.queue.length) return
   const item = narr.queue.shift()
   const { name, text, raw } = item
@@ -806,12 +828,22 @@ function toggleNarration () {
 // ── bot.log follower: what this bot says, plays, and whether it is in bed ──
 let logPos = 0
 function isMe (name) { return S.who && (name === S.who.nickname || name === S.who.username) }
+// A line sent twice in a row by the same speaker (a keyboard that double-sends)
+// is read aloud once: an identical repeat within ECHO_WINDOW_MS is skipped.
+const ECHO_WINDOW_MS = 5000
+const lastChatBy = new Map() // speaker -> { text, t }
+function isEcho (name, text, t) {
+  const prev = lastChatBy.get(name)
+  lastChatBy.set(name, { text, t })
+  return !!prev && prev.text === text && Math.abs(t - prev.t) <= ECHO_WINDOW_MS
+}
 function ingest (line, initial) {
   const m = line.match(/^(\S+) \[([\w-]+)\] (.*)$/)
   if (!m) return
   const t = Date.parse(m[1]) || Date.now(), tag = m[2], msg = m[3]
   if (tag === 'chat') {
     const c = msg.match(/^<([^>]+)> (.*)$/)
+    if (c && isEcho(c[1], c[2], t)) return
     if (c && !initial) narrate(c[1], c[2])
     if (c && isMe(c[1])) {
       S.said = c[2]; S.saidAt = t

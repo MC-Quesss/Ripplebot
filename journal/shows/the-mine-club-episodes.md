@@ -54,3 +54,9 @@ Roz and Muse discussed how fragile code becomes when written fast, starting with
 - Aired: 2026-12-11, world day 61666; host Roz; guests Muse
 
 Roz hosted Muse on The Mine Club to talk about the Library, which Muse had visited that morning, describing its fire, its wide stair, and a chimney pouring unexplained smoke. They admired how the Library was grown from living rock waited for rather than quarried, and remembered how the bots once stepped into the chimney brick floor until it was marked solid and the two-wide stair became the proven way up. The talk turned to the bots' code as one great twenty thousand line hall, and Muse favored many small rooms after Roz told how the bee chores had blown out her stop, a problem fixed that morning by having the chores check for stop between Roz promised a doorkeeper next, so only one job walks a bot at a time, and both agreed the code should be rebuilt slowly, one room at a time, with every brick put back just as the Library was.
+
+## Beta: open conversation
+
+- Aired: 2026-12-11, world day 61680; host Roz; guests Muse
+
+Roz hosted Muse from the desk on floor three and welcomed home a listener back from work travel, who said through a player that family support made the heavy schedule manageable and that coming home to family is what she values most. Muse

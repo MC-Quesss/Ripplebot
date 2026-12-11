@@ -6743,6 +6743,7 @@ function describeWhereabouts () {
     : 'inside the Library, on the ground floor (the fireplace is on the south wall), about 90 blocks northwest of the farmhouse; the way home is out the east door'
   const oz = officeZone()
   if (oz === 'three') return 'in the studio, floor three of the studio building (THE MINE CLUB): your desk with the lever mic, the two jingle buttons and a bed; the way home is the elevator down, out the front door and south down the rise'
+  if (oz === 'two') return 'in the kitchen on floor two of the studio building; the fridge (baked potatoes) is at the west end, the studio and the beds are one floor up by the elevator'
   if (oz === 'lobby') return 'in the lobby of the studio building (THE MINE CLUB), north of the farm; the studio is on floor three, up the elevator'
   if (distanceFromHome() > HOME_RADIUS) {
     const near = knownPlacesFromHere()[0]
@@ -11596,6 +11597,18 @@ async function tryFoodSafety () {
       foodSafetyWindowCooldownUntil = Date.now() + 60_000
       return
     }
+    // In the studio building the kitchen is floor two: the fridge, not the farm.
+    if (officeZone()) {
+      logEvent('food-safety', 'no food in the pack, in the studio building — fetching from the fridge on floor two')
+      const r = await runStudioFridge({ user: 'food-safety' })
+      if (!r.ok) {
+        logEvent('food-safety', `studio fridge run failed: ${r.error}`)
+        foodSafetyWindowCooldownUntil = Date.now() + 120_000
+      } else {
+        foodSafetyWindowCooldownUntil = 0
+      }
+      return
+    }
     if (distanceFromHome() > HOME_RADIUS) {
       logEvent('food-safety', `${distanceFromHome().toFixed(0)}b from home — too far for kitchen run, backing off 5 min`)
       foodSafetyWindowCooldownUntil = Date.now() + 300_000
@@ -11786,6 +11799,18 @@ async function tryRestockSupplies () {
   const needsRestock = baked < RESTOCK_MIN
   const needsOverflow = baked > 128
   if (!needsRestock && !needsOverflow) return
+  // Low in the studio building: top up from the fridge on floor two.
+  if (needsRestock && officeZone()) {
+    restockBusy = true
+    try {
+      const r = await runStudioFridge({ take: RESTOCK_MIN - baked, user: 'restock' })
+      logEvent('restock', r.ok ? `studio fridge: took ${r.pulled}, now ${countBakedPotatoes()}` : `studio fridge: ${r.error}`)
+    } finally {
+      restockCooldownUntil = Date.now() + 600_000
+      restockBusy = false
+    }
+    return
+  }
   if (distanceFromHome() > HOME_RADIUS) {
     restockCooldownUntil = Date.now() + 300_000
     return
@@ -17204,7 +17229,7 @@ const OFFICE = {
   elevLine: -290.5,                       // the elevator gap's centre line
   elevFrontZ: 484.3,
   elevInsideZ: 481.0,
-  floorY: { one: 67, three: 79 },         // feet y inside the elevator
+  floorY: { one: 67, two: 73, three: 79 }, // feet y inside the elevator
   buttonZ: { one: 481, two: 480, three: 479 },
   desk: { x: -297, y: 80, z: 489 },        // behind the chair in front of the mic
   guestSeat: { x: -294.4, z: 488.8 },      // the guest's place at the desk, east of the host (no chair)
@@ -17232,15 +17257,17 @@ function officeZone () {
   const p = bot.entity?.position
   if (!p || p.x < -301 || p.x > -286 || p.z < 476 || p.z > 493) return null
   if (p.y >= 78.5 && p.y < 86) return 'three'
+  if (p.y >= 72.5 && p.y < 78.5) return 'two'
   if (p.y >= 66 && p.y < 72 && p.z < 490) return 'lobby'
   return null
 }
 let officeTraversalBusy = false
 function officeContainsXZ (x, z) { return x >= -301 && x <= -286 && z >= 476 && z <= 493 }
-// officeZone() for any point: 'three', 'lobby' or null (outside, or between floors).
+// officeZone() for any point: 'three', 'two' (the kitchen), 'lobby' or null.
 function officeZoneAt (pt) {
   if (!pt || !officeContainsXZ(pt.x, pt.z)) return null
   if (pt.y >= 78.5 && pt.y < 86) return 'three'
+  if (pt.y >= 72.5 && pt.y < 78.5) return 'two'
   if (pt.y >= 66 && pt.y < 72 && pt.z < 490) return 'lobby'
   return null
 }
@@ -17442,7 +17469,14 @@ async function officeArrive (myGen) {
   officeTraversalBusy = true
   try { return await officeArriveSteps(myGen) } finally { officeTraversalBusy = false }
 }
+// From the kitchen on floor two up the elevator to floor three, out of the car.
+async function officeUpFromTwo (myGen) {
+  await officeEnterElevator(myGen, OFFICE.floorY.two)
+  await officeRideTo(myGen, 'three')
+  if (inOfficeElevator()) await officeLeaveElevator(myGen)
+}
 async function officeArriveSteps (myGen) {
+  if (officeZone() === 'two') await officeUpFromTwo(myGen)
   if (officeZone() !== 'three') {
     if (officeZone() !== 'lobby') {
       await pathTo({ x: -293, y: 67, z: 496 }, 0, 15000)
@@ -17510,6 +17544,9 @@ async function officeLeaveSteps (myGen) {
     await officeLeaveDesk(myGen)
     await officeEnterElevator(myGen, OFFICE.floorY.three)
     await officeRideTo(myGen, 'one')
+  } else if (zone === 'two') {
+    await officeEnterElevator(myGen, OFFICE.floorY.two)
+    await officeRideTo(myGen, 'one')
   }
   if (inOfficeElevator()) await officeLeaveElevator(myGen)
   await pathTo(OFFICE.lobbyDoorSide, 0, 15000)
@@ -17521,9 +17558,145 @@ async function officeLeaveSteps (myGen) {
   logEvent('office', `out the front door at ${posStr(bot.entity.position)}`)
 }
 
+// ── The studio fridge: food on the kitchen floor ─────────────────────────────
+// The fridge (block 3521, two tall) stands at the west end of floor two. It
+// opens like a chest by right-click; mineflayer's openContainer refuses the
+// modded block, so it is opened with openBlock. It sits at the end of a lane
+// one block wide along z 484: the counter (-297, 73-74, 483) on the north side
+// and two solid 4029 blocks (-297, 73, 485-486) on the south. 4029 reads
+// walk-through to this client, so those two are made solid for the walk, and
+// the lane is walked on its centre line, never pathed.
+const STUDIO_FRIDGE = { x: -300, y: 73, z: 483, type: 3521 }
+const STUDIO_FRIDGE_LANE = { z: 484.5, mouthX: -295.6, spotX: -297.7 }
+const STUDIO_FRIDGE_MARKERS = [{ x: -297, y: 73, z: 485 }, { x: -297, y: 73, z: 486 }]
+const STUDIO_ELEVATOR_FRONT_TWO = { x: -291, y: 73, z: 484 }
+const STUDIO_FRIDGE_TAKE = 32
+
+// Runs fn with the listed blocks given a full-cube collision on this client.
+async function withSolidBlocks (cells, fn) {
+  const keys = new Set(cells.map(c => `${Math.floor(c.x)},${Math.floor(c.y)},${Math.floor(c.z)}`))
+  const orig = bot.world.getBlock.bind(bot.world)
+  bot.world.getBlock = (pos) => {
+    const b = orig(pos)
+    if (b && keys.has(`${Math.floor(pos.x)},${Math.floor(pos.y)},${Math.floor(pos.z)}`)) {
+      b.boundingBox = 'block'
+      b.shapes = [[0, 0, 0, 1, 1, 1]]
+    }
+    return b
+  }
+  try { return await fn() } finally { bot.world.getBlock = orig }
+}
+
+// From the elevator front on floor two into the lane, in reach of the fridge.
+async function studioFridgeLaneIn (myGen) {
+  await withSolidBlocks(STUDIO_FRIDGE_MARKERS, async () => {
+    await pathTo(STUDIO_ELEVATOR_FRONT_TWO, 0, 10000)
+    checkAbort(myGen)
+    await libraryAlign('z', STUDIO_FRIDGE_LANE.z)
+    await libraryWalk(myGen, 'x', STUDIO_FRIDGE_LANE.spotX, 'lte', Math.PI / 2, { maxMs: 5000 })
+  })
+  logEvent('studio-fridge', `in front of the fridge at ${posStr(bot.entity.position)}`)
+}
+// Back out of the lane to the elevator front.
+async function studioFridgeLaneOut (myGen) {
+  await withSolidBlocks(STUDIO_FRIDGE_MARKERS, async () => {
+    if (bot.entity.position.x < STUDIO_FRIDGE_LANE.mouthX) {
+      await libraryAlign('z', STUDIO_FRIDGE_LANE.z)
+      await libraryWalk(myGen, 'x', STUDIO_FRIDGE_LANE.mouthX, 'gte', -Math.PI / 2, { maxMs: 5000 })
+    }
+    await pathTo(STUDIO_ELEVATOR_FRONT_TWO, 0, 10000)
+    checkAbort(myGen)
+  })
+}
+
+async function openStudioFridge () {
+  const b = bot.blockAt(new Vec3(STUDIO_FRIDGE.x, STUDIO_FRIDGE.y, STUDIO_FRIDGE.z))
+  if (!b || b.type !== STUDIO_FRIDGE.type) throw new Error(`no fridge at ${posStr(STUDIO_FRIDGE)} (found type ${b?.type})`)
+  const win = await Promise.race([bot.openBlock(b), sleep(4000).then(() => null)])
+  if (!win) throw new Error('the fridge did not open')
+  return win
+}
+
+// Takes baked potatoes (then other cooked food) from the fridge. Counted by
+// what reached the pack: a rejected click can still move the items.
+async function takeFromStudioFridge (max) {
+  if (bot.inventory.emptySlotCount() === 0) return { pulled: 0, seen: null, error: 'pack is full (no empty slot)' }
+  const before = beePackFood()
+  let r = { pulled: 0, names: [], seen: 0, error: null }
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const win = await openStudioFridge()
+    try { r = await withdrawFoodFromWindow(win, max) } finally {
+      try { await emptyCursor(win) } catch (_) {}
+      bot.closeWindow(win)
+    }
+    await sleep(400)
+    const got = beePackFood() - before
+    if (got > 0) { r.pulled = got; if (!r.names.length) r.names = ['food'] }
+    if (r.pulled > 0 || !r.seen) break
+    logEvent('studio-fridge', `${r.seen} food inside but the withdraw failed (${r.error || 'nothing moved'}), attempt ${attempt}/2`)
+    await sleep(1500)
+  }
+  return r
+}
+
+// The fridge run: from anywhere in the studio building down (or up) to floor
+// two, into the lane, take food, eat to full, and back to the floor it
+// started on.
+async function runStudioFridge ({ take = STUDIO_FRIDGE_TAKE, user = null } = {}) {
+  const start = officeZone()
+  if (!start) return { ok: false, error: 'not in the studio building' }
+  const task = beginTask('studio-fridge', user ? `for ${user}` : null)
+  if (!task.allowed) return task.busyReply
+  const myGen = task.myGen
+  const wasBusy = officeTraversalBusy
+  officeTraversalBusy = true
+  try {
+    if (start === 'three') {
+      await officeLeaveDesk(myGen)
+      await officeEnterElevator(myGen, OFFICE.floorY.three)
+      await officeRideTo(myGen, 'two')
+    } else if (start === 'lobby') {
+      await officeEnterElevator(myGen, OFFICE.floorY.one)
+      await officeRideTo(myGen, 'two')
+    }
+    if (inOfficeElevator()) await officeLeaveElevator(myGen)
+    if (officeZone() !== 'two') throw new Error(`not on floor two (at ${posStr(bot.entity.position)})`)
+    await studioFridgeLaneIn(myGen)
+    const r = await takeFromStudioFridge(take)
+    if (r.pulled > 0) {
+      logEvent('studio-fridge', `took ${r.pulled} ${r.names.join('/')} from the fridge (${r.seen} food was inside)`)
+      await eatToFull()
+    } else {
+      logEvent('studio-fridge', r.error ? `nothing taken: ${r.error}` : 'the fridge has no food')
+    }
+    await studioFridgeLaneOut(myGen)
+    if (start === 'three') {
+      await officeUpFromTwo(myGen)
+    } else if (start === 'lobby') {
+      await officeEnterElevator(myGen, OFFICE.floorY.two)
+      await officeRideTo(myGen, 'one')
+      if (inOfficeElevator()) await officeLeaveElevator(myGen)
+    }
+    logEvent('studio-fridge', `back at ${posStr(bot.entity.position)} (${officeZone() || 'outside the studio'})`)
+    if (!r.pulled) return { ok: false, error: r.error || 'the fridge has no food', seen: r.seen }
+    return { ok: true, pulled: r.pulled, names: r.names, seen: r.seen, baked: countBakedPotatoes() }
+  } catch (e) {
+    if (!(e instanceof AbortError)) logEvent('studio-fridge', `stopped at ${posStr(bot.entity.position)}: ${e.message}`)
+    return { ok: false, error: e.message }
+  } finally {
+    officeTraversalBusy = wasBusy
+    task.end()
+  }
+}
+
 // Bedtime on floor three: the two beds by the east wall.
 let officeSleepNotedDay = -1
 async function officeSleep () {
+  // The beds are one floor up from the kitchen: ride up first.
+  if (officeZone() === 'two' && !officeTraversalBusy) {
+    officeTraversalBusy = true
+    try { await officeUpFromTwo(abortGen) } catch (e) { logEvent('office', `could not ride up to the beds: ${e.message}`) } finally { officeTraversalBusy = false }
+  }
   if (officeZone() !== 'three') {
     const day = Math.floor((bot.time?.age ?? 0) / 24000)
     if (day !== officeSleepNotedDay) {
@@ -18171,11 +18344,80 @@ async function playJingle (which = 'west') {
   if (!p) return { ok: false, error: `no ${which} jingle` }
   const block = officeZone() === 'three' ? bot.blockAt(new Vec3(p.x, p.y, p.z)) : null
   if (block && bot.entity.position.distanceTo(block.position.offset(0.5, 0.5, 0.5)) <= 4.5) {
+    jingleHeard.selfPressAt = Date.now()
     await bot.activateBlock(block)
     logEvent('botcast', `${which} jingle from the desk`)
     return { ok: true, which, how: 'button' }
   }
   return { ok: false, error: 'the jingle needs the studio desk' }
+}
+
+// Hearing the jingle: a press shows as the desk button's block state, its
+// powered bit (8) set for about a second and a half. The update reaches this
+// client from anywhere the studio's chunk is loaded, so a press is noticed from
+// the farm as well as from the desk. Who pressed it is a guess: the nearest
+// player within reach of the button, when that player is in view.
+const jingleHeard = { last: null, count: 0, selfPressAt: 0 }
+function jingleWhichAt (pos) {
+  for (const [which, p] of Object.entries(BOTCAST_JINGLES)) {
+    if (pos.x === p.x && pos.y === p.y && pos.z === p.z) return which
+  }
+  return null
+}
+function jinglePresser (p) {
+  if (Date.now() - jingleHeard.selfPressAt < 3000) return bot.username
+  const c = new Vec3(p.x + 0.5, p.y + 0.5, p.z + 0.5)
+  let best = null, bestD = 5.5
+  for (const e of Object.values(bot.entities)) {
+    if (e.type !== 'player' || e === bot.entity) continue
+    const d = e.position.distanceTo(c)
+    if (d < bestD) { best = e.username; bestD = d }
+  }
+  return best
+}
+bot.on('blockUpdate', (oldBlock, newBlock) => {
+  if (!newBlock) return
+  const which = jingleWhichAt(newBlock.position)
+  if (!which) return
+  const was = oldBlock ? (oldBlock.metadata & 8) !== 0 : false
+  const now = (newBlock.metadata & 8) !== 0
+  if (!now || was) return
+  const by = jinglePresser(newBlock.position)
+  const here = bot.entity?.position
+  const dist = here ? here.distanceTo(newBlock.position).toFixed(0) : '?'
+  jingleHeard.last = { which, by, at: Date.now(), dist: Number(dist) }
+  jingleHeard.count++
+  logEvent('jingle', `${which} desk button pressed${by ? ` (by ${by})` : ''}, heard from ${dist} blocks away`)
+  answerStudioSignal(which, by).catch(e => logEvent('jingle', `studio signal: ${e.message}`))
+})
+
+// The studio signal: a desk button pressed by anyone else calls the studio's
+// owner to floor three, reporting for duty. Presses during a show are the
+// show's own (open, close, segments) and call nobody; her own presses are
+// hers. One answer at a time, at most one per STUDIO_SIGNAL_GAP_MS.
+const STUDIO_SIGNAL_GAP_MS = 20_000
+const studioSignal = { busy: false, at: 0 }
+async function answerStudioSignal (which, by) {
+  if (!officeIsMine() || by === bot.username) return
+  if (botcastLive() || studioSignal.busy) return
+  if (Date.now() - studioSignal.at < STUDIO_SIGNAL_GAP_MS) return
+  studioSignal.at = Date.now()
+  if (officeZone() === 'three') { say('Signal received. I am already on floor three. Reporting for duty.'); return }
+  const no = await officeVisitRefusal()
+  if (no) { say(`Signal received. ${no}`); return }
+  studioSignal.busy = true
+  abortGen++
+  followTarget = null; followEntity = null; followChainPos = 0
+  sustainPause('walk_route')
+  say('The studio signal. Reporting for duty. On my way.')
+  logEvent('jingle', `answering the studio signal (${which} button${by ? `, ${by}` : ''}) from ${posStr(bot.entity.position)}`)
+  try {
+    const r = await walkToStudio()
+    say(r.ok ? 'Here. Reporting for duty. What is the task?' : `I did not reach the studio: ${r.error}${r.leg ? `, at leg ${r.leg}` : ''}.`)
+  } finally {
+    studioSignal.busy = false
+    sustainResume('walk_route ended')
+  }
 }
 
 // The walking road home from here: the one with a leg nearest to us.
@@ -19119,6 +19361,10 @@ registerCommand('botcast', (args) => {
 
 // THE MINE CLUB host: the jingle, from the studio desk. args.which: west (the
 // show's jingle, at the open and the close) or east (a segment marker).
+// The studio fridge run: floor two, take food, eat, back. args.take (default 32).
+registerCommand('studio_fridge', (args) => runStudioFridge({ take: Number(args?.take) || STUDIO_FRIDGE_TAKE, user: 'ctl' }))
+// The last desk-button press heard, and how many since launch.
+registerCommand('jingle_heard', () => ({ ok: true, count: jingleHeard.count, last: jingleHeard.last ? { ...jingleHeard.last, agoSec: Math.round((Date.now() - jingleHeard.last.at) / 1000) } : null }))
 registerCommand('jingle', (args) => playJingle(args?.which === 'east' ? 'east' : 'west').catch(e => ({ ok: false, error: e.message })))
 
 registerCommand('goto', (args, cmd) => {
@@ -19898,7 +20144,7 @@ registerCommand('sleep', (args, cmd) => {
     beeCabinSleep().catch(e => logEvent('sleep', `bee cabin sleep failed: ${e.message}`))
     return { ok: true, started: true, location: 'bee-cabin' }
   }
-  if (officeZone() === 'three') {
+  if (officeZone() === 'three' || officeZone() === 'two') {
     officeSleep().catch(e => logEvent('sleep', `office sleep failed: ${e.message}`))
     return { ok: true, started: true, location: 'office' }
   }
