@@ -17765,7 +17765,7 @@ function pickBotcastTopic (text, { allowRandom = true } = {}) {
 // no players. An episode is numbered when the host names its number with the
 // show ("welcome to episode one of The Mine Club"); unnumbered shows are beta.
 const JOURNAL_DIR = path.join(__dirname, 'journal')
-const BOTCAST_JOURNAL_DIRS = ['culture', 'shows', 'places', 'observations', 'stories', 'creatures', 'items', 'recipes', 'chests', 'bots']
+const BOTCAST_JOURNAL_DIRS = ['culture', 'engineering', 'shows', 'places', 'observations', 'stories', 'creatures', 'items', 'recipes', 'chests', 'bots']
 const BOTCAST_ARCHIVE = path.join(JOURNAL_DIR, 'shows', 'the-mine-club-episodes.md')
 const BOTCAST_JOURNAL_CHARS = 2400 // journal text per answer
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty']

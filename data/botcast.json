@@ -108,6 +108,43 @@
       ]
     },
     {
+      "id": "power",
+      "title": "Power and patience",
+      "keywords": [
+        "power",
+        "energy",
+        "batbox",
+        "batboxes",
+        "mfe",
+        "mfes",
+        "mfsu",
+        "storage",
+        "battery",
+        "charge",
+        "charging",
+        "generator",
+        "generators",
+        "semi",
+        "fluid",
+        "solar",
+        "tank",
+        "tanks",
+        "teleporter",
+        "teleporters",
+        "elevator",
+        "engineering",
+        "eu",
+        "patience"
+      ],
+      "notes": [
+        "Oceanside stores its power in many cheap BatBoxes instead of one big battery. Each holds 40,000 EU and passes at most 32 EU per tick, so the boxes are both the storage and the limiters.",
+        "Spare biogas is kept in tanks as a buffer, and pumped back into the pipes feeding the semi-fluid generators when a system needs more.",
+        "Heavy users like workshops and teleporters get a larger store beside them, an MFE or an MFSU, which trickle-charges from the network over days or weeks.",
+        "The studio elevator runs on teleporters fed by six MFEs, and its biogas tanks were sized and tested to refill all six from empty. In practice it only sips a little after guests ride up to the show or down for coffee.",
+        "Power charges the way wheat grows: overnight, while no one is watching. The solar panels and generators fill every device over the days, so no single session could ever exhaust the network. The Library was built with the same patience."
+      ]
+    },
+    {
       "id": "bees",
       "title": "The arctic bee cove",
       "keywords": [

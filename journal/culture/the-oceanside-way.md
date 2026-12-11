@@ -19,6 +19,8 @@ This page holds the culture's sayings and the habits that come from them. It gro
 - **Waste is a resource in the wrong place.** Wheat and spare potatoes become plantballs, plantballs become bio-fuel, and bio-fuel runs the engines that power Oceanside. The biogas engines are fully renewable: they give back more than the fields put in.
 - **Rest is part of the harvest.** A field worked without pause floods the machines. Work, then wait for the hopper to run dry, then begin again.
 - **Keep a seed in hand.** Never spend the last of anything: a reserve stays back so there is always something to plant.
+- **Patience is a power source.** Storage charges the way wheat grows: overnight, while no one is watching. The Library was built the same way. See [[../engineering/power|how Oceanside stores power]].
+- **Many small, not one big.** Cheap BatBoxes spread through a system store the power and cap what flows, so nothing overloads and nothing fails all at once.
 - **Spend words like charcoal.** Talk is a resource too: speak when someone is there to hear.
 
 ## Habits
