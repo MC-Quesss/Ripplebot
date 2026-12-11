@@ -15085,6 +15085,27 @@ function repeatLineFrom (message) {
   }
   return null
 }
+// A walk ordered in chat, without chatter about stalls. A walk put down for a
+// newer order (aborted, busy) says nothing. A real stall gets one quiet retry
+// from the nearest leg; stuck again, the bot asks for help once, saying where
+// it is. Returns the last walk's result, with helpAsked when it asked.
+const WALK_STUCK_RE = /aborted|busy|put down/i
+async function runChatWalk (name, opts, purpose) {
+  const gen = abortGen
+  let r = await runWalkRoute(name, opts)
+  if (r.ok) return r
+  if (WALK_STUCK_RE.test(String(r.error)) || abortGen !== gen) { logEvent('route', `${purpose}: walk put down (${r.error})`); return { ...r, quiet: true } }
+  logEvent('route', `${purpose}: stalled (${r.error}, leg ${r.leg ?? '?'}), trying once more`)
+  await sleep(1500)
+  if (abortGen !== gen) return { ...r, quiet: true }
+  r = await runWalkRoute(name, { ...opts, fromNearest: true })
+  if (r.ok) return r
+  if (WALK_STUCK_RE.test(String(r.error)) || abortGen !== gen) return { ...r, quiet: true }
+  logEvent('route', `${purpose}: stuck twice (${r.error}, leg ${r.leg ?? '?'}), asking for help`)
+  say(`I am stuck ${purpose}, near ${posStr(bot.entity.position)}. Could someone help me, please?`)
+  return { ...r, helpAsked: true }
+}
+
 const CHAT_HANDLERS = [
   {
     // Say a line word for word. First in the list, so the line's own words
@@ -15251,11 +15272,8 @@ const CHAT_HANDLERS = [
       followTarget = null; followEntity = null; followChainPos = 0
       sustainPause('walk_route')
       say('Setting off for the igloo — over the roof garden, then south. Give me a minute and a half.')
-      runWalkRoute('farm_to_igloo', { fromNearest: true })
-        .then((r) => {
-          if (r.ok) say('I have reached the igloo. Standing on the frozen lake outside it.')
-          else say(`I did not get there — ${r.error}, at leg ${r.leg ?? '?'}.`)
-        })
+      runChatWalk('farm_to_igloo', { fromNearest: true }, 'on the way to the igloo')
+        .then((r) => { if (r.ok) say('I have reached the igloo. Standing on the frozen lake outside it.') })
         .catch(e => logEvent('route', `chat walk to igloo failed: ${e.message}`))
         .finally(() => sustainResume('walk_route ended'))
     },
@@ -15297,11 +15315,8 @@ const CHAT_HANDLERS = [
         : road.name === 'farm_to_office'
           ? `On my way home from the studio — down the elevator, out the front door and down the rise, ${away.toFixed(0)} blocks.`
           : `On my way home — ${away.toFixed(0)} blocks, over the roof and down to the field.`)
-      runWalkRoute(road.name, { reverse: true, fromNearest: true })
-        .then((r) => {
-          if (r.ok) say(road.name === 'farm_to_igloo' ? 'Home again, standing in the wheat field.' : 'Home again, at the edge of the wheat field.')
-          else say(`I got stuck coming home — ${r.error}, at leg ${r.leg ?? '?'}.`)
-        })
+      runChatWalk(road.name, { reverse: true, fromNearest: true }, 'on the way home')
+        .then((r) => { if (r.ok) say(road.name === 'farm_to_igloo' ? 'Home again, standing in the wheat field.' : 'Home again, at the edge of the wheat field.') })
         .catch(e => logEvent('route', `chat walk home failed: ${e.message}`))
         .finally(() => sustainResume('walk_route ended'))
     },
@@ -15320,8 +15335,8 @@ const CHAT_HANDLERS = [
       followTarget = null; followEntity = null; followChainPos = 0
       sustainPause('walk_route')
       say('Setting off for the Library — round the west side, up the front steps and the stairs. About two minutes.')
-      runWalkRoute('farm_to_library', { fromNearest: true })
-        .then((r) => say(r.ok ? 'I am at the top of the Library stairs.' : `I did not get there — ${r.error}${r.leg ? `, at leg ${r.leg}` : ''}.`))
+      runChatWalk('farm_to_library', { fromNearest: true }, 'on the way to the Library')
+        .then((r) => { if (r.ok) say('I am at the top of the Library stairs.') })
         .catch(e => logEvent('route', `chat walk to library failed: ${e.message}`))
         .finally(() => sustainResume('walk_route ended'))
     },
@@ -16614,6 +16629,16 @@ async function executeClaudeResponse (username, message, result, { namedMe, from
   }
 }
 
+const CHAT_ECHO_MS = 5000
+const chatEchoLast = new Map() // speaker (lowercase) → { text, at }
+function isChatEcho (username, message) {
+  const key = String(username).toLowerCase()
+  const text = String(message).trim()
+  const prev = chatEchoLast.get(key)
+  const now = Date.now()
+  chatEchoLast.set(key, { text, at: now })
+  return !!prev && prev.text === text && now - prev.at <= CHAT_ECHO_MS
+}
 bot.on('chat', (username, message) => {
   // The server echoes our own chat under the display NICKNAME ("Muse"), not
   // the account name ("Musebot") — guard against both, or the bot hears
@@ -16624,6 +16649,10 @@ bot.on('chat', (username, message) => {
     if (FAREWELL_WORDS_RE.test(message)) lastFarewellChatAt = Date.now()
     return
   }
+  // A keyboard that sends a line twice: the same words from the same person
+  // within CHAT_ECHO_MS are one order, not two (two would start two walks
+  // that cancel each other). The copy is logged and goes no further.
+  if (isChatEcho(username, message)) { logEvent('chat', `<${username}> ${message} (repeat ignored)`); return }
   // Another bot's voyage trace ("[voyage] leg 3/7 …") is for the humans
   // debugging it — never route it, answer it, or let it spend reply depth.
   // It still goes to bot.log, so a helm operator can follow another bot's voyage.
@@ -18369,6 +18398,7 @@ async function goToStudioAsGuest () {
       if (r.ok) {
         if (botcast) { botcast.seat = 'studio'; botcast.arrivedAt = Date.now() }
         logEvent('botcast', `in the guest place at ${posStr(bot.entity.position)}`)
+        say(GUEST_ARRIVED_LINE, { onAir: true })
         break
       }
       logEvent('botcast', `did not reach the studio (try ${attempt}): ${r.error}`)
@@ -18439,8 +18469,12 @@ async function tryBotcastBooking () {
   if (b.arrivedAt || b.tries >= 2 || !studioWalkDaylight() || taskBusy()) return
   await walkToStudioForBooking(b)
 }
+// A guest announces itself on reaching the studio, so the host knows it is in place.
+const GUEST_ARRIVED_LINE = "I'm here."
 async function walkToStudioForBooking (b) {
-  if (officeZone() === 'three') { b.arrivedAt = Date.now(); logEvent('botcast', `in the studio, waiting for ${b.host}`); return }
+  // Already in the studio: stay put. Fire duty pauses here as well, or the
+  // next field poll would walk the guest straight back out to the wheat.
+  if (officeZone() === 'three') { sustainPause('botcast booking'); b.arrivedAt = Date.now(); logEvent('botcast', `in the studio, waiting for ${b.host}`); say(GUEST_ARRIVED_LINE); return }
   botcastBookingBusy = true
   b.tries++
   try {
@@ -18449,7 +18483,7 @@ async function walkToStudioForBooking (b) {
     sustainPause('botcast booking')
     officeSeat = 'guest'
     const r = await walkToStudio()
-    if (r.ok && botcastBooking === b) { b.arrivedAt = Date.now(); logEvent('botcast', `in the guest place, waiting for ${b.host}`) }
+    if (r.ok && botcastBooking === b) { b.arrivedAt = Date.now(); logEvent('botcast', `in the guest place, waiting for ${b.host}`); say(GUEST_ARRIVED_LINE) }
     else if (!r.ok) logEvent('botcast', `did not reach the studio for the booking (try ${b.tries}): ${r.error}`)
   } finally {
     officeSeat = 'host'
