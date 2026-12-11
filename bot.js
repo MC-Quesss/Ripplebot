@@ -6572,8 +6572,11 @@ function expressiveGateOpen (kind) {
 let botcast = null
 const BOTCAST_IDLE_END_MS = 15 * 60_000
 let lastSaidAt = 0 // when this bot last spoke in chat
-function say (line, { onAir = false } = {}) {
-  const text = capSong(String(line ?? '').replace(/[\u0000-\u001f\u007f\u00a7]/g, ' ').replace(/\s+/g, ' ').trim())
+function say (line, { onAir = false, exact = false } = {}) {
+  // exact: a line someone asked for word for word keeps its full length,
+  // songs included (the song cap is for the bot's own songs).
+  const clean = String(line ?? '').replace(/[\u0000-\u001f\u007f\u00a7]/g, ' ').replace(/\s+/g, ' ').trim()
+  const text = exact ? clean : capSong(clean)
   if (!text) return false
   if (text.startsWith('/')) { logEvent('say', `refused a command-like line: ${text.slice(0, 60)}`); return false }
   if (!onAir && botcastHolds()) { logEvent('botcast', `held while on air: ${text.slice(0, 80)}`); return false }
@@ -14988,7 +14991,7 @@ const CHAT_HANDLERS = [
         logEvent('repeat', `refused <${user}>: ${line.slice(0, 80)}`)
         return
       }
-      say(line)
+      say(line, { exact: true })
     },
   },
   {
