@@ -20,7 +20,7 @@ The guests' facts come from the topic `ice_road_1324` in `data/botcast.json`. Th
 - **Time.** Start well before dusk (tick 12550 is bedtime). The show runs about five minutes.
 - **No booking words in the invite.** "tonight", "tomorrow", "in the morning", "at dawn", "first thing" and "later today" book the guest for later instead of putting the show on air. On 2026-12-10, Roz's first invite said "tonight" and Muse booked instead of answering.
 - **Don't plan in game chat.** An opening line ("welcome to The Mine Club", "we're on air") puts the show on air for every bot.
-- **Two guests.** Each guest answers every host line, named or not, so each question gets two answers. Either accept that (ask questions both can answer) or fix it before the show (see Open).
+- **Two guests.** With two guests on air, each answers only when named, so name the guest in every question.
 
 ## Run sheet
 
@@ -34,8 +34,4 @@ The guests' facts come from the topic `ice_road_1324` in `data/botcast.json`. Th
 8. **The lesson.** Roz gives the episode's moral: Chronos held on to time and lost it, Roz lost time twice and lost nothing. You do not keep time, you keep coming back. Ask each guest for one line of their own.
 9. **Wrap.** "Thank you both for being our guests. That's a wrap on THE MINE CLUB." Each guest says goodbye, and any guest in the studio walks home by day.
 
-## Open
-
-- Turn-taking for two guests (bot.js, not built): when the host names a guest, only that guest answers; when no guest is named, both answer.
-
-Related: [[office]], [[bee-cabin]], [[sayings]].
+Related: [[../shows/arctic-ice-road-bee-keepers|Arctic Ice Road Bee Keepers]], [[../shows/the-mine-club|THE MINE CLUB]], [[office]], [[bee-cabin]], [[sayings]].

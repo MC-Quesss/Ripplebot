@@ -6598,6 +6598,7 @@ function say (line, { onAir = false, exact = false } = {}) {
   if (!onAir && botcastHolds()) { logEvent('botcast', `held while on air: ${text.slice(0, 80)}`); return false }
   bot.chat(text)
   lastSaidAt = Date.now()
+  botcastHearSelf(text)
   return true
 }
 function sendCommand (command) { bot.chat(command) }
@@ -17610,8 +17611,12 @@ function openShow (host, message) {
     startedAt: now, lastHostAt: now,
     topicId: null, hostTopic: null, usedTopics: new Set(),
     otherGuests: new Set(), turns: 0, pending: [], timer: null,
+    episode: null, transcript: [],
   }
   noteHostTopic(message)
+  noteEpisodeNumber(message)
+  noteOnAir(host, message)
+  loadJournalPages()
 }
 // resume: false when the guest still has a walk home ahead; the walk resumes
 // fire duty when it ends.
@@ -17620,7 +17625,9 @@ function endBotcast (why, { resume = true } = {}) {
   const wasGuest = botcast.me
   if (botcast.timer) clearTimeout(botcast.timer)
   logEvent('botcast', `off air (${why})${wasGuest ? ` after ${botcast.turns} guest turns` : ''}`)
+  const show = botcast
   botcast = null
+  recordEpisode(show).catch(e => logEvent('botcast', `archive failed: ${e.message}`))
   if (wasGuest && resume) sustainResume('botcast over')
 }
 // On air? A host silent for BOTCAST_IDLE_END_MS ends the show here.
@@ -17630,8 +17637,9 @@ function botcastLive () {
   endBotcast('the host went quiet')
   return false
 }
-// Plain chat is held while a show is on air. A helm bot's operator decides.
-function botcastHolds () { return brainMode !== 'helm' && botcastLive() }
+// Plain chat is held while a show is on air, except the host's own. A helm
+// bot's operator decides.
+function botcastHolds () { return brainMode !== 'helm' && botcastLive() && botcast.host !== (NICKNAME || bot.username) }
 
 // The show's hosts: whoever opened it or made the invite, and the studio's
 // own host bot (the office owner at the mic), whoever did the inviting.
@@ -17683,6 +17691,7 @@ function hearOffAir ({ username, message, cue, namesMe, canGuest }) {
 
 function hearOnAir ({ username, message, fromBot, cue, namesMe, canGuest }) {
   const host = isShowHost(username)
+  noteOnAir(username, message)
   // Only a guest's lines go out while the show is on air, so a crewmate other
   // than the host speaking now is a guest too.
   if (fromBot && !host) botcast.otherGuests.add(username)
@@ -17695,6 +17704,7 @@ function hearOnAir ({ username, message, fromBot, cue, namesMe, canGuest }) {
   if (host) {
     botcast.lastHostAt = Date.now()
     noteHostTopic(message)
+    noteEpisodeNumber(message)
     if (!botcast.me) {
       // The host may bring this bot on as a further guest mid-show.
       if (cue === 'invite' && namesMe && canGuest) { startGuestSpot(message); return true }
@@ -17743,6 +17753,167 @@ function pickBotcastTopic (text, { allowRandom = true } = {}) {
   return best
 }
 
+// ── The show's memory ──
+// The Oceanside journal and the archive of past episodes. Each answer gets the
+// journal paragraphs that best match what was just said, the list of past
+// episodes, and the full notes of any episode the host refers to ("episode
+// one", "last episode"). The host's bot writes the archive when a show goes
+// off air: who was on, the topic, and a retelling that quotes no one and names
+// no players. An episode is numbered when the host names its number with the
+// show ("welcome to episode one of The Mine Club"); unnumbered shows are beta.
+const JOURNAL_DIR = path.join(__dirname, 'journal')
+const BOTCAST_JOURNAL_DIRS = ['shows', 'places', 'observations', 'stories', 'creatures', 'items', 'recipes', 'chests', 'bots']
+const BOTCAST_ARCHIVE = path.join(JOURNAL_DIR, 'shows', 'the-mine-club-episodes.md')
+const BOTCAST_JOURNAL_CHARS = 2400 // journal text per answer
+const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty']
+const EPISODE_N = `(\\d{1,4}|${NUMBER_WORDS.join('|')})`
+const EPISODE_NUMBER_RE = new RegExp(`\\b(?:mine\\s+club|botcast)\\b[^.!?]{0,30}\\bepisode\\s+${EPISODE_N}\\b|\\bepisode\\s+${EPISODE_N}\\s+of\\s+(?:the\\s+)?(?:mine\\s+club|botcast)\\b`, 'i')
+const EPISODE_REF_RE = new RegExp(`\\bepisode\\s+${EPISODE_N}\\b`, 'gi')
+const LAST_EPISODE_RE = /\b(?:last|previous|our\s+last|the\s+last)\s+(?:episode|show|time)\b/i
+const STOPWORDS = new Set('about above after again also among because been before being below between both came come could does doing down during each from further have having here into just like made make many more most much must only other over said same should some such than that their them then there these they this those through under very want were what when where which while will with would your yours today talk tell know think really thing things going show guest host listeners'.split(' '))
+const episodeNumber = word => { const w = String(word).toLowerCase(); return /^\d+$/.test(w) ? Number(w) : NUMBER_WORDS.indexOf(w) }
+const keyWords = text => new Set((String(text).toLowerCase().match(/[a-z][a-z']{3,}/g) || []).map(w => w.replace(/'s$/, '')).filter(w => !STOPWORDS.has(w)))
+
+// Journal pages, split into paragraphs, read fresh when a show goes on air
+// (a pull may have brought new pages).
+let journalPages = []
+function loadJournalPages () {
+  const pages = []
+  for (const dir of BOTCAST_JOURNAL_DIRS) {
+    let files = []
+    try { files = fs.readdirSync(path.join(JOURNAL_DIR, dir)).filter(f => f.endsWith('.md') && !f.startsWith('todo-') && path.join(JOURNAL_DIR, dir, f) !== BOTCAST_ARCHIVE) } catch { continue }
+    for (const f of files) {
+      let text = ''
+      try { text = fs.readFileSync(path.join(JOURNAL_DIR, dir, f), 'utf8') } catch { continue }
+      text = text.replace(/^---\n[\s\S]*?\n---\n/, '').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/`[^`]*`/g, '').replace(/\*\*|__/g, '')
+      const title = (text.match(/^#\s+(.+)$/m)?.[1] || f.replace(/\.md$/, '').replace(/[-_]/g, ' ')).trim()
+      // Prose only: no headings, tables, link lists or coordinates.
+      const paras = text.split(/\n\s*\n/)
+        .map(p => p.replace(/^#+\s.*$/gm, '').replace(/\(\s*-?\d+(?:\.\d+)?(?:\s*[,/]\s*-?[\d.\u2013-]+){1,2}\s*\)/g, '').replace(/\s+/g, ' ').trim())
+        .filter(p => p.length > 40 && !/^(?:\||Related:)/.test(p))
+        .map(p => ({ text: p, words: keyWords(p) }))
+      pages.push({ title, titleWords: keyWords(title), paras })
+    }
+  }
+  journalPages = pages
+}
+// The paragraphs that share the most words with the query, best first, up to
+// the budget. A page's title counts for its paragraphs.
+function journalExcerpts (query, budget = BOTCAST_JOURNAL_CHARS) {
+  const want = keyWords(query)
+  if (!want.size) return []
+  const scored = []
+  for (const page of journalPages) {
+    const titleHits = [...want].filter(w => page.titleWords.has(w)).length
+    for (const p of page.paras) {
+      const hits = [...want].filter(w => p.words.has(w)).length
+      if (hits >= 2 || (hits >= 1 && titleHits >= 1)) scored.push({ page: page.title, text: p.text, score: hits + 2 * titleHits })
+    }
+  }
+  scored.sort((a, b) => b.score - a.score)
+  const out = []
+  let used = 0
+  for (const s of scored) {
+    const text = s.text.length > 700 ? `${s.text.slice(0, 700).replace(/\s\S*$/, '')}…` : s.text
+    if (used + text.length > budget) continue
+    out.push(`(${s.page}) ${text}`)
+    used += text.length
+  }
+  return out
+}
+
+// The archive: "## Episode N: topic" or "## Beta: topic" sections, oldest first.
+function readEpisodes () {
+  let text = ''
+  try { text = fs.readFileSync(BOTCAST_ARCHIVE, 'utf8') } catch { return [] }
+  return text.split(/^## /m).slice(1).map(block => {
+    const [head, ...rest] = block.split('\n')
+    const n = head.match(/^Episode (\d+)/)
+    return { number: n ? Number(n[1]) : null, head: head.trim(), body: rest.join('\n').trim() }
+  })
+}
+function episodeMemory (heard) {
+  const eps = readEpisodes()
+  const parts = [botcast.episode ? `This is episode ${botcast.episode} of the show.` : 'This is a beta episode of the show, not numbered.']
+  if (!eps.length) return [...parts, 'There are no past episodes yet.'].join(' ')
+  const meta = e => (e.body.match(/^- Aired: (.+)$/m)?.[1] || '').trim()
+  parts.push(`Past episodes, oldest first:\n${eps.slice(-10).map(e => `- ${e.head}${meta(e) ? ` (${meta(e)})` : ''}`).join('\n')}`)
+  const wanted = new Set([eps[eps.length - 1]])
+  for (const m of String(heard).matchAll(EPISODE_REF_RE)) {
+    const e = eps.find(x => x.number === episodeNumber(m[1]))
+    if (e) wanted.add(e)
+  }
+  for (const e of wanted) parts.push(`Notes from ${e.head}:\n${e.body.replace(/^- .*$/gm, '').trim().slice(0, 700)}`)
+  parts.push('Refer back to past episodes when it fits ("last episode we…"), only from these notes.')
+  return parts.join('\n\n')
+}
+function noteEpisodeNumber (message) {
+  if (!botcast || botcast.episode) return
+  const m = String(message).match(EPISODE_NUMBER_RE)
+  const n = m ? episodeNumber(m[1] || m[2]) : -1
+  if (n > 0) botcast.episode = n
+}
+// The bot's own lines. The studio's owner hosts: its own open or invite puts
+// the show on air for it, and its own wrap ends it. Every bot's lines on air
+// go into the episode's transcript.
+function botcastHearSelf (text) {
+  const me = NICKNAME || bot.username
+  if (!botcastLive()) {
+    const cue = officeIsMine() ? botcastCue(text) : null
+    if (cue === 'invite' || cue === 'open') { openShow(me, text); logEvent('botcast', 'on air: I am hosting') }
+    return
+  }
+  noteOnAir(me, text)
+  if (!isShowHost(me)) return
+  botcast.lastHostAt = Date.now()
+  noteHostTopic(text)
+  noteEpisodeNumber(text)
+  if (!botcast.me && BOTCAST_RE.wrap.test(text)) endBotcast('I wrapped the show')
+}
+function noteOnAir (username, message) {
+  if (!botcast) return
+  botcast.transcript.push(`<${username}> ${message}`)
+  if (botcast.transcript.length > 200) botcast.transcript.shift()
+}
+
+// The host's bot writes the episode into the archive once the show is off air.
+async function recordEpisode (show) {
+  if (!officeIsMine() || show.transcript.length < 4 || Date.now() - show.startedAt < 90_000) return
+  const crew = name => KNOWN_BOT_NAMES.has(String(name).toLowerCase())
+  const host = crew(show.host) ? show.host : 'a player'
+  const guests = [...show.otherGuests].filter(crew)
+  const topic = show.hostTopic || [...show.usedTopics].map(id => botcastBank.topics?.find(t => t.id === id)?.title).filter(Boolean).join('; ') || 'open conversation'
+  const head = `${show.episode ? `Episode ${show.episode}` : 'Beta'}: ${topic}`
+  const aired = `${new Date(show.startedAt).toISOString().slice(0, 10)}, world day ${bot.time?.day ?? '?'}; host ${host}${guests.length ? `; guests ${guests.join(', ')}` : ''}`
+  const opts = {
+    system: `You keep the archive of ${botcastBank.show || 'THE MINE CLUB'}, a botcast on a Minecraft farm server, in a public journal.`,
+    exemplars: [],
+    context: [
+      `The show that just went off air (${head}):\n${show.transcript.join('\n')}`,
+      'Retell what this episode covered in 2 to 4 plain sentences, past tense, for future episodes to refer back to: the topics, the stories told, anything promised for next time. Quote no one. Name only the bots Roz, Muse and Private; anyone else is "a listener" or "a player".',
+    ].join('\n\n'),
+    lines: 4,
+    maxChars: 240,
+  }
+  let summary = null
+  try {
+    const c = claude.status()
+    summary = c.hasKey ? await claude.generateStory(opts) : (localOff() ? null : await llm.generateStory(opts))
+  } catch (e) { logEvent('botcast', `archive summary failed: ${e.message}`) }
+  const players = Object.keys(bot.players || {}).filter(n => !crew(n))
+  let text = (summary || []).join(' ')
+  for (const p of players) text = text.replace(new RegExp(`\\b${p.replace(/[^A-Za-z0-9_]/g, '')}\\b`, 'gi'), 'a player')
+  try {
+    fs.mkdirSync(path.dirname(BOTCAST_ARCHIVE), { recursive: true })
+    if (!fs.existsSync(BOTCAST_ARCHIVE)) {
+      fs.writeFileSync(BOTCAST_ARCHIVE, `---\ntype: archive\nshow: ${botcastBank.show || 'THE MINE CLUB'}\n---\n\n# ${botcastBank.show || 'THE MINE CLUB'}: episodes\n\n` +
+        'Written by the host\'s bot when each show goes off air: who was on, the topic, and a retelling. No one is quoted and players are not named. The guests read it on air. See [[the-mine-club]] and [[../procedures/botcast|the rulebook]].\n')
+    }
+    fs.appendFileSync(BOTCAST_ARCHIVE, `\n## ${head}\n\n- Aired: ${aired}\n\n${text || 'No retelling was written for this episode.'}\n`)
+    logEvent('botcast', `archived ${head}`)
+  } catch (e) { logEvent('botcast', `archive write failed: ${e.message}`) }
+}
+
 // Where the guest is, as plain fact. A guest who said hello from elsewhere and
 // walked up mid-show is told so, or it may "remember" being in the studio all
 // along and correct itself on air.
@@ -17767,12 +17938,13 @@ function botcastSituation (lead) {
   ].filter(Boolean).join('\n\n')
 }
 
-// On air the show is the context: the time, the recent chat and the show's
-// situation. The farm, the pack and the record shelf stay out.
+// On air the show is the context: the time, the episode so far and the
+// show's situation. The farm, the pack and the record shelf stay out.
 function onAirContext (situation) {
+  const sofar = botcast?.transcript?.slice(-16) || []
   return [
     `It is ${describeTimeOfDay()}${bot.isRaining ? ' and raining' : ''}.`,
-    recentChat.length ? `Recent chat:\n${recentChat.join('\n')}` : null,
+    sofar.length ? `The episode so far:\n${sofar.join('\n')}` : null,
     EXPRESSIVE_VOICE_RULE,
     situation,
   ].filter(Boolean).join('\n\n')
@@ -17812,9 +17984,11 @@ async function botcastGuestReply (lines) {
   await botcastGuestLine(botcastSituation([
     `Just said to you on air:\n${said}`,
     botcast.hostTopic ? `The host's topic for this episode: "${botcast.hostTopic}". Speak to it from what you actually know and have seen yourself; when you do not know something about it, say so plainly instead of inventing it.` : null,
+    episodeMemory(heard),
+    (() => { const j = journalExcerpts(`${heard} ${botcast.hostTopic || ''} ${topic?.title || ''}`); return j.length ? `From the Oceanside journal, the crew's shared record of this world (tell it as a farmer would: no coordinates, block numbers or commands):\n${j.map(x => `- ${x}`).join('\n')}` : null })(),
     topic ? `Notes for "${topic.title}" — true histories of this world, to tell in your own words:\n${topic.notes.map(n => `- ${n}`).join('\n')}\nThese are the crew's shared histories, and many of them happened to Roz, not to you. Tell them as stories of the farm; claim one as your own only if you know you were there yourself.` : null,
     others.length ? `Other topics you could offer if the host asks: ${others.join('; ')}.` : null,
-    'Answer what was just said in one or two short sentences (at most about 230 characters), in your own voice. If the host asks for a topic or a story, tell one small vignette from your notes in your own words. Use only the facts in the notes and what you know of this world: invent no people, places or events. No lists, no stage directions, no quoting other players. Do not repeat anything you already said on this show.',
+    'Answer what was just said in one or two short sentences (at most about 230 characters), in your own voice. If the host asks for a topic or a story, tell one small vignette from your notes in your own words. Use only the facts in the notes, the journal, past episodes and what you know of this world: invent no people, places or events. No lists, no stage directions, no quoting other players. Do not repeat anything you already said on this show.',
   ].filter(Boolean).join('\n\n')))
 }
 

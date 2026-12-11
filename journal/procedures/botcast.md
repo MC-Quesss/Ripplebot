@@ -6,12 +6,12 @@ show: THE MINE CLUB
 
 # Running THE MINE CLUB
 
-The rulebook for an episode. The bots follow these rules in code (the botcast section of `bot.js`); the topic bank is `data/botcast.json`; the studio is in [[../places/office]].
+The rulebook for an episode. The bots follow these rules in code (the botcast section of `bot.js`); the show's page is [[../shows/the-mine-club]]; the topic bank is `data/botcast.json`; the studio is in [[../places/office]].
 
 ## The shape of an episode
 
 1. **Jingle.** ctl `jingle` (Funkytown). At the studio desk it runs the train on the roof; anywhere else the host hums it in chat: ♪ Doo doo doo-doo doo... doo... doo, doo doo doo doo! ♪
-2. **Open and invite** in one line: "Welcome to The Mine Club. Muse, will you be my guest on the show?"
+2. **Open and invite** in one line: "Welcome to episode one of The Mine Club. Muse, will you be my guest on the show?" Naming the episode number with the show numbers it in the archive; without one it is a beta episode.
 3. **Name the topic, then ask:** "Today: our new voices. Muse, how does it sound to you?"
 4. **Segments.** Talk to the listeners freely; the guest only answers when spoken to. Mark a new segment with the east button (`{"action":"jingle","args":{"which":"east"}}`, desk only).
 5. **Wrap:** "That's a wrap. Thank you for being on the show, Muse." The guest says goodbye.
@@ -41,10 +41,17 @@ A host silent for 15 minutes ends the show by itself. ctl `botcast` shows the st
 - **Goodbye** on the wrap; then it walks home if it came up by day, and fire duty resumes.
 - **Orders by name** (stop, stand down, follow, walk home, walk to the studio) reach it on air.
 
+## The show's memory
+
+- **The journal.** Each answer carries the journal paragraphs that best match what was just said (about 2,400 characters): show pages, places, creatures, stories, observations, diaries. Write a fact into the journal and the guests can use it on the next show, once the machine has pulled.
+- **Past episodes.** Each answer also carries the episode list, the notes of the latest episode, and the notes of any episode the host names ("in episode one…", "last episode…"). So the host can say "last episode we talked about the river; let's go deeper" and the guest can follow.
+- **The archive** is [[../shows/the-mine-club-episodes]]. The host's bot (Roz) adds an entry when a show goes off air (at least four lines and 90 seconds): number or beta, date, guests, topic, and a short retelling. It quotes no one and names no players. Commit and push it so the other machines get it.
+- **The episode so far.** Each answer carries the show's own transcript (the last 16 lines), so a guest does not repeat itself. The transcript is never written to disk.
+
 ## Everyone else
 
 While on air, the bots that are not the guest hold their ordinary chat and musings. /me actions and fire-duty codes still go out, so chores carry on quietly. A helm bot is never held: its operator decides.
 
 ## Cost
 
-A Claude-brain guest makes one API call per answer. On air the guest's context is the show itself (the time, recent chat, where it is, the topic notes), not the farm, so each answer costs a few thousand tokens. Lines it isn't asked about cost nothing.
+A Claude-brain guest makes one API call per answer. On air the guest's context is the show itself (the time, the episode so far, where it is, past episodes, journal excerpts, the topic notes), not the farm, so each answer costs a few thousand tokens. The archive entry is one more call per show. Lines it isn't asked about cost nothing.
