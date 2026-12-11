@@ -35,3 +35,7 @@ Quesss asked that Muse and Private know about eclipses too. In `bot.js`:
 - **Announcements** (`tryEclipseAnnounce`, on the 5 s timer): the day before (daytime) and on the day from tick 5000. Every non-helm bot is armed; each waits a random 2–22 s and stays quiet if anyone has mentioned "eclipse" in chat since, so the crew says it once. The line is in persona voice (`eclipse` is an allowed ambient kind); if the voice is unavailable, a plain factual line is said instead. Helm bots leave it to the operator (the helm alarm Monitor has the same check).
 
 Not yet seen live. First chance: eve on day 60505, noon on day 60506.
+
+## Update 2026-12-11: it starts before noon
+
+On day 61694 the moon was already biting into the sun well before noon (tick 6000). Around tick 5400 the sun was a thick crescent with the dark disc covering much of it. The eclipse is gradual. Through the late morning the moon bites into the sun (partial, a growing crescent), it is total around noon, then the sun comes out the other side through the early afternoon. To catch it starting, be outside by about tick 5000.

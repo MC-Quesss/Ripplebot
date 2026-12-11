@@ -1938,7 +1938,7 @@ function eclipseWorldFact () {
   const when = inDays === 0 ? `Today, day ${day}, is an eclipse day: the sun darkens around noon.`
     : inDays === 1 ? `The next one is tomorrow, day ${next}, at noon.`
     : `The next one is on day ${next}, in ${inDays} days, at noon.`
-  return `SOLAR ECLIPSE\n- Astral Sorcery brings a solar eclipse every ${ECLIPSE_CYCLE_DAYS} days, at noon. ${when} The bots know this by counting days, not by seeing the sun.`
+  return `SOLAR ECLIPSE\n- Astral Sorcery brings a solar eclipse every ${ECLIPSE_CYCLE_DAYS} days, centred on noon. ${when} It is gradual: through the late morning the moon bites into the sun (a partial eclipse, a growing crescent), it is total around noon, then the sun comes out the other side through the early afternoon. The bots know the day by counting, not by seeing the sun; nobody should claim the sun looks whole or dark without having seen it.`
 }
 
 // ── Bot diary ────────────────────────────────────────────────────────────────
@@ -17406,10 +17406,13 @@ const OFFICE = {
   buttonZ: { one: 481, two: 480, three: 479 },
   desk: { x: -297, y: 80, z: 489 },        // behind the chair in front of the mic
   guestSeat: { x: -294.4, z: 488.8 },      // the guest's place at the desk, east of the host (no chair)
+  guestSeat2: { x: -293.5, z: 488.8 },     // a second guest's place, just east of the first
   // The walkway to the desk: round its east end, never across it. The desk
   // front (4029, x -299…-296, z 486) reads passable, so a plain path to the
-  // chair goes over the desk.
-  deskWalk: [{ x: -295, y: 80, z: 486 }, { x: -295, y: 80, z: 489 }],
+  // chair goes over the desk. The east leg runs down x -293, clear of the
+  // desk's corner and of guests standing in their places, then west behind
+  // the guests' places to the chair.
+  deskWalk: [{ x: -293, y: 80, z: 486 }, { x: -293, y: 80, z: 489 }, { x: -295, y: 80, z: 489 }],
   // The chairs (3040) between the desk and the spot behind it. Seated is a
   // step and a half north of the spot, at z 488.8, centred on the mic
   // (x -296.5) and facing it.
@@ -17689,8 +17692,12 @@ async function officeArriveSteps (myGen) {
   if (officeSeat === 'guest') {
     // The deskWalk ends just behind the guest's place: align, step north into it.
     if (officeZone() !== 'three') throw new Error(`not on floor three (at ${posStr(bot.entity.position)})`)
-    await libraryAlign('x', OFFICE.guestSeat.x)
-    await libraryWalk(myGen, 'z', OFFICE.guestSeat.z, 'lte', 0, { maxMs: 2500 })
+    // A guest already standing in the place: take the second one beside it.
+    const taken = Object.values(bot.entities).some(e => e !== bot.entity && e.type === 'player' &&
+      Math.hypot(e.position.x - OFFICE.guestSeat.x, e.position.z - OFFICE.guestSeat.z) < 0.7 && Math.abs(e.position.y - 80) < 1.5)
+    const seat = taken ? OFFICE.guestSeat2 : OFFICE.guestSeat
+    await libraryAlign('x', seat.x)
+    await libraryWalk(myGen, 'z', seat.z, 'lte', 0, { maxMs: 2500 })
     await bot.look(Math.PI / 2, 0.2, true)
     logEvent('office', `in the guest place at the desk on floor three, ${posStr(bot.entity.position)}`)
     return
@@ -18205,6 +18212,7 @@ function hearOnAir ({ username, message, fromBot, cue, namesMe, canGuest }) {
   // Only a guest's lines go out while the show is on air, so a crewmate other
   // than the host speaking now is a guest too.
   if (fromBot && !host) botcast.otherGuests.add(username)
+  if (host) botcast.peerReplies = 0
   // The host or any player may wrap.
   if (cue === 'wrap' && (host || !fromBot)) {
     if (!botcast.me) { endBotcast(`${username} wrapped the show`); return false }
@@ -18228,6 +18236,7 @@ function hearOnAir ({ username, message, fromBot, cue, namesMe, canGuest }) {
 // Lines said to the guest in one burst get at most one answer: when the burst
 // names the guest, or (with no other guest on air) asks a question or asks
 // for a story. Lines the host says to the listeners get none.
+const BOTCAST_GUEST_TURN_MS = 7000
 function queueBotcastLine (username, message, namesMe) {
   botcast.pending.push({ username, message, namesMe })
   if (botcast.timer) clearTimeout(botcast.timer)
@@ -18238,7 +18247,20 @@ function queueBotcastLine (username, message, namesMe) {
     const solo = botcast.otherGuests.size === 0
     const spokenTo = lines.some(l => l.namesMe || (solo && (/\?/.test(l.message) || BOTCAST_RE.ask.test(l.message))))
     if (!spokenTo) { logEvent('botcast', 'not spoken to; listening'); return }
-    botcastGuestReply(lines).catch(e => logEvent('botcast', `reply failed: ${e.message}`))
+    // Fellow guests: one answer to another guest between the host's lines,
+    // so two guests never talk past the host in a loop.
+    const fromHost = lines.some(l => isShowHost(l.username) || !looksLikeBot(l.username))
+    if (!fromHost) {
+      if ((botcast.peerReplies || 0) >= 1) { logEvent('botcast', 'a fellow guest spoke; leaving the floor to the host'); return }
+      botcast.peerReplies = (botcast.peerReplies || 0) + 1
+    }
+    // Two guests asked together answer in turn, in name order: the later one
+    // waits for the earlier one's answer (it is in the show's transcript) and
+    // answers knowing it.
+    const guests = [bot.username, ...botcast.otherGuests].map(n => String(n).toLowerCase()).sort()
+    const wait = fromHost && guests.length > 1 ? guests.indexOf(String(bot.username).toLowerCase()) * BOTCAST_GUEST_TURN_MS : 0
+    if (wait) logEvent('botcast', `two guests: my turn in ${wait / 1000}s`)
+    ;(wait ? sleep(wait) : Promise.resolve()).then(() => { if (botcast?.me) return botcastGuestReply(lines) }).catch(e => logEvent('botcast', `reply failed: ${e.message}`))
   }, BOTCAST_BURST_MS)
 }
 
@@ -18610,6 +18632,7 @@ async function botcastGuestReply (lines) {
     (() => { const j = journalExcerpts(`${heard} ${botcast.hostTopic || ''} ${topic?.title || ''}`); return j.length ? `From the Oceanside journal, the crew's shared record of this world (tell it as a farmer would: no coordinates, block numbers or commands):\n${j.map(x => `- ${x}`).join('\n')}` : null })(),
     topic ? `Notes for "${topic.title}" — true histories of this world, to tell in your own words:\n${topic.notes.map(n => `- ${n}`).join('\n')}\nThese are the crew's shared histories, and many of them happened to Roz, not to you. Tell them as stories of the farm; claim one as your own only if you know you were there yourself.` : null,
     others.length ? `Other topics you could offer if the host asks: ${others.join('; ')}.` : null,
+    botcast.otherGuests.size ? `You share the show with another guest (${[...botcast.otherGuests].join(', ')}). If they have just answered (see the show so far), do not say the same thing again: add something of your own, or agree in a few words.` : null,
     'Answer what was just said in one or two short sentences (at most about 230 characters), in your own voice. If the host asks for a topic or a story, tell one small vignette from your notes in your own words. Use only the facts in the notes, the journal, past episodes and what you know of this world: invent no people, places or events. No lists, no stage directions, no quoting other players. Do not repeat anything you already said on this show.',
   ].filter(Boolean).join('\n\n')))
 }
@@ -18840,9 +18863,42 @@ const STUDIO_SIGNAL_LINES = {
 }
 const studioSignalLine = (kind) => { const pool = STUDIO_SIGNAL_LINES[kind]; return pool[Math.floor(Math.random() * pool.length)] }
 const OFFICE_DESK_SEAT = { x: -296.4, y: 80, z: 488.9 } // where the host sits at the desk
+// A page waiting in the cue frame, fetched whenever a desk button is pressed
+// while the host is up on floor three (in a show, or already at the desk):
+// out of the chair round the desk's east end, take it, read it out, back.
+function cueFrameHoldsPage () {
+  const frame = itemFramesNear(new Vec3(STUDIO_CUE_FRAME.x + 0.5, STUDIO_CUE_FRAME.y + 0.5, STUDIO_CUE_FRAME.z + 0.5), 1.5)[0]
+  return !!(frame && frameItem(frame))
+}
+async function fetchCueFramePage () {
+  if (officeZone() !== 'three' || !cueFrameHoldsPage() || studioSignal.busy) return false
+  studioSignal.busy = true
+  const myGen = abortGen
+  try {
+    say('There is a page in the frame. One moment.', { onAir: botcastLive() })
+    await officeLeaveDesk(myGen)
+    const packBefore = new Set(bot.inventory.items().map(i => `${i.slot}:${i.count}`))
+    studioCuePage = null
+    studioCuePageTapped = false
+    await officeCollectCuePage(myGen)
+    for (let t = 0; !studioCuePage && studioCuePageTapped && t < 8000; t += 400) {
+      await sleep(400)
+      studioCuePage = bot.inventory.items().filter(i => !packBefore.has(`${i.slot}:${i.count}`)).map(readPrintout).find(Boolean) || null
+    }
+    if (studioCuePage) say(`Page in hand. ${describeCuePage(studioCuePage)}`, { onAir: botcastLive() })
+    officeSeat = 'host'
+    await officeArrive(myGen)
+    return true
+  } catch (e) {
+    if (!(e instanceof AbortError)) logEvent('frame', `cue page fetch stopped: ${e.message}`)
+    return false
+  } finally { studioSignal.busy = false }
+}
+
 async function answerStudioSignal (which, by) {
   if (!officeIsMine() || by === bot.username) return
-  if (botcastLive() || studioSignal.busy) return
+  if (botcastLive()) { if (cueFrameHoldsPage()) await fetchCueFramePage(); return }
+  if (studioSignal.busy) return
   if (Date.now() - studioSignal.at < STUDIO_SIGNAL_GAP_MS) return
   studioSignal.at = Date.now()
   studioIdle.summoned = true
@@ -18850,7 +18906,10 @@ async function answerStudioSignal (which, by) {
   // (the bed, the window): the summons still means the desk, by the frame.
   const p0 = bot.entity.position
   const atDesk = Math.hypot(p0.x - OFFICE_DESK_SEAT.x, p0.z - OFFICE_DESK_SEAT.z) < 1.2
-  if (officeZone() === 'three' && atDesk) { say(studioSignalLine('alreadyUp')); return }
+  if (officeZone() === 'three' && atDesk) {
+    if (cueFrameHoldsPage()) { await fetchCueFramePage(); return }
+    say(studioSignalLine('alreadyUp')); return
+  }
   const no = officeZone() === 'three' ? null : await officeVisitRefusal()
   if (no) { say(`Signal received. ${no}`); return }
   studioCuePageWanted = true
