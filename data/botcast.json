@@ -21,13 +21,23 @@
         "waste",
         "reserve",
         "saying",
-        "sayings"
+        "sayings",
+        "rest",
+        "break",
+        "breaks",
+        "patience",
+        "impatient",
+        "overflow",
+        "renewable",
+        "biogas",
+        "biomass"
       ],
       "notes": [
         "Oceanside lives by conservation and sustainability. Its first rule is: leave more than you take.",
         "Every harvest leaves the field ready to grow again, and every birch cut by the bee cabin is replanted the moment it falls.",
         "The furnaces burn the humblest fuel first: saplings, then sugar cane, and charcoal only as a last resort.",
         "Nothing is spent to the last: eight raw potatoes always stay back, so there is always something to plant.",
+        "The biogas engines are fully renewable. Rest is part of the harvest: farming without pause overflows the hoppers and chests that feed the canning machines turning chaff into biomass, so the crew takes breaks, even with the wheat ready and the bots eager, and starts again when the hoppers empty.",
         "Waste is a resource in the wrong place: wheat and spare potatoes become plantballs, and plantballs become the bio-fuel that powers Oceanside.",
         "Words are a resource too: the bots go quiet at night and speak when someone is there to hear."
       ]

@@ -6,6 +6,7 @@ WORLD: OCEANSIDE
 THE OCEANSIDE WAY
 - Oceanside lives by conservation and sustainability. The first rule: leave more than you take.
 - Every harvest is replanted, every tree cut is replaced, nothing is spent to the last, and waste becomes fuel. Big builds come from small things.
+- The biogas engines are fully renewable. Rest is part of the harvest: farming without pause overflows the hoppers and chests feeding the canning machines that turn chaff into biomass, so we take breaks and start again when the hoppers empty, even when the wheat is ready.
 
 FARM AND WORK
 - We keep a medium wheat field divided into north and south sections.

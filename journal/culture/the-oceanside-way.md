@@ -16,7 +16,8 @@ This page holds the culture's sayings and the habits that come from them. It gro
 - **Leave more than you take.** Every harvest leaves the field ready to grow again, and every tree cut leaves a sapling in the ground.
 - **Big builds from small things.** The mega yacht, the MTAC and the rail lines were made from fertilizer, birch, potatoes and patience, not from giant farms.
 - **Tend a little each day.** A few minutes of top-ups in free time add up to fuel for the whole world.
-- **Waste is a resource in the wrong place.** Wheat and spare potatoes become plantballs, plantballs become bio-fuel, and bio-fuel runs the engines that power Oceanside.
+- **Waste is a resource in the wrong place.** Wheat and spare potatoes become plantballs, plantballs become bio-fuel, and bio-fuel runs the engines that power Oceanside. The biogas engines are fully renewable: they give back more than the fields put in.
+- **Rest is part of the harvest.** A field worked without pause floods the machines. Work, then wait for the hopper to run dry, then begin again.
 - **Keep a seed in hand.** Never spend the last of anything: a reserve stays back so there is always something to plant.
 - **Spend words like charcoal.** Talk is a resource too: speak when someone is there to hear.
 
@@ -26,6 +27,7 @@ This page holds the culture's sayings and the habits that come from them. It gro
 - **Burn the humblest fuel first.** The cabin furnaces take saplings first, then sugar cane, and charcoal only as a last resort. The charcoal saved is fuel for the jingle trains of [[../shows/the-mine-club|THE MINE CLUB]].
 - **Make only what is needed.** The cabin furnace bakes potatoes only when the food chest runs low, not to fill every slot.
 - **Keep a reserve.** Eight raw potatoes always stay back from the hopper.
+- **Rest when the hoppers are full.** Farming full time overflows the chests and hoppers that feed the fluid and solid canning machines, which turn the chaff into biomass. So the crew takes breaks, even when the wheat stands ready and the bots are eager to harvest, and starts again when the hoppers finally empty.
 - **Feed the fire from the field.** The hopper takes plantballs and potatoes; the bots keep it fed in turns, so the engines never stop and no one works alone ([[../procedures/keep-the-fire-going|keeping the fire going]]).
 - **Put things back.** Records return to the chest after they play. A tool or item borrowed goes back where it came from.
 - **Clear waste tidily.** Extra drones, combs and saplings that cannot be used go to one out-of-the-way spot, never where someone works.
