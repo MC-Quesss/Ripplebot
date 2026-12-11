@@ -7700,6 +7700,8 @@ function tryWheatReadyAlert () {
   }
 
   if (wheatReadyState.snoozed) return
+  // A field report never breaks into a broadcast: it waits for the show to end.
+  if (broadcastUnderway()) return
   if (brainMode === 'helm') return // operator speaks for Roz in helm mode; ready state still tracked + logged
   // The alert is for people. With only bots (or people away from the keys)
   // online, nobody is there to harvest on it, so it stays quiet; it speaks
@@ -17773,6 +17775,16 @@ const BOTCAST_BOOKING_WAIT_MS = 10 * 60_000 // in the studio, how long to wait f
 // show's jingle (episode open and close), east marks a segment.
 const BOTCAST_JINGLES = { west: { x: -299, y: 81, z: 488 }, east: { x: -296, y: 81, z: 488 } }
 let botcastBooking = null // { host, madeAt, arrivedAt, tries }
+// A show in the making: on air, or a guest booked for it (the green room
+// before the jingle). Every bot that hears the booking knows, not only the
+// guest, so no bot's field report breaks into the broadcast.
+let studioSession = null // { host, at }
+function broadcastUnderway () {
+  if (botcastLive() || botcastBooking) return true
+  if (studioSession && Date.now() - studioSession.at <= BOTCAST_BOOKING_MS) return true
+  studioSession = null
+  return false
+}
 
 // Show state. seat (the guest's whereabouts): 'here' (joined from where it
 // is; walks up once it is light), 'walking', 'studio', or 'stays' (the walk
@@ -17800,6 +17812,7 @@ function endBotcast (why, { resume = true } = {}) {
   logEvent('botcast', `off air (${why})${wasGuest ? ` after ${botcast.turns} guest turns` : ''}`)
   const show = botcast
   botcast = null
+  studioSession = null
   recordEpisode(show).catch(e => logEvent('botcast', `archive failed: ${e.message}`))
   if (wasGuest && resume) sustainResume('botcast over')
 }
@@ -17905,6 +17918,7 @@ function hearOffAir ({ username, message, fromBot, cue, namesMe, canGuest }) {
   if (fromBot && String(username).toLowerCase() !== OFFICE_OWNER) return false
   if (!cue && greenRoomHears(username, message)) return true
   if (cue === 'book') {
+    studioSession = { host: username, at: Date.now() }
     if (namesMe && canGuest) {
       botcastBooking = { host: username, madeAt: Date.now(), arrivedAt: 0, tries: 0 }
       logEvent('botcast', `booked as ${username}'s guest for later — to the studio at first light`)
