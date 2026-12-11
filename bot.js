@@ -1488,9 +1488,9 @@ function tryEclipseAnnounce () {
         ? `Tomorrow, day ${day + 1}, there is a solar eclipse at noon.`
         : `The solar eclipse is today, day ${day}, right around noon, any moment now.`
       const spoken = await impulseExpressive('eclipse',
-        `${fact} You know it by counting days: one comes every ${ECLIPSE_CYCLE_DAYS} days. Tell everyone in ONE short line, and use the word "eclipse".`,
+        `${fact} You know it by counting days: one comes every ${ECLIPSE_CYCLE_DAYS} days. Tell everyone in ONE short line, and use the word "eclipse". Leave the day number out; give it only if someone asks.`,
         { skipGate: true })
-      if (!spoken) say(kind === 'eve' ? `Solar eclipse tomorrow at noon (day ${day + 1}).` : 'Solar eclipse around noon today.')
+      if (!spoken) say(kind === 'eve' ? 'Solar eclipse tomorrow at noon.' : 'Solar eclipse around noon today.')
       logEvent('eclipse', `${kind} announce for day ${kind === 'eve' ? day + 1 : day}`)
     } catch (e) {
       logEvent('eclipse', `announce failed: ${e.message}`)
