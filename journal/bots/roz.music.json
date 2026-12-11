@@ -208,5 +208,17 @@
         "snap": "daytime; put on by someone else"
       }
     ]
+  },
+  "record_stal": {
+    "timesHeard": 1,
+    "lastHeardDay": 61591,
+    "lastHeardAt": "2026-12-11T03:01:31.626Z",
+    "notes": [],
+    "memories": [
+      {
+        "day": 61591,
+        "snap": "daytime; put on by someone else"
+      }
+    ]
   }
 }

@@ -13911,7 +13911,20 @@ function recordDutyBlocksMusic () { return !!recordDuty && !recordDuty.missing }
 function recordOnGround () { return !!recordDuty && !recordDuty.missing && !!recordDuty.onGround }
 let recordGroundSleepLogged = false
 
+// A persona's "recordCues" maps a record to a line the bot sings a few
+// seconds after that record starts, whoever put it on.
+const RECORD_CUE_DELAY_MS = 4000
+let lastRecordCue = { record: null, at: 0 }
+function maybeRecordCue (recordName) {
+  const line = personaSpec.recordCues?.[recordName]
+  if (!line || quietMode) return
+  if (lastRecordCue.record === recordName && Date.now() - lastRecordCue.at < 60_000) return
+  lastRecordCue = { record: recordName, at: Date.now() }
+  setTimeout(() => { if (nowPlayingRecord === recordName) say(line) }, RECORD_CUE_DELAY_MS)
+}
+
 function startNowPlaying (recordName, { mine = false } = {}) {
+  maybeRecordCue(recordName)
   nowPlayingRecord = recordName
   nowPlayingEndsAt = Date.now() + (recordInfo(recordName).durationSec || 180) * 1000
   nowPlayingEndNoticed = false

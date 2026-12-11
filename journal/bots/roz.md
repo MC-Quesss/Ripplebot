@@ -24,6 +24,7 @@ My own memories of the record collection (see [[../items/music-records]]).
 | Harvest Moon | white | 3 | day 61136 |  |
 | White Christmas | festive red | 239 | day 61579 |  |
 | Carol of the Bells | festive green | 175 | day 61581 |  |
+| War Pigs | black | 1 | day 61591 |  |
 <!-- music:end -->
 
 
