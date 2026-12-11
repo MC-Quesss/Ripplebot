@@ -1,7 +1,7 @@
 {
   "key": "protocol",
   "name": "Muse",
-  "voice": ["piper:en_GB-alan-medium@1.35;len=0.81,ns=0.7,nw=1.2,comb=4:0.45", "Sandy (English (UK))"],
+  "voice": ["speechify:cleon@+35%;pitch=1.05,speed=1.1", "piper:en_GB-alan-medium@1.35;len=0.81,ns=0.7,nw=1.2,comb=4:0.45", "Sandy (English (UK))"],
   "singVoice": "Good News",
   "singMaxChars": 120,
   "wanderSongChance": 0.3,

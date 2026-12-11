@@ -1,0 +1,126 @@
+#!/usr/bin/env node
+// Speaks one line in a Speechify voice for ripple's narration.
+//
+//   tools/speechify-say <voice> <text>
+//
+// <voice> is the part after "speechify:" in a voice setting:
+//   imogen_32                       a Speechify voice id
+//   ruby@+25%                       with an SSML pitch change
+//   cleon@+35%;pitch=1.05,speed=1.1 then a local pitch and speed change
+//                                   (needs ffmpeg; speed keeps the pitch)
+//
+// Each distinct line is rendered once and kept as an MP3 in
+// tools/speechify/cache/, so a repeated line is played from disk and billed
+// once. The key comes from SPEECHIFY_API_KEY in the environment or in the
+// repo's .env; it is never printed. Exit codes: 0 spoken, 2 no key,
+// 3 the render failed, 4 ffmpeg is needed and missing, 5 playback failed.
+'use strict'
+const fs = require('fs')
+const path = require('path')
+const crypto = require('crypto')
+const { execFileSync, spawn, spawnSync } = require('child_process')
+
+const ROOT = path.join(__dirname, '..')
+const CACHE = path.join(__dirname, 'speechify', 'cache')
+const API = 'https://api.speechify.ai/v1/audio/speech'
+const MODEL = 'simba-3.5'
+const RATE = 24000 // the MP3 sample rate asked for; the local pitch change needs it
+const LEAD_IN_MS = 500 // silence before the line: the audio device clips the first word without it
+const TIMEOUT_MS = 20_000
+
+function apiKey () {
+  if (process.env.SPEECHIFY_API_KEY) return process.env.SPEECHIFY_API_KEY.trim()
+  try {
+    const m = fs.readFileSync(path.join(ROOT, '.env'), 'utf8').match(/^\s*SPEECHIFY_API_KEY\s*=\s*['"]?([^'"\s#]+)/m)
+    return m ? m[1] : ''
+  } catch { return '' }
+}
+
+function findFfmpeg () {
+  for (const p of ['/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/usr/bin/ffmpeg']) if (fs.existsSync(p)) return p
+  try { return execFileSync('which', ['ffmpeg'], { encoding: 'utf8' }).trim() || null } catch { return null }
+}
+
+function parseSpec (spec) {
+  const [head, opts = ''] = spec.split(';')
+  const [voiceId, ssmlPitch = ''] = head.split('@')
+  const post = {}
+  for (const kv of opts.split(',').filter(Boolean)) {
+    const [k, v] = kv.split('=')
+    if (Number(v) > 0) post[k.trim()] = Number(v)
+  }
+  return { voiceId, ssmlPitch, pitch: post.pitch || 1, speed: post.speed || 1 }
+}
+
+const xmlEscape = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
+
+function ssml (text, pitch) {
+  const body = pitch ? `<prosody pitch="${xmlEscape(pitch)}">${xmlEscape(text)}</prosody>` : xmlEscape(text)
+  return `<speak><break time="${LEAD_IN_MS}ms"/>${body}</speak>`
+}
+
+async function render (key, s, text, out) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  try {
+    const res = await fetch(API, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input: ssml(text, s.ssmlPitch), voice_id: s.voiceId, model: MODEL, output_format: `mp3_${RATE}_128`, options: { loudness_normalization: true } }),
+      signal: controller.signal,
+    })
+    if (!res.ok) { process.stderr.write(`speechify ${res.status}\n`); return false }
+    const data = await res.json()
+    if (!data.audio_data) return false
+    fs.writeFileSync(out, Buffer.from(data.audio_data, 'base64'))
+    return true
+  } catch (e) {
+    process.stderr.write(`speechify: ${e.message}\n`)
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+// Pitch up by resampling, then atempo brings the pace to `speed` overall.
+function postProcess (ffmpeg, src, out, s) {
+  const filters = []
+  if (s.pitch !== 1) filters.push(`asetrate=${Math.round(RATE * s.pitch)}`, `aresample=${RATE}`)
+  const tempo = s.speed / s.pitch
+  if (Math.abs(tempo - 1) > 1e-3) filters.push(`atempo=${tempo.toFixed(4)}`)
+  const r = spawnSync(ffmpeg, ['-loglevel', 'error', '-y', '-i', src, '-af', filters.join(','), '-codec:a', 'libmp3lame', '-b:a', '128k', out])
+  return r.status === 0 && fs.existsSync(out)
+}
+
+async function main () {
+  const [spec, text] = process.argv.slice(2)
+  if (!spec || !text) { process.stderr.write('usage: speechify-say <voice> <text>\n'); return 2 }
+  const key = apiKey()
+  if (!key) return 2
+  const s = parseSpec(spec)
+  const needsPost = s.pitch !== 1 || s.speed !== 1
+  const ffmpeg = needsPost ? findFfmpeg() : null
+  if (needsPost && !ffmpeg) return 4
+
+  fs.mkdirSync(CACHE, { recursive: true })
+  const id = crypto.createHash('sha1').update([MODEL, s.voiceId, s.ssmlPitch, LEAD_IN_MS, text].join('\u0000')).digest('hex')
+  const raw = path.join(CACHE, `${id}.mp3`)
+  const final = needsPost ? path.join(CACHE, `${id}-p${s.pitch}-s${s.speed}.mp3`) : raw
+  if (!fs.existsSync(final)) {
+    if (!fs.existsSync(raw)) {
+      const tmp = `${raw}.part`
+      if (!(await render(key, s, text, tmp))) { fs.rmSync(tmp, { force: true }); return 3 }
+      fs.renameSync(tmp, raw)
+    }
+    if (needsPost && !postProcess(ffmpeg, raw, final, s)) return 3
+  }
+  // Stopping this process (narration turned off) stops the playback too.
+  const player = spawn('afplay', [final], { stdio: 'ignore' })
+  for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { player.kill(); process.exit(0) })
+  return new Promise(resolve => {
+    player.on('exit', code => resolve(code === 0 ? 0 : 5))
+    player.on('error', () => resolve(5))
+  })
+}
+
+main().then(code => process.exit(code), () => process.exit(3))

@@ -543,6 +543,20 @@ const PIPER_VOICES = (() => {
     return new Set(fs.readdirSync(path.join(__dirname, 'tools', 'piper', 'voices')).filter(f => f.endsWith('.onnx')).map(f => `piper:${f.slice(0, -5)}`))
   } catch { return new Set() }
 })()
+// Speechify voices (cloud text-to-speech) are named "speechify:<voice id>",
+// with an optional SSML pitch ("speechify:ruby@+25%") and a local pitch and
+// speed change after it ("speechify:cleon@+35%;pitch=1.05,speed=1.1", which
+// needs ffmpeg). tools/speechify-say renders each line once and plays it from
+// its cache. They need SPEECHIFY_API_KEY in the environment or in .env, and
+// they voice only the bots: a player's chat is never sent to a cloud voice.
+// When a render fails, the line is spoken by the next voice in the list and
+// Speechify rests for a while.
+const SPEECHIFY_SAY = path.join(__dirname, 'tools', 'speechify-say')
+const SPEECHIFY_KEY = !!process.env.SPEECHIFY_API_KEY || (() => {
+  try { return /^\s*SPEECHIFY_API_KEY\s*=\s*\S/m.test(fs.readFileSync(path.join(__dirname, '.env'), 'utf8')) } catch { return false }
+})()
+const SPEECHIFY_REST_MS = 5 * 60_000
+let speechifyRestUntil = 0
 const CREW_VOICES = { roz: 'Moira', muse: 'Sandy (English (UK))', private: 'Superstar' }
 const VOICE_POOL = ['Karen', 'Tessa', 'Flo (English (US))', 'Eddy (English (UK))', 'Shelley (English (UK))', 'Rocko (English (US))', 'Grandma (English (UK))']
 // Silence before each line: the audio device takes a moment to wake and
@@ -574,12 +588,13 @@ const PERSONA_VOICES = (() => {
 })()
 // A voice may be named in full ("Moira (English (Ireland))") or by its first
 // word ("Moira"); the installed list uses either form depending on the voice.
-function installedVoice (want) {
+function installedVoice (want, { cloud = false } = {}) {
   if (!want) return null
   if (Array.isArray(want)) {
-    for (const w of want) { const v = installedVoice(w); if (v) return v }
+    for (const w of want) { const v = installedVoice(w, { cloud }); if (v) return v }
     return null
   }
+  if (/^speechify:/i.test(want)) return cloud && SPEECHIFY_KEY && Date.now() >= speechifyRestUntil ? want : null
   if (/^piper:/i.test(want)) return PIPER_VOICES.has(want.split(/[@;]/)[0]) ? want : null
   if (VOICES.has(want)) return want
   for (const v of PERSONAL_VOICES) if (v.toLowerCase() === want.toLowerCase()) return v
@@ -607,7 +622,8 @@ const SAY_WPM = 175 // `say`'s own default speaking rate
 // "default" means the Mac's system voice (System Settings → Accessibility →
 // Spoken Content), which `say` uses when no voice is named.
 const SYSTEM_VOICE = 'default'
-function voiceFor (name, text = '') {
+// `cloud` allows Speechify voices; players' voices never use them.
+function voiceFor (name, text = '', { cloud = true } = {}) {
   const key = name.toLowerCase()
   const sing = SING_VOICES[key]
   if (sing && SUNG_LINE_RE.test(text)) {
@@ -617,7 +633,10 @@ function voiceFor (name, text = '') {
   if (String(PLAYER_VOICES[name.toLowerCase()] || '').toLowerCase() === SYSTEM_VOICE) return SYSTEM_VOICE
   const player = installedVoice(PLAYER_VOICES[name.toLowerCase()])
   if (player) return player
-  const chosen = installedVoice(PERSONA_VOICES[name.toLowerCase()])
+  // A player's own name wins over a persona of the same name, so a player
+  // is never given a cloud voice through a persona file.
+  const isPlayer = Object.prototype.hasOwnProperty.call(PLAYER_VOICES, key)
+  const chosen = installedVoice(PERSONA_VOICES[name.toLowerCase()], { cloud: cloud && !isPlayer })
   if (chosen) return chosen
   const crew = installedVoice(CREW_VOICES[name.toLowerCase()])
   if (crew) return crew
@@ -644,24 +663,48 @@ function pronounce (text) {
 }
 function narrate (name, text) {
   if (!narr.on || NARRATE_SKIP_NAME.test(name)) return
-  if (/^\[/.test(text) || /^\.[a-z]\b/.test(text)) return // voyage traces and fire-duty codes
+  // Bot coordination codes are not read aloud: a bare code line (".n",
+  // ".t3 @61234") is skipped, and a code tail on a spoken line
+  // ("Rock, paper, scissors! (.t1 @61234)") is dropped.
+  text = text.replace(/\s*\(\.[a-z][^()]*\)\s*$/, '')
+  if (/^\[/.test(text) || /^\.[a-z]/.test(text)) return // voyage traces and fire-duty codes
   const spoken = text
     .replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, ', ')
     .replace(/[^\x20-\x7e\u00a0-\u00ff]+/g, ' ').trim()
   if (!spoken) return
-  narr.queue.push({ name, text: spoken, raw: text })
+  narr.queue.push({ name, text: spoken, raw: text, cloud: true })
   while (narr.queue.length > NARRATE_QUEUE_MAX) narr.queue.shift()
   narrateNext()
 }
 function narrateNext () {
   if (narr.proc || !narr.on || !narr.queue.length) return
-  const { name, text, raw } = narr.queue.shift()
-  const voice = voiceFor(name, raw)
+  const item = narr.queue.shift()
+  const { name, text, raw } = item
+  const voice = voiceFor(name, raw, { cloud: item.cloud })
   // Each speaker has a voice of their own, so names are not read unless
   // asked for (--say-names), and then only when the speaker changes.
   const line = pronounce(!NARRATE_NAMES || name === narr.lastSpeaker ? text : `${name}: ${text}`)
   narr.lastSpeaker = name
   const speed = PLAYER_SPEEDS[name.toLowerCase()]
+  if (/^speechify:/i.test(String(voice))) {
+    narr.proc = spawn(SPEECHIFY_SAY, [String(voice).slice(10), line], { stdio: 'ignore' })
+    const proc = narr.proc
+    const finish = code => {
+      if (narr.proc !== proc) return
+      narr.proc = null
+      // Not spoken (no key, render failed, no ffmpeg): rest Speechify and
+      // say the line again with the next voice in the list.
+      if (code !== 0 && narr.on) {
+        speechifyRestUntil = Date.now() + SPEECHIFY_REST_MS
+        narr.queue.unshift({ ...item, cloud: false })
+        narr.lastSpeaker = null
+      }
+      narrateNext()
+    }
+    proc.on('exit', finish)
+    proc.on('error', () => finish(1))
+    return
+  }
   // piper:<voice>[@pitch][;options] — options go to tools/piper-say as is.
   const [piperSpec, piperOpts = ''] = String(voice).split(';')
   const [piperName, piperPitch] = piperSpec.split('@')

@@ -74,6 +74,9 @@ async function callApi ({ system, messages, maxTokens, temperature, model, timeo
     }
     healthy = true
     const data = await res.json()
+    // One usage line per billed call, whatever happens to the text below.
+    const u = data?.usage || {}
+    log('claude', `${tag} ok (${u.input_tokens ?? '?'}+${u.output_tokens ?? '?'} tokens)`)
     if (data?.stop_reason === 'refusal') {
       log('claude', `${tag} response refused by model (stop_reason=refusal)`)
       return null
@@ -112,7 +115,6 @@ async function brainChat ({ systemPrompt, userMessage, chatHistory = [], maxToke
     log('claude', `unparseable response: ${(r.text || '').slice(0, 200)}`)
     return null
   }
-  log('claude', `brainChat ok (${r.data.usage?.input_tokens || '?'}+${r.data.usage?.output_tokens || '?'} tokens)`)
   return parsed
 }
 

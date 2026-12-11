@@ -16343,6 +16343,8 @@ async function runClaudeBrainTurn (username, lines, { namedMe, fromBot }) {
   // budget while this burst waited.
   if (quietMode || !usesClaudeBrain()) return
   if (!humanPlayersOnline()) return
+  // A paid reply to another bot needs a person within earshot to hear it.
+  if (fromBot && !humanNearby()) return
   if (fromBot && !botExchangeAllows(username)) return
   // A bot line reaching brainChat IS a bot-exchange turn — arm the same
   // bookkeeping replyToBotTurn keeps, or botExchangeAllows never sees an
@@ -16364,6 +16366,9 @@ async function runClaudeBrainTurn (username, lines, { namedMe, fromBot }) {
     userMessage: expressiveCtx,
     chatHistory,
   })
+  // Every call made for a bot line uses up a turn of the exchange, a PASS
+  // included: the call is billed whether or not a line is spoken.
+  if (fromBot) recordBotExchangeTurn()
   if (!result) {
     if (localOff()) {
       logEvent('claude', `brainChat returned null — no local fallback in ${brainMode} mode`)
@@ -16458,12 +16463,9 @@ async function executeClaudeResponse (username, message, result, { namedMe, from
     text = capSong(text)
     if (text) {
       // Replying to a bot: pace like replyToBotTurn (≥5s) so two Claude bots
-      // converse at robot-smalltalk speed, not API speed — and count the turn
-      // against BOT_CHAT_DEPTH.
-      if (fromBot) {
-        await sleep(5_000 + Math.random() * 7_000)
-        recordBotExchangeTurn()
-      }
+      // converse at robot-smalltalk speed, not API speed. The turn was already
+      // counted when the call was made.
+      if (fromBot) await sleep(5_000 + Math.random() * 7_000)
       facePlayer(username).catch(() => {})
       const chunks = splitChatLines(text, 230)
       for (let i = 0; i < chunks.length; i++) {

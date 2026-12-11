@@ -26,3 +26,6 @@ data/now-playing.json
 tools/pvsay
 # Piper text-to-speech for ripple, installed by tools/piper-setup
 tools/piper/
+
+# Speechify narration cache for ripple (rendered lines, written by tools/speechify-say)
+tools/speechify/
