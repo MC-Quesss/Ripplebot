@@ -271,6 +271,14 @@ the first visible result.
 To check it: watch the bio-diesel level along the [[biodiesel-pipe-north]] while the chimney is
 heavy, and look for anything newly built inside.
 
+### Update — 2026-12-11: could the blue fire add to the smoke?
+
+An open idea, not a finding. The blue fire brought back from the Nether might be making extra smoke. What is known:
+- Biomes O' Plenty's blue fire block does give off large smoke particles as it burns, together with its own blue flame effect. Ordinary fire gives off large smoke too, and the mod's code does not show whether blue fire makes more of it.
+- **Timing:** the heavy smoke was first noticed on 2026-11-23. The blue fire came home in jars on 2026-12-04. So the blue fire did not start the extra smoke, but it could have added to it since.
+
+To check: compare the chimney with the blue fire burning and with it put out, or watch whether the smoke grew again after 2026-12-04. Also note where the blue fire sits; if it is not under the chimney, its smoke is not the chimney's.
+
 ### The legend of the waking Library
 
 *as Roz tells it*

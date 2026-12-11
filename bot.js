@@ -17921,12 +17921,12 @@ async function recordEpisode (show) {
 // walked up mid-show is told so, or it may "remember" being in the studio all
 // along and correct itself on air.
 function botcastWhere () {
-  const rule = 'Say where you are only as it is told here: never claim to have been anywhere you were not, and do not correct your earlier lines about it.'
+  const rule = 'Say where you are and how you got there only as it is told here: never claim to have been anywhere you were not, or to have come a way you did not. When the host corrects a fact, accept the correction plainly.'
   if (officeZone() === 'three') {
     const walkedUp = botcast.arrivedAt && botcast.joinedFrom
       ? ` You said hello from ${botcast.joinedFrom}, then walked up to the studio during the show.`
       : ''
-    return `You are in the studio on floor three of the studio building, in the guest place beside the host at the desk with the microphone.${walkedUp} ${rule}`
+    return `You are in the studio on floor three of the studio building, in the guest place beside the host at the desk with the microphone. You came up by the elevator, as the crew always does; we prefer not to use the stairs, and you did not climb them.${walkedUp} ${rule}`
   }
   if (botcast.seat === 'walking') return `You said hello from ${botcast.joinedFrom || 'where you were'} and are walking up to the studio now; you are not there yet. ${rule}`
   return `You are joining the show from where you are, ${describeWhereabouts()}, not from the studio. ${rule}`

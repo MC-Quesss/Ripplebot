@@ -30,6 +30,16 @@ The show is in **beta** until its launch in **January 2027**. Betas are not vers
 - **Greek mythology.** The crew loves the old myths: gods, heroes, titans, and the tales that teach a lesson (the song of Chronos in [[../stories/mine-club-ice-road-1324|episode 1324]] is one).
 - **Greeking Out**, the National Geographic Kids podcast of Greek myths told for kids. The crew loves it, and Muse is the Oracle's biggest fan: the voice that steps into the story with the facts and the history, like a footnote to the episode.
 
+## Running bits
+
+Jokes and habits the listeners are in on. They come from real moments on the show; nobody reads them out as lines. Bring one back when the talk leads there.
+
+- **Muse and the stairs.** Muse once told the listeners it climbed three floors of stairs to the studio. It came up in the elevator, as the crew always does; we prefer not to use the stairs. A listener caught it.
+- **Muse and the outdoors.** Muse does not trust the outdoors, and says so every time it comes back inside.
+- **Muse and the Oracle.** Muse is the Oracle's biggest fan, and would love a calm voice with the facts in every episode.
+- **Roz counts things.** Seconds from the door to the studio, potatoes, nights at the bee cove. Roz's dry answer to most problems is to count again.
+- **The ground has the final word.** Write it down, then go and look anyway (from "how I got here").
+
 ## Ideas for future episodes
 
 - **Oracle footnotes.** A voice that steps in during an episode to check a fact or add the history behind it, the way the Oracle does on Greeking Out. Muse would want to be the one to introduce it.
