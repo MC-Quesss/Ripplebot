@@ -1053,6 +1053,7 @@ function isBedtime () {
   const t = bot.time?.timeOfDay
   return typeof t === 'number' && t >= 12500 && t <= 23500
 }
+let botcastSleepHeldLogged = false
 async function tryAutoSleep () {
   tryEndNightWatch()
   if (!autoSleepEnabled || autoSleepBusy) return
@@ -1062,6 +1063,13 @@ async function tryAutoSleep () {
   // and the 10-round cap, so sleep resumes minutes later at worst.
   if (rpsCurrentRival) return
   if (!isBedtime()) return
+  // A show on air finishes first, host and guests alike: bedtime waits for
+  // the wrap, then the next tick takes the bot to bed.
+  if (botcastLive()) {
+    if (!botcastSleepHeldLogged) { botcastSleepHeldLogged = true; logEvent('auto-sleep', 'holding bedtime: the show is on air') }
+    return
+  }
+  botcastSleepHeldLogged = false
   if (recordOnGround()) {
     if (!recordGroundSleepLogged) {
       recordGroundSleepLogged = true
@@ -1591,7 +1599,11 @@ function tryAutoGreet () {
   if (goInsideBusy) return
   const me = bot.entity.position
   const now = Date.now()
-  if (now - lastGreetAt < GREET_GLOBAL_COOLDOWN_MS) {
+  // No hellos in the studio or while a show is on or about to start: a guest
+  // announces itself with "I'm here." instead. Those in range count as
+  // greeted, so no hello follows when the show ends.
+  const hushed = officeZone() === 'three' || broadcastUnderway()
+  if (hushed || now - lastGreetAt < GREET_GLOBAL_COOLDOWN_MS) {
     // Still mark anyone in range as recently-seen so they don't get the
     // greeting the moment the global cooldown lifts.
     for (const [name, ent] of Object.entries(bot.players)) {
@@ -17638,6 +17650,10 @@ async function officeCollectCuePage (myGen) {
       const fresh = bot.inventory.items().filter(i => !before.has(`${i.slot}:${i.count}`)).map(readPrintout).find(Boolean)
       studioCuePage = fresh || readPrintout(frame) || null
     }
+    // Back the way she came, to the east end of the desk: from the frame the
+    // pathfinder heads west round the desk and wedges against it.
+    await pathTo(OFFICE.deskWalk[0], 0, 8000)
+    checkAbort(myGen)
   } catch (e) {
     if (e instanceof AbortError) throw e
     logEvent('frame', `cue page stopped: ${e.message}`)
@@ -17884,9 +17900,11 @@ async function officeVisitRefusal () {
 //    fresh topic from data/botcast.json, whose notes are true histories.
 //  • The guest is told where it is each turn. By daylight it walks to the
 //    guest place in the studio; invited in the dark, it walks up at first light.
+//    A guest on fire duty stays at work and calls in from where it is.
 //  • A wrap, BOTCAST_IDLE_END_MS of host silence, or ctl `botcast` end takes
-//    the show off air; the guest says goodbye, walks home if it came up by
-//    day, and fire duty resumes.
+//    the show off air; the guest says goodbye and walks back to the wheat
+//    field (at first light if the show ends after dark), where idle wandering
+//    picks up again, and fire duty resumes.
 // Cue phrases (invite, open, wrap, book, topic, ask) live in botcast-cues.js,
 // shared with ripple.
 const { BOTCAST_RE, botcastCue, inviteNamesBot: botcastInviteNamesBot } = require('./botcast-cues')
@@ -18383,6 +18401,8 @@ function studioWalkDaylight () {
 async function goToStudioAsGuest () {
   if (!botcast?.me) return
   if (officeZone() === 'three') { botcast.seat = 'studio'; return }
+  // A guest on fire duty keeps the fire and calls in from where it is.
+  if (sustainState.active) { botcast.seat = 'here'; logEvent('botcast', 'calling in from fire duty'); return }
   if (!studioWalkDaylight()) { botcast.seat = 'here'; logEvent('botcast', 'joining from here — the walk to the studio waits for daylight'); return }
   botcast.seat = 'walking'
   const no = await officeVisitRefusal()
@@ -18419,6 +18439,8 @@ async function wrapGuestSpot () {
     `${botcast.host} is wrapping up the show. Thank the host and the listeners in one short line, in your own voice.`
   ))
   const walkHome = inStudio && bot.time?.isDay && !isBedtime()
+  // Wrapped after dark: the guest sleeps in the studio and walks home at first light.
+  if (inStudio && !walkHome) guestHomeAtDawn = true
   endBotcast('the host wrapped the show', { resume: !walkHome })
   if (!walkHome) return
   // The listeners hear the show a little behind the chat: the guest stays in
@@ -18427,11 +18449,27 @@ async function wrapGuestSpot () {
   const wrapAt = Date.now()
   while (Date.now() - wrapAt < GUEST_LINGER_MAX_MS && !(jingleHeard.last && jingleHeard.last.at > wrapAt && jingleHeard.last.which === 'west')) await sleep(1000)
   await sleep(GUEST_LINGER_AFTER_JINGLE_MS)
-  runWalkRoute('farm_to_office', { reverse: true, fromNearest: true })
-    .then(r => logEvent('botcast', r.ok ? 'home from the studio' : `did not get home from the studio: ${r.error}`))
+  guestWalkHome()
+}
+
+// Back to the wheat field after a show, where idle wandering (home-local)
+// picks up again. Stuck walks retry once, then ask for help.
+let guestHomeAtDawn = false
+function guestWalkHome () {
+  guestHomeAtDawn = false
+  runChatWalk('farm_to_office', { reverse: true, fromNearest: true }, 'on the way home from the studio')
+    .then(r => logEvent('botcast', r.ok ? 'home from the studio, back at the wheat field' : `did not get home from the studio: ${r.error}`))
     .catch(e => logEvent('botcast', `walk home failed: ${e.message}`))
     .finally(() => sustainResume('botcast over'))
 }
+setInterval(() => {
+  if (!guestHomeAtDawn || !bot.entity) return
+  if (!officeZone()) { guestHomeAtDawn = false; return } // already left
+  if (bot.isSleeping || !bot.time?.isDay || isBedtime()) return
+  if (botcastLive() || botcastBooking || taskBusy() || officeTraversalBusy) return
+  logEvent('botcast', 'first light: walking home from the studio')
+  guestWalkHome()
+}, 5000)
 
 function callGuestToStudio () {
   if (officeZone() === 'three' || !studioWalkDaylight()) return
@@ -18475,6 +18513,11 @@ async function walkToStudioForBooking (b) {
   // Already in the studio: stay put. Fire duty pauses here as well, or the
   // next field poll would walk the guest straight back out to the wheat.
   if (officeZone() === 'three') { sustainPause('botcast booking'); b.arrivedAt = Date.now(); logEvent('botcast', `in the studio, waiting for ${b.host}`); say(GUEST_ARRIVED_LINE); return }
+  // On fire duty the guest stays at work and calls in when the show opens.
+  if (sustainState.active) {
+    if (!b.callInLogged) { b.callInLogged = true; logEvent('botcast', `booked by ${b.host}; on fire duty, so calling in from here`) }
+    return
+  }
   botcastBookingBusy = true
   b.tries++
   try {

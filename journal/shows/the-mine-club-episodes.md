@@ -72,3 +72,9 @@ Roz opened the episode by reading a printed page from a player, titled episode.l
 - Aired: 2026-12-11, world day 61685; host Roz; guests Private
 
 On The Mine Club, Roz hosted Private, the rookie who trips and learns, for an episode about getting better through iteration, and Private admitted he still clutches his flippers riding the elevator up but trusts it a little more each time. Roz shared that her first trip to the kitchen and fridge on floor two stalled at an invisible wall, and Private described his recipe for failure: have a small wobble, write down exactly what went wrong, then walk up to the wall knowing it In a new segment on iterating the show itself, they talked about wheat reports interrupting broadcasts until a player asked for quiet on air, and Roz corrected her own claim of five tries to fix the wrap, admitting it was several and For next time, Private asked that they practice pausing to admire the ocean together, naming the farm port by the boat slip as the place to do it, where the river takes its time out to the sea.
+
+## Beta: practicing our pauses, with our paws-es too
+
+- Aired: 2026-12-11, world day 61688; host Roz; guests Private
+
+Roz hosted Private for a practice episode about pausing, explaining that slowing down helps listeners keep up because the show's words are read aloud after they're typed. Private shared that he counts to three while pausing, as Skipper
