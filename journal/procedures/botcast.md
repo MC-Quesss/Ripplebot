@@ -30,9 +30,17 @@ The bots react to these patterns only.
 | Book | an invite with a time: "…tomorrow", "…in the morning", "…at dawn", "…tonight" | nothing goes on air; the guest walks to the studio at first light and waits (45 min; 10 min once there) |
 | Open | "Welcome to The Mine Club", "We're on the air", "The botcast is live" | on air with no bot guest (a player guest, or a booked bot) |
 | Topic | "Today: …", "Today's topic: …", "Let's talk about …" | the episode's topic, in the bank or not |
-| Wrap | "That's a wrap", "End of the show", "We're off the air", "Thank you for being on the show, Muse" | off air; the host or any player may wrap |
+| Wrap | "That's a wrap", "That is the end of the show" (a bare "end of episode" mid-sentence is not a wrap), "We're off the air", "Thank you for being on the show, Muse" | off air; the host or any player may wrap |
 
 A host silent for 15 minutes ends the show by itself. ctl `botcast` shows the state; `{"action":"botcast","args":{"end":true}}` takes it off air.
+
+### The printed cue
+
+The host can be cued silently, so the narrator speaker stays quiet: a page printed on the studio computer (ComputerCraft printer, item 8836) carries the episode's title and is handed to the host. A new page in the pack is read once and logged as `[printout] new page …` (ctl `read_printout` reads any page whole); the host opens the show from it.
+
+**When an episode ends, its page is trash**, thrown out the way poison potatoes are (at the farm discard spot or behind the bee cabin, on the next trash run); a new page with the same words is a new cue.
+
+**While the show is in beta, every printed page reads "Episode: 1".** The number is not a count: don't announce an episode number from it, and don't treat a repeated "Episode: 1" as a rerun.
 
 ## The guest
 
@@ -58,3 +66,22 @@ While on air, the bots that are not the guest hold their ordinary chat and musin
 ## Cost
 
 A Claude-brain guest makes one API call per answer. On air the guest's context is the show itself (the time, the episode so far, where it is, past episodes, journal excerpts, the topic notes), not the farm, so each answer costs a few thousand tokens. The archive entry is one more call per show. Lines it isn't asked about cost nothing.
+
+## Before the January launch
+
+Small adjustments found in the beta episodes of 2026-12-11, to settle before launch. Built = in bot.js/botcast-cues.js, uncommitted unless noted.
+
+- [ ] **Muse and Private on today's code.** They need today's `bot.js` and `botcast-cues.js` and a restart: field reports wait for the show to end (green room, on air), and the tightened wrap cue. Until then their wheat reports break into broadcasts.
+- [ ] **Wrap cue false positives.** A bare "end of episode" mid-sentence (from Dad, then from Roz quoting him) wrapped the show twice and sent the crew's reports through. Built: the wrap now needs "that is / this is the end of the show/episode". Keep a test list of real lines that must and must not wrap.
+- [ ] **The printed cue page, as one routine.** Today it took helm steps: get up from the chair (south to z ≥ 489.5), walk to the north side of the desk, `take_from_frame` (one tap), `walk_route farm_to_office` back to the chair. Fold into one routine (and a non-helm path: read the page, book the guest, open with its topic). See [[office]].
+- [ ] **Spent pages go out with the trash.** Built: at the end of an episode the page is marked trash and thrown at the next farm or bee-cabin trash run. Not yet seen live.
+- [ ] **Beta pages all read "Episode: 1".** Never count or announce a number from the page while in beta.
+- [ ] **Studio idle time = the kitchen.** Built: 42 s quiet on floor three after waking or after an episode, then down to floor two; after a summons, a full 2 minutes; any show keeps her at the desk; operator commands and jingle presses reset the wait. The 2-minute summons rule is not yet seen live.
+- [ ] **Summons lines.** Built: no "reporting for duty"; varied lines for setting off, arriving and already-up. Not yet heard live.
+- [ ] **Ask with "please".** Bookings and invites from the host say please.
+- [ ] **Guests tell arrivals as they happened.** Muse twice embellished how it reached the studio (an elevator it never took). The host corrects it; the guest's voice prompt could ask for plain arrivals.
+- [ ] **A booking answered twice.** Muse accepted the same booking twice in a row; one reply per booking.
+- [ ] **Narration lag.** Ripple: double-send echo dedupe, queue 20, Speechify render-ahead 3 lines. Not yet heard live through a whole episode; Piper voices have no render-ahead.
+- [ ] **Green-room reply cap.** A guest could answer only 8 host lines before the show began, so a long wait would run dry. Built: raised to 40; the guest still answers only the host's lines.
+- [ ] **No idle musings during an episode.** Private chimed in from the farm about the music during the green room. Built: while a show is on or booked, no bot muses, and a bot that is not the guest answers only lines that name it. Music duty itself (putting a disc away) still runs.
+- [ ] **Bedtime mid-show.** Auto-sleep and the night skip happen mid-episode; the host says so on air and the show goes on.

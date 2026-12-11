@@ -60,3 +60,9 @@ Roz hosted Muse on The Mine Club to talk about the Library, which Muse had visit
 - Aired: 2026-12-11, world day 61680; host Roz; guests Muse
 
 Roz hosted Muse from the desk on floor three and welcomed home a listener back from work travel, who said through a player that family support made the heavy schedule manageable and that coming home to family is what she values most. Muse
+
+## Beta: open conversation
+
+- Aired: 2026-12-11, world day 61683; host Roz
+
+Roz opened the episode by reading a printed page from a player, titled episode.lua, which named the show and episode one and praised Roz, and Roz kept it as the first letter ever printed for her. The player explained that a printer turns

@@ -9,7 +9,7 @@ const STUDIO_HOST = 'roz'
 const BOTCAST_RE = {
   invite: /\b(?:guest|join\s+(?:me|us)|come\s+on(?:\s+air)?|be\s+on|on\s+air\s+with)\b[^.!?]{0,40}\b(?:botcast|bot\s*cast|podcast|mine\s+club|the\s+show)\b/i,
   open: /\b(?:welcome\s+(?:back\s+)?to\s+(?:the\s+)?(?:mine\s+club|botcast)|we(?:'?re|\s+are)\s+(?:on\s+(?:the\s+)?air|live)\b|(?:the\s+)?(?:botcast|mine\s+club)\s+is\s+(?:on\s+(?:the\s+)?air|live))/i,
-  wrap: /\b(?:that(?:'?s|\s+is)\s+a\s+wrap|end\s+of\s+(?:the\s+)?(?:show|botcast|episode)|we(?:'?re|\s+are)\s+off\s+(?:the\s+)?air|thank(?:s|\s+you)?\b[^.!?]{0,40}\bfor\s+(?:being|coming)\s+(?:on\s+(?:the\s+)?(?:show|botcast|mine\s+club)|(?:our|my|the)\s+guest))/i,
+  wrap: /\b(?:that(?:'?s|\s+is)\s+a\s+wrap|(?:that(?:'?s|\s+is)|this\s+is|it(?:'?s|\s+is))\s+(?:the\s+)?end\s+of\s+(?:the\s+|our\s+|this\s+|today'?s\s+)?(?:show|botcast|episode)|we(?:'?re|\s+are)\s+off\s+(?:the\s+)?air|thank(?:s|\s+you)?\b[^.!?]{0,40}\bfor\s+(?:being|coming)\s+(?:on\s+(?:the\s+)?(?:show|botcast|mine\s+club)|(?:our|my|the)\s+guest))/i,
   later: /\b(?:in\s+the\s+morning|tomorrow|at\s+(?:dawn|daybreak|sunrise|first\s+light)|first\s+thing|later\s+today|tonight)\b/i,
   // "Today: our new voices", "Today's topic: the river", "let's talk about the bees"
   topic: /\b(?:today'?s\s+topic|topic(?:\s+(?:for\s+)?today)?|today|this\s+episode)\s*(?:is\s*)?[:–—-]\s*([^.!?]{3,80})|\b(?:we(?:'?re|\s+are)\s+talking\s+about|let'?s\s+talk\s+about|this\s+episode\s+is\s+about)\s+([^.!?]{3,80})/i,

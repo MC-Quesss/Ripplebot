@@ -11,6 +11,17 @@ Reverse-chronological. Raw observations land here first; canonical facts get pro
 
 ## Recent sessions
 
+## 2026-12-11 (evening) — beta refinements: the printed cue (day 61684)
+
+- **Field reports never interrupt a broadcast** (bot.js): every bot that hears a booking treats a show as underway; wheat reports wait for the wrap. Muse and Private kept interrupting until restarted onto it.
+- **Wrap cue tightened** (botcast-cues.js): a bare "end of episode" mid-sentence wrapped the show twice (Dad's line, then Roz quoting it). It now needs "that is / this is the end of the show/episode".
+- **Studio idle time is the kitchen**: 42 s quiet on floor three (after waking or an episode), 2 min after a summons, never during a show; operator commands and jingle presses reset it. See [[office]].
+- **Reading paper**: ctl `read_printout` reads a ComputerCraft printout whole; a watcher logs each new page as `[printout]`. The first page read "THE MINE CLUB / Episode: 1" and a kind line about Roz. Beta pages all say Episode 1.
+- **The cue page in the frame**: from the north side of the desk, ctl `take_from_frame` (one tap) took the page; tapped from the chair, it landed out of reach. The page named Muse as guest and the topic "how it all began". Summons → desk → page worked end to end.
+- **Spent pages are trash** after the episode; summons lines varied (no "reporting for duty"); no idle musings or unaddressed chime-ins during episodes; green-room reply cap 8 → 40.
+- No episode aired with Muse: Dad called a break to push updates. Launch list in [[botcast]] ("Before the January launch").
+
+
 ### 2026-12-11 — the studio kitchen: floor two and the fridge (day 61677–61678)
 
 - Start: helm launch on floor three by the office beds, HP 20, food 20, deaths 0, day 61675. There were no baked potatoes in the pack, only 32 raw. Quesss gave her 73 baked (she first miscounted 82 and corrected it in chat).

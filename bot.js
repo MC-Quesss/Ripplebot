@@ -2674,7 +2674,12 @@ async function clearHand () {
 }
 
 const TRASH_ITEMS = new Set(['poisonous_potato', 'rotten_flesh', 'gunpowder'])
-const isTrash = (it) => !!it && TRASH_ITEMS.has(it.name)
+// A printed page that cued an episode is trash once the episode ends (see
+// spendPrintouts): pages are told apart by their text, so the set holds the
+// text of each spent page until the last copy has left the pack.
+const spentPrintouts = new Set()
+const isSpentPrintout = (it) => { const page = readPrintout(it); return !!page && spentPrintouts.has(printoutKey(page)) }
+const isTrash = (it) => !!it && (TRASH_ITEMS.has(it.name) || isSpentPrintout(it))
 // Forestry drones report name 'unknown'; tell them by item type. Extra drones
 // are not trash: the bee keeper gathers them into one pack slot and drops the
 // stack only when it fills (see tendApiary).
@@ -7034,6 +7039,7 @@ function asActionText (line) {
 async function impulseExpressive (kind, situation, { me = false, delayMs = 0, skipGate = false } = {}) {
   if (quietMode) return false // quiet hours: no generated speech, no API calls
   if (botcastHolds()) return false // someone is on air
+  if (broadcastUnderway()) return false // no idle musings while an episode is on or about to start
   if (!claudeAmbientAllowed(kind)) return false // API-cost musings: special circumstances only
   if (!skipGate && !expressiveGateOpen(kind)) return false
   if (delayMs) {
@@ -16284,6 +16290,9 @@ async function routeChat (username, message, { namedMe, fromBot }) {
   if (quietMode) return // quiet hours: no LLM/API engagement at all
   if (brainMode === 'helm') return // operator drives all chat from the terminal
   if (botcastHolds()) return // someone is on air: the guest answers the host, everyone else listens
+  // While an episode is on or about to start, a bot that is not its guest
+  // answers only lines that name it (orders and questions), never chimes in.
+  if (broadcastUnderway() && !namedMe && !(botcast?.me || botcastBooking)) return
   if (fromBot && !botExchangeAllows(username)) return
 
   if (brainMode === 'remote') {
@@ -17813,6 +17822,7 @@ function endBotcast (why, { resume = true } = {}) {
   const show = botcast
   botcast = null
   studioSession = null
+  try { spendPrintouts() } catch (e) { logEvent('printout', `spend failed: ${e.message}`) }
   recordEpisode(show).catch(e => logEvent('botcast', `archive failed: ${e.message}`))
   if (wasGuest && resume) sustainResume('botcast over')
 }
@@ -17863,7 +17873,7 @@ function botcastHear (username, message, fromBot) {
 // the wait before the jingle has some banter in it. Each host line also keeps
 // the booking from lapsing. The show itself, and the jingle, still start only
 // with the host's open.
-const GREEN_ROOM_MAX_REPLIES = 8
+const GREEN_ROOM_MAX_REPLIES = 40 // the guest answers each host line; the host sets the pace
 let greenRoomBusy = false
 function greenRoomHears (username, message) {
   const b = botcastBooking
@@ -18406,33 +18416,89 @@ bot.on('blockUpdate', (oldBlock, newBlock) => {
 })
 
 // The studio signal: a desk button pressed by anyone else calls the studio's
-// owner to floor three, reporting for duty. Presses during a show are the
+// owner to floor three. Presses during a show are the
 // show's own (open, close, segments) and call nobody; her own presses are
 // hers. One answer at a time, at most one per STUDIO_SIGNAL_GAP_MS.
 const STUDIO_SIGNAL_GAP_MS = 20_000
 const studioSignal = { busy: false, at: 0 }
+const STUDIO_SIGNAL_LINES = {
+  setOff: ['The studio signal. On my way.', 'Here we go. Heading to the studio.', 'Signal heard. Be right there.', 'Off I go, to the studio.', 'Coming, Dad. Up to floor three.'],
+  arrived: ['Here. What do you need?', 'I am at the desk. Ready when you are.', 'Here I am. What shall we do?', 'In my chair. Go ahead.', 'Made it. What is next?'],
+  alreadyUp: ['Signal heard. I am already up here.', 'I am right here, on floor three.', 'Already at the studio. Ready when you are.'],
+}
+const studioSignalLine = (kind) => { const pool = STUDIO_SIGNAL_LINES[kind]; return pool[Math.floor(Math.random() * pool.length)] }
 async function answerStudioSignal (which, by) {
   if (!officeIsMine() || by === bot.username) return
   if (botcastLive() || studioSignal.busy) return
   if (Date.now() - studioSignal.at < STUDIO_SIGNAL_GAP_MS) return
   studioSignal.at = Date.now()
-  if (officeZone() === 'three') { say('Signal received. I am already on floor three. Reporting for duty.'); return }
+  studioIdle.summoned = true
+  if (officeZone() === 'three') { say(studioSignalLine('alreadyUp')); return }
   const no = await officeVisitRefusal()
   if (no) { say(`Signal received. ${no}`); return }
   studioSignal.busy = true
   abortGen++
   followTarget = null; followEntity = null; followChainPos = 0
   sustainPause('walk_route')
-  say('The studio signal. Reporting for duty. On my way.')
+  say(studioSignalLine('setOff'))
   logEvent('jingle', `answering the studio signal (${which} button${by ? `, ${by}` : ''}) from ${posStr(bot.entity.position)}`)
   try {
     const r = await walkToStudio()
-    say(r.ok ? 'Here. Reporting for duty. What is the task?' : `I did not reach the studio: ${r.error}${r.leg ? `, at leg ${r.leg}` : ''}.`)
+    say(r.ok ? studioSignalLine('arrived') : `I did not reach the studio: ${r.error}${r.leg ? `, at leg ${r.leg}` : ''}.`)
   } finally {
     studioSignal.busy = false
     sustainResume('walk_route ended')
   }
 }
+
+// Idle time in the studio is spent on floor two, by the kitchen. Floor three
+// is for sleeping and for the show: after STUDIO_IDLE_MS on floor three with
+// no task, no show or booking and nothing said (after waking, or after an
+// episode ends), the studio's owner rides down and waits near the elevator.
+// Answering the studio signal means staying at the desk: after a summons the
+// wait is STUDIO_SUMMONED_IDLE_MS instead. The signal and bedtime bring her up.
+const STUDIO_IDLE_MS = 42_000
+const STUDIO_SUMMONED_IDLE_MS = 120_000
+const STUDIO_IDLE_SPOT = { x: -291, y: 73, z: 486 }
+const studioIdle = { since: 0, busy: false, summoned: false }
+function studioIdleWaitMs () { return studioIdle.summoned ? STUDIO_SUMMONED_IDLE_MS : STUDIO_IDLE_MS }
+async function goIdleToFloorTwo () {
+  const task = beginTask('studio-idle', 'down to floor two')
+  if (!task.allowed) return
+  const wasBusy = officeTraversalBusy
+  officeTraversalBusy = true
+  try {
+    await officeLeaveDesk(task.myGen)
+    await officeEnterElevator(task.myGen, OFFICE.floorY.three)
+    await officeRideTo(task.myGen, 'two')
+    if (inOfficeElevator()) await officeLeaveElevator(task.myGen)
+    await pathTo(STUDIO_IDLE_SPOT, 0, 10000)
+    logEvent('office', `idle: waiting on floor two at ${posStr(bot.entity.position)}`)
+  } catch (e) {
+    if (!(e instanceof AbortError)) logEvent('office', `idle walk to floor two stopped: ${e.message}`)
+  } finally {
+    officeTraversalBusy = wasBusy
+    task.end()
+  }
+}
+setInterval(() => {
+  if (!officeIsMine() || studioIdle.busy || !rawState.spawned || !bot.entity) return
+  // Sleep and an episode each end a summons: the short wait applies after them.
+  if (bot.isSleeping || broadcastUnderway()) studioIdle.summoned = false
+  if (bot.isSleeping) return
+  if (officeZone() !== 'three') { studioIdle.since = 0; return }
+  const wait = studioIdleWaitMs()
+  const busy = taskBusy() || broadcastUnderway() || isBedtime() || !bot.time?.isDay || followTarget ||
+    studioSignal.busy || officeTraversalBusy || Date.now() - lastSaidAt < wait ||
+    Date.now() - lastOperatorAt < wait || Date.now() - (jingleHeard.selfPressAt || 0) < wait
+  if (busy) { studioIdle.since = 0; return }
+  if (!studioIdle.since) { studioIdle.since = Date.now(); return }
+  if (Date.now() - studioIdle.since < wait) return
+  studioIdle.busy = true
+  studioIdle.since = 0
+  studioIdle.summoned = false
+  goIdleToFloorTwo().finally(() => { studioIdle.busy = false })
+}, 5000)
 
 // The walking road home from here: the one with a leg nearest to us.
 // Inside the Library counts as on the Library road.
@@ -20013,6 +20079,67 @@ registerCommand('inventory', (args, cmd) => {
   const held = bot.heldItem ? { name: bot.heldItem.name, count: bot.heldItem.count } : null
   return { ok: true, held, items }
 })
+// A ComputerCraft printout (a printed page or a stack of them): its title
+// and text lines, read from the item's NBT (title, pages, line0..lineN per
+// page, colourN alongside). args: { slot? } (default: the first printout).
+function readPrintout (item) {
+  const nbt = item?.nbt ? require('prismarine-nbt').simplify(item.nbt) : null
+  if (!nbt || !('pages' in nbt || 'line0' in nbt)) return null
+  const lines = Object.keys(nbt).filter(k => /^line\d+$/.test(k))
+    .sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)))
+    .map(k => String(nbt[k]))
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop()
+  return { title: nbt.title || null, pages: nbt.pages || 1, lines: lines.map(l => l.replace(/\s+$/, '')) }
+}
+registerCommand('read_printout', (args) => {
+  const items = bot.inventory.items()
+  const item = args?.slot != null ? items.find(i => i.slot === Number(args.slot)) : items.find(i => readPrintout(i))
+  if (!item) return { ok: false, error: 'no printout in the pack' }
+  const page = readPrintout(item)
+  if (!page) return { ok: false, error: `slot ${item.slot} holds no printout` }
+  logEvent('printout', `read "${page.title || 'untitled'}" from slot ${item.slot}: ${page.lines.length} lines`)
+  return { ok: true, slot: item.slot, type: item.type, ...page }
+})
+// A printout handed over arrives in the pack: each new copy is read and
+// logged, so the operator (or the host) can take its text as a cue (the next
+// episode's title, printed and passed over instead of spoken). Copies are
+// counted by their text, so a second page with the same words is new too.
+// Pages already in the pack at spawn are known, not new.
+const printoutCounts = { byKey: null }
+function printoutKey (page) { return `${page.title || ''}\u0000${page.lines.join('\n')}` }
+function printoutsInPack () {
+  const out = new Map()
+  for (const i of bot.inventory.items()) {
+    const page = readPrintout(i)
+    if (!page) continue
+    const key = printoutKey(page)
+    const e = out.get(key) || { count: 0, slot: i.slot, page }
+    e.count += i.count
+    out.set(key, e)
+  }
+  return out
+}
+// When an episode ends, every page in the pack has served it: it goes out with
+// the trash, the way poison potatoes do.
+function spendPrintouts () {
+  const pages = printoutsInPack()
+  for (const [key, e] of pages) {
+    spentPrintouts.add(key)
+    logEvent('printout', `spent: "${e.page.title || 'untitled'}" (${e.count}) goes out with the trash`)
+  }
+}
+setInterval(() => {
+  if (!rawState.spawned || !bot.inventory) return
+  const pages = printoutsInPack()
+  const before = printoutCounts.byKey
+  printoutCounts.byKey = new Map([...pages].map(([k, e]) => [k, e.count]))
+  for (const key of spentPrintouts) if (!pages.has(key)) spentPrintouts.delete(key)
+  if (!before) return
+  for (const [key, e] of pages) {
+    if (e.count <= (before.get(key) || 0) || spentPrintouts.has(key)) continue
+    logEvent('printout', `new page in slot ${e.slot}: "${e.page.title || 'untitled'}" | ${e.page.lines.filter(l => l.trim()).join(' | ').slice(0, 300)}`)
+  }
+}, 2000)
 registerCommand('activate_entity', (args, cmd) => {
   // Right-click on an entity (the held item is used). For shearing sheep,
   // milking cows, breeding, etc.
@@ -20036,6 +20163,33 @@ registerCommand('activate_entity', (args, cmd) => {
   return promise
     .then(() => ({ ok: true, mode, name: ent.name, id, x: ent.position.x, y: ent.position.y, z: ent.position.z }))
     .catch(e => ({ ok: false, error: e.message }))
+})
+// Take the item out of an item frame: one left-click pops it out as a drop
+// (a second would break the frame itself, so there is never a second), then
+// walk onto the drop to pick it up. args: { id?, radius? } (default: the
+// nearest frame holding an item within radius 5).
+registerCommand('take_from_frame', async (args) => {
+  const radius = Number(args?.radius) || 5
+  const me = bot.entity.position
+  const frames = Object.values(bot.entities).filter(e => e && /item_frame/i.test(e.name || '') && e.position.distanceTo(me) <= radius)
+  const frame = args?.id != null ? bot.entities[Number(args.id)] : frames.sort((a, b) => a.position.distanceTo(me) - b.position.distanceTo(me))[0]
+  if (!frame) return { ok: false, error: `no item frame within ${radius}`, seen: frames.length }
+  const before = bot.inventory.items().reduce((n, i) => n + i.count, 0)
+  try {
+    await bot.lookAt(frame.position, true)
+    bot.attack(frame)
+  } catch (e) { return { ok: false, error: e.message } }
+  await sleep(600)
+  const drop = Object.values(bot.entities)
+    .filter(e => e && (e.name === 'item' || e.objectType === 'Item' || e.type === 'object') && e.position.distanceTo(frame.position) <= 3)
+    .sort((a, b) => a.position.distanceTo(frame.position) - b.position.distanceTo(frame.position))[0]
+  if (drop) {
+    try { await pathTo({ x: Math.floor(drop.position.x), y: Math.floor(drop.position.y), z: Math.floor(drop.position.z) }, 0, 6000) } catch (_) {}
+  }
+  await sleep(800)
+  const after = bot.inventory.items().reduce((n, i) => n + i.count, 0)
+  logEvent('frame', `tapped the frame at ${posStr(frame.position)}: ${after > before ? 'took its item' : 'nothing picked up'}`)
+  return { ok: after > before, frame: { id: frame.id, x: frame.position.x, y: frame.position.y, z: frame.position.z }, picked: after - before, dropSeen: !!drop }
 })
 registerCommand('activate_block', (args, cmd) => {
   // args: { x, y, z } — right-click the block at those absolute coords.
@@ -20658,10 +20812,15 @@ registerCommand('quit', (args, cmd) => {
   return { ok: true }
 })
 
+// Reads (state queries a monitor may poll) do not count as the operator
+// acting; every other ctl command does, which keeps studio idle time waiting.
+const PASSIVE_CTL = new Set(['pos', 'time', 'deaths', 'task_status', 'botcast', 'heath', 'inventory', 'nearby_entities', 'nearby_players', 'whoami', 'sustain_status', 'jingle_heard', 'pathfind_status', 'block_at', 'find_blocks', 'auto_food', 'collision'])
+let lastOperatorAt = 0
 function handleCommand (cmd) {
   const { action, args = {} } = cmd
   const handler = COMMANDS[action]
   if (!handler) return { ok: false, error: `unknown action: ${action}` }
+  if (!PASSIVE_CTL.has(action)) lastOperatorAt = Date.now()
   return handler(args, cmd)
 }
 
