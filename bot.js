@@ -2439,6 +2439,9 @@ class AbortError extends Error {
   constructor () { super('aborted'); this.name = 'AbortError' }
 }
 function checkAbort (myGen) { if (abortGen !== myGen) throw new AbortError() }
+// For a .catch() on a walk that may fail without ending the job: a stop
+// (AbortError) still ends it.
+function rethrowAbort (e) { if (e instanceof AbortError) throw e; return false }
 
 function sleep (ms) { return new Promise(r => setTimeout(r, ms)) }
 
@@ -4169,6 +4172,9 @@ function stopKeepBees (reason) {
   beeState.active = false
   beeState.gen++
   if (beeState.timer) { clearTimeout(beeState.timer); beeState.timer = null }
+  // Cabin chores in progress end with the keeper: the abortGen bump stops
+  // their current walk and every walk after it.
+  if (beeChores.busy) { abortGen++; bot.pathfinder.setGoal(null); logEvent('bee-chores', `stopped with the keeper (${reason})`) }
   if (was) logEvent('bees', `keeper stopped (${reason}) after ${beeState.rounds} rounds, ${beeState.moves} moves`)
   return { ok: true, wasActive: was }
 }
@@ -5044,7 +5050,7 @@ async function craftCharcoalBlocks () {
   logEvent('bee-chores', `crafted ${made} charcoal block${made === 1 ? '' : 's'} (type ${charcoalBlockType})`)
   return made
 }
-const beeChores = { busy: false, chestBaked: null, lastFurnaceAt: 0, birchHarvests: 0, logsCut: 0, patchHarvests: 0, lastNote: null, lastError: null }
+const beeChores = { busy: false, gen: 0, chestBaked: null, lastFurnaceAt: 0, birchHarvests: 0, logsCut: 0, patchHarvests: 0, lastNote: null, lastError: null }
 
 function countItem (name, meta = null) {
   return bot.inventory.items().filter(i => i.name === name && (meta == null || i.metadata === meta)).reduce((n, i) => n + i.count, 0)
@@ -5124,6 +5130,7 @@ async function swingAtUnseenLogs (t, top) {
   await sleep(800)
 }
 async function fellBirch (t) {
+  beeChoresGo()
   const baseY = t.soilY + 1
   const column = () => birchColumnYs(t).reverse() // top first
   const top = birchColumnYs(t).slice(-1)[0]
@@ -5157,11 +5164,13 @@ async function sweepBirchDrops () {
     if (!items.length) return
     for (const e of items) {
       if (e.isValid === false) continue
+      beeChoresGo()
       await pathTo({ x: Math.floor(e.position.x), y: Math.floor(e.position.y), z: Math.floor(e.position.z) }, 0, 8000)
     }
   }
 }
 async function replantBirch (t) {
+  beeChoresGo()
   const soil = bot.blockAt(new Vec3(t.trunk.x, t.soilY, t.trunk.z))
   const above = bot.blockAt(new Vec3(t.trunk.x, t.soilY + 1, t.trunk.z))
   if (!soil || !above || above.name !== 'air') return false
@@ -5227,12 +5236,13 @@ async function potatoPatchChores () {
   let picked = 0
   if (harvest) {
     for (const p of patchTiles()) {
+      beeChoresGo()
       const b = bot.blockAt(new Vec3(p.x, p.y, p.z))
       if (b?.name !== 'potatoes' || b.metadata !== 7) continue
       await pathTo(p, 1, 6000)
       try { await bot.activateBlock(b); picked++ } catch (e) { logEvent('bee-chores', `patch ${p.x},${p.z}: ${e.message}`) }
     }
-    for (const p of patchTiles()) await pathTo(p, 0, 4000) // drops can land a block away
+    for (const p of patchTiles()) { beeChoresGo(); await pathTo(p, 0, 4000) } // drops can land a block away
     beeChores.patchHarvests++
   }
   const trash = bot.inventory.items().filter(isTrash).reduce((n, i) => n + i.count, 0)
@@ -5240,6 +5250,7 @@ async function potatoPatchChores () {
   // Fill any bare tile from the pack (right-click replants, so these are rare).
   let sown = 0
   for (const p of patchTiles()) {
+    beeChoresGo()
     const crop = bot.blockAt(new Vec3(p.x, p.y, p.z))
     const soil = bot.blockAt(new Vec3(p.x, p.y - 1, p.z))
     if (crop?.name !== 'air' || !soil || soil.type !== 1062) continue
@@ -5297,15 +5308,16 @@ async function sugarCaneChores () {
   let cut = 0
   for (const c of tall) {
     if (isBedtime()) break
+    beeChoresGo()
     const second = bot.blockAt(new Vec3(c.x, c.y + 1, c.z))
     if (second?.name !== 'reeds') continue
-    await pathTo({ x: c.x, y: c.y, z: c.z }, 2, 6000).catch(() => false)
+    await pathTo({ x: c.x, y: c.y, z: c.z }, 2, 6000).catch(rethrowAbort)
     try { await bot.dig(second); cut++ } catch (e) { logEvent('bee-chores', `cane at ${posStr(c)} not cut: ${e.message}`) }
   }
   if (cut) {
     await sleep(800)
     // The drops fall inside the bottom blocks, which have no collision.
-    for (const c of tall) await pathTo({ x: c.x, y: c.y, z: c.z }, 0, 4000).catch(() => false)
+    for (const c of tall) { beeChoresGo(); await pathTo({ x: c.x, y: c.y, z: c.z }, 0, 4000).catch(rethrowAbort) }
     for (let pass = 0; pass < 2; pass++) {
       const f = BEE_CANE_FIELD
       const items = Object.values(bot.entities).filter(e => e.name === 'item' && e.position && e.isValid !== false &&
@@ -5313,7 +5325,8 @@ async function sugarCaneChores () {
         e.position.y >= f.yMin - 1 && e.position.y <= f.yMax + 1)
       if (!items.length) break
       for (const e of items) {
-        await pathTo({ x: Math.floor(e.position.x), y: Math.floor(e.position.y), z: Math.floor(e.position.z) }, 0, 5000).catch(() => false)
+        beeChoresGo()
+        await pathTo({ x: Math.floor(e.position.x), y: Math.floor(e.position.y), z: Math.floor(e.position.z) }, 0, 5000).catch(rethrowAbort)
       }
     }
     beeChores.caneHarvests = (beeChores.caneHarvests || 0) + 1
@@ -5686,6 +5699,7 @@ async function runBeeCabinChores ({ force = false } = {}) {
   if (!nearBeeCross()) return { ok: false, error: 'not at the bee cross' }
   if (bot.isSleeping || isBedtime()) return { ok: false, error: 'bedtime' }
   beeChores.busy = true
+  beeChores.gen = abortGen
   const notes = []
   try {
     const t = bot.time?.timeOfDay ?? 0
@@ -5694,12 +5708,15 @@ async function runBeeCabinChores ({ force = false } = {}) {
       if (insideBeeCabin()) await beeCabinExit()
       if (!insideBeeCabin()) {
         const b = await birchChores(); if (b) notes.push(b)
+        beeChoresGo()
         if (!isBedtime()) { const c = await sugarCaneChores(); if (c) notes.push(c) }
+        beeChoresGo()
         if (!isBedtime()) { const p = await potatoPatchChores(); if (p) notes.push(p) }
       }
     }
     const due = force || countItem('log', BIRCH_META) > 0 || countItem('sapling', BIRCH_META) >= 64 || fullFurStack() || countItem('reeds') > 0 ||
       Date.now() - beeChores.lastFurnaceAt >= BEE_FURNACE_VISIT_MS
+    beeChoresGo()
     if (due && !isBedtime()) {
       if (await ensureInsideBeeCabin()) {
         await pathTo(BEE_FURNACE_STAND, 0, 6000)
@@ -5715,6 +5732,7 @@ async function runBeeCabinChores ({ force = false } = {}) {
     // sleep radius (22): a pass ending there just before dusk left her under
     // the tree all night, five nights out of five (2026-11-16). Always finish
     // inside the sleep radius.
+    beeChoresGo()
     if (!insideBeeCabin() && sleepPlaceHere()?.name !== 'bee-cabin') await pathTo({ x: BEE_DUMP.laneX, y: 66, z: BEE_DUMP.frontZ }, 1, 20000)
     beeChores.lastNote = notes.join('; ') || 'nothing to do'
     beeChores.lastError = null
@@ -5730,6 +5748,10 @@ async function runBeeCabinChores ({ force = false } = {}) {
     await clearHand().catch(() => {})
   }
 }
+// The cabin chores remember the abortGen they started under: a stop or a
+// keeper stop between two walks ends the pass at its next step, not only a
+// walk already under way.
+function beeChoresGo () { if (beeChores.busy && abortGen !== beeChores.gen) throw new AbortError() }
 function beeChoresStatus () {
   const { busy, ...rest } = beeChores
   return { busy, ...rest, birch: birchStatus(), patch: patchStatus(), cane: caneStatus(), pack: {
