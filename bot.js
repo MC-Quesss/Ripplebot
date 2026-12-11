@@ -17859,7 +17859,7 @@ function noteOnAir (username, message) {
 
 // The host's bot writes the episode into the archive once the show is off air.
 async function recordEpisode (show) {
-  if (!officeIsMine() || show.transcript.length < 4 || Date.now() - show.startedAt < 90_000) return
+  if (!officeIsMine() || show.transcript.length < 6) return // a hello and a goodbye are not an episode
   const crew = name => KNOWN_BOT_NAMES.has(String(name).toLowerCase())
   const host = crew(show.host) ? show.host : 'a player'
   const guests = [...show.otherGuests].filter(crew)

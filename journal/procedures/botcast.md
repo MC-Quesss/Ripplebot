@@ -45,7 +45,7 @@ A host silent for 15 minutes ends the show by itself. ctl `botcast` shows the st
 
 - **The journal.** Each answer carries the journal paragraphs that best match what was just said (about 2,400 characters): show pages, places, creatures, stories, observations, diaries. Write a fact into the journal and the guests can use it on the next show, once the machine has pulled.
 - **Past episodes.** Each answer also carries the episode list, the notes of the latest episode, and the notes of any episode the host names ("in episode one…", "last episode…"). So the host can say "last episode we talked about the river; let's go deeper" and the guest can follow.
-- **The archive** is [[../shows/the-mine-club-episodes]]. The host's bot (Roz) adds an entry when a show goes off air (at least four lines and 90 seconds): number or beta, date, guests, topic, and a short retelling. It quotes no one and names no players. Commit and push it so the other machines get it.
+- **The archive** is [[../shows/the-mine-club-episodes]]. The host's bot (Roz) adds an entry when a show goes off air (at least six lines): number or beta, date, guests, topic, and a short retelling. It quotes no one and names no players. Commit and push it so the other machines get it.
 - **The episode so far.** Each answer carries the show's own transcript (the last 16 lines), so a guest does not repeat itself. The transcript is never written to disk.
 
 ## Everyone else

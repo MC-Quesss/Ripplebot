@@ -676,7 +676,12 @@ function narrate (name, text) {
   if (jingle === 'before') narr.queue.push({ jingle: true })
   narr.queue.push({ name, text: spoken, raw: text, cloud: true })
   if (jingle === 'after') narr.queue.push({ jingle: true })
-  while (narr.queue.length > NARRATE_QUEUE_MAX) narr.queue.shift()
+  // A backlog drops its oldest spoken lines, never a jingle.
+  while (narr.queue.length > NARRATE_QUEUE_MAX) {
+    const i = narr.queue.findIndex(q => !q.jingle)
+    if (i < 0) break
+    narr.queue.splice(i, 1)
+  }
   narrateNext()
 }
 // The show's jingle: the Funkytown riff as soft tones, the note-block clicks
