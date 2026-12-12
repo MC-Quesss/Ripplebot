@@ -160,15 +160,11 @@
     ]
   },
   "botania_gaia1": {
-    "timesHeard": 267,
-    "lastHeardDay": 61722,
-    "lastHeardAt": "2026-12-12T03:34:07.921Z",
+    "timesHeard": 268,
+    "lastHeardDay": 61828,
+    "lastHeardAt": "2026-12-12T22:30:21.991Z",
     "notes": [],
     "memories": [
-      {
-        "day": 61709,
-        "snap": "daytime; put on by someone else"
-      },
       {
         "day": 61711,
         "snap": "daytime; during harvest_potatoes_rc"
@@ -184,6 +180,10 @@
       {
         "day": 61722,
         "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 61828,
+        "snap": "daytime; during culinary; put on by someone else"
       }
     ]
   },

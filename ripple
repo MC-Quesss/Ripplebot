@@ -661,12 +661,19 @@ function voiceFor (name, text = '', { cloud = true } = {}) {
   for (const ch of name.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   return pool[h % pool.length]
 }
-// Spoken spellings for names the voices get wrong: data/pronounce.json,
-// e.g. { "ABBYO": "Abby-yo" }. Whole words, any case; chat text is unchanged.
+// Spoken spellings for names and symbols the voices get wrong:
+// data/pronounce.json, e.g. { "ABBYO": "Abby-yo", ":-)": "smiley face" }.
+// Whole words, any case (a word boundary only where the entry starts or ends
+// with a letter or digit); chat text is unchanged.
 const PRONOUNCE = (() => {
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'pronounce.json'), 'utf8'))
-    return Object.entries(raw).map(([word, said]) => [new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'gi'), said])
+    return Object.entries(raw).map(([word, said]) => {
+      const esc = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const pre = /^\w/.test(word) ? '\\b' : ''
+      const post = /\w$/.test(word) ? '\\b' : ''
+      return [new RegExp(`${pre}${esc}${post}`, 'gi'), said]
+    })
   } catch { return [] }
 })()
 // A score like 1-0 or 2-1 is read "one to nothing" style: "1 to 0". Only a

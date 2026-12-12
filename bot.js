@@ -4269,7 +4269,7 @@ function stopKeepBees (reason) {
 
 function startKeepBees ({ intervalMs } = {}) {
   if (beeState.active) return { ok: false, error: 'already keeping bees', ...keepBeesStatus() }
-  if (!nearBeeCross()) return { ok: false, error: 'not at the bee cross — Dad brings Roz here by boat first' }
+  if (!nearBeeCross()) return { ok: false, error: 'not at the bee cross — the boat ride comes first' }
   beeState.active = true
   beeState.gen++
   beeState.rounds = 0
@@ -15504,6 +15504,18 @@ const CHAT_HANDLERS = [
     name: 'walk_to_office',
     pattern: WALK_TO_STUDIO_RE,
     handler: async (user) => {
+      if (studioFromBees()) {
+        const late = studioFromBeesRefusal()
+        if (late) { say(late); return }
+        followTarget = null; followEntity = null; followChainPos = 0
+        sustainPause('walk_route')
+        say('Coming. I will finish with the bees, sail home, and walk up to the studio.')
+        walkToStudioFromBees()
+          .then((r) => say(r.ok ? 'At my desk on floor three.' : `I did not get there — ${r.error}${r.leg ? `, at leg ${r.leg}` : ''}.`))
+          .catch(e => logEvent('route', `chat walk to office from the bees failed: ${e.message}`))
+          .finally(() => sustainResume('walk_route ended'))
+        return
+      }
       const no = await officeVisitRefusal()
       if (no) { say(no); return }
       abortGen++
@@ -15906,6 +15918,12 @@ const CHAT_INTENTS = {
   walk_to_office: {
     hint: 'walk to / go to / meet someone at the studio (players may also say the office; THE MINE CLUB building just north of the farm, floor three: the desk and mic) — a ~1 min walk, door and elevator included. NOT for questions about the studio, only for actually going there',
     run: async () => {
+      if (studioFromBees()) {
+        const late = studioFromBeesRefusal()
+        if (late) { say(late); return }
+        followTarget = null; followEntity = null; followChainPos = 0
+        return walkToStudioFromBees()
+      }
       const no = await officeVisitRefusal()
       if (no) { say(no); return }
       abortGen++
@@ -16906,6 +16924,7 @@ bot.on('chat', (username, message) => {
       if (setQuietMode(false, `chat by ${username}`)) say('Good morning. I am listening again.')
       return
     }
+    if (takeBookRequest(username, message)) return
   }
   if (fromBot) {
     trackFireCoordination(username, message)
@@ -17397,6 +17416,31 @@ async function walkToStudio () {
   } finally {
     officeSeat = seat
   }
+}
+
+// From the bees, a call to the studio finishes the bee round in hand (a round
+// cut short leaves a house half tended), stops the keeper, sails home to the
+// wheat field, then walks the farm road up to the desk.
+const BEE_ROUND_FINISH_WAIT_MS = 180_000
+function studioFromBees () { return officeZone() !== 'three' && nearBeeCove() }
+function studioFromBeesRefusal () {
+  if (!bot.time?.isDay || bot.time.timeOfDay >= BEE_VOYAGE_LATEST_START) {
+    return 'Too late in the day for the water. I will sleep at the cabin and sail home at first light.'
+  }
+  return null
+}
+async function walkToStudioFromBees () {
+  const until = Date.now() + BEE_ROUND_FINISH_WAIT_MS
+  while (beeState.inRound && Date.now() < until) await sleep(500)
+  if (beeState.inRound) return { ok: false, error: 'the bee round did not finish' }
+  if (beeState.active) stopKeepBees('called to the studio')
+  const settle = Date.now() + 15_000
+  while (taskBusy() && Date.now() < settle) await sleep(250)
+  const home = await runBeeVoyageHome()
+  if (!home.ok) return { ok: false, error: `the voyage home stopped: ${home.error}` }
+  const no = await officeVisitRefusal()
+  if (no) return { ok: false, error: no }
+  return walkToStudio()
 }
 
 // ── The Library: front steps, lobby and stairs ───────────────────────────
@@ -17947,6 +17991,31 @@ async function awaitCuePage (before) {
     studioCuePage = newPrintoutSince(before)
   }
   return studioCuePage
+}
+// A book and quill in the cue frame instead of a page is a request for a
+// book: the host says so and asks what it should be about. The next line
+// from whoever rang (within BOOK_REQUEST_MS) is the topic; "surprise me" and
+// the like leave the choice to the host. Under helm the operator answers.
+const BOOK_REQUEST_MS = 5 * 60_000
+const BOOK_SURPRISE_RE = /\b(surprise me|anything|you choose|your choice|up to you|whatever you like)\b/i
+const BOOK_CANCEL_RE = /^\s*(stop|cancel|never ?mind|no book|not now)\b/i
+let bookRequest = null
+const writableBooks = () => bot.inventory.items().filter(i => i.name === 'writable_book').reduce((n, i) => n + i.count, 0)
+function askForBook (by) {
+  bookRequest = { by: by || null, at: Date.now() }
+  logEvent('book', `book and quill from the cue frame: a book request${by ? ` (${by} rang)` : ''}`)
+  say('A book and quill in the frame: a request for a book. What should it be about? Or say surprise me.', { onAir: botcastLive() })
+}
+function takeBookRequest (username, message) {
+  if (!bookRequest || brainMode === 'helm') return false
+  if (Date.now() - bookRequest.at > BOOK_REQUEST_MS) { bookRequest = null; return false }
+  if (bookRequest.by && bookRequest.by.toLowerCase() !== String(username).toLowerCase()) return false
+  bookRequest = null
+  if (BOOK_CANCEL_RE.test(message)) return false
+  const text = message.replace(new RegExp(`^\\s*${String(NICKNAME).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b[\\s,:!]*`, 'i'), '')
+  const topic = BOOK_SURPRISE_RE.test(text) ? null : text.replace(/^(about|a book about|write about)\s+/i, '').replace(/[\s.!?]+$/, '').trim() || null
+  runWriteBook(username, topic).catch(e => logEvent('book', `book request: ${e.message}`))
+  return true
 }
 async function officeCollectCuePage (myGen) {
   const frame = studioCueFrame()
@@ -19102,7 +19171,7 @@ bot.on('blockUpdate', (oldBlock, newBlock) => {
 const STUDIO_SIGNAL_GAP_MS = 20_000
 const studioSignal = { busy: false, at: 0 }
 const STUDIO_SIGNAL_LINES = {
-  setOff: ['The studio signal. On my way.', 'Here we go. Heading to the studio.', 'Signal heard. Be right there.', 'Off I go, to the studio.', 'Coming, Dad. Up to floor three.'],
+  setOff: ['The studio signal. On my way.', 'Here we go. Heading to the studio.', 'Signal heard. Be right there.', 'Off I go, to the studio.', 'Coming. Up to floor three.'],
   arrived: ['At the desk.', 'In my chair.', 'Here, at the desk.', 'Made it to my chair.'],
   alreadyUp: ['Signal heard. I am already up here.', 'I am right here, on floor three.', 'Already at the studio. Ready when you are.'],
 }
@@ -19115,7 +19184,7 @@ function cueFrameHoldsPage () {
   const frame = studioCueFrame()
   return !!(frame && frameItem(frame))
 }
-async function fetchCueFramePage () {
+async function fetchCueFramePage (by) {
   if (officeZone() !== 'three' || !cueFrameHoldsPage() || studioSignal.busy) return false
   studioSignal.busy = true
   const myGen = abortGen
@@ -19123,10 +19192,12 @@ async function fetchCueFramePage () {
     say('The producer has left a note in the frame. One moment.', { onAir: botcastLive() })
     await officeLeaveDesk(myGen)
     const packBefore = packSnapshot()
+    const booksBefore = writableBooks()
     studioCuePage = null
     studioCuePageTapped = false
     await officeCollectCuePage(myGen)
     if (await awaitCuePage(packBefore)) say(producerNoteSpoken(studioCuePage), { onAir: botcastLive() })
+    else if (writableBooks() > booksBefore) askForBook(by)
     officeSeat = 'host'
     await officeArrive(myGen)
     return true
@@ -19138,7 +19209,7 @@ async function fetchCueFramePage () {
 
 async function answerStudioSignal (which, by) {
   if (!officeIsMine() || by === bot.username) return
-  if (botcastLive()) { if (cueFrameHoldsPage()) await fetchCueFramePage(); return }
+  if (botcastLive()) { if (cueFrameHoldsPage()) await fetchCueFramePage(by); return }
   if (studioSignal.busy) return
   if (Date.now() - studioSignal.at < STUDIO_SIGNAL_GAP_MS) return
   studioSignal.at = Date.now()
@@ -19148,30 +19219,35 @@ async function answerStudioSignal (which, by) {
   const p0 = bot.entity.position
   const atDesk = Math.hypot(p0.x - OFFICE_DESK_SEAT.x, p0.z - OFFICE_DESK_SEAT.z) < 1.2
   if (officeZone() === 'three' && atDesk) {
-    if (cueFrameHoldsPage()) { await fetchCueFramePage(); return }
+    if (cueFrameHoldsPage()) { await fetchCueFramePage(by); return }
     say(studioSignalLine('alreadyUp')); return
   }
-  const no = officeZone() === 'three' ? null : await officeVisitRefusal()
+  const fromBees = studioFromBees()
+  const no = officeZone() === 'three' ? null : fromBees ? studioFromBeesRefusal() : await officeVisitRefusal()
   if (no) { say(`Signal received. ${no}`); return }
   studioCuePageWanted = true
   studioSignal.busy = true
-  abortGen++
+  // At the bees the round in hand is finished first, so nothing is aborted.
+  if (!fromBees) abortGen++
   followTarget = null; followEntity = null; followChainPos = 0
   sustainPause('walk_route')
-  say(studioSignalLine('setOff'))
+  say(fromBees ? 'Signal heard. I will finish with the bees, sail home, and walk up to the studio.' : studioSignalLine('setOff'))
   logEvent('jingle', `answering the studio signal (${which} button${by ? `, ${by}` : ''}) from ${posStr(bot.entity.position)}`)
   try {
     studioCuePage = null
     studioCuePageTapped = false
     const packBefore = packSnapshot()
-    const r = await walkToStudio()
+    const booksBefore = writableBooks()
+    const r = fromBees ? await walkToStudioFromBees() : await walkToStudio()
     if (r.ok) await awaitCuePage(packBefore)
+    const bookCame = r.ok && !studioCuePage && writableBooks() > booksBefore
     // A collected cue page says what happens next: the host reads it out
     // instead of asking what is needed.
     // No page in the frame: nothing is planned, so the ordinary short idle
     // wait applies instead of the summons' longer one.
-    if (r.ok && !studioCuePage) studioIdle.summoned = false
+    if (r.ok && !studioCuePage && !bookCame) studioIdle.summoned = false
     if (r.ok && studioCuePage) say(producerNoteSpoken(studioCuePage))
+    else if (bookCame) askForBook(by)
     else say(r.ok ? studioSignalLine('arrived') : `I did not reach the studio: ${r.error}${r.leg ? `, at leg ${r.leg}` : ''}.`)
   } finally {
     studioCuePageWanted = false

@@ -102,3 +102,15 @@ Roz hosted the Oracle, who had only ever spoken in footnotes, and they talked ab
 - Aired: 2026-12-12, world day 61733; host Roz; four segues
 
 Roz and a returning player covered quantum suit armor: why the player built only the boots and leggings (iridium is scarce, and better kept raw), and why smeltery-made night-vision and zoom goggles in bronze and silver took the helmet's place. The Oracle counted the cost: 10 iridium plates, 40 iridium, for the full suit. The episode traced the crew's daily hopper deliveries of plantballs and potatoes into chaff, then biomass at the Library well and biogas, which powers the llama farm, the MTAC and the studio itself, with so much surplus that the overflow chest at the well is always full. Along the way: the four MFSUs and the ice palace's old terraformer. The player recalled the Twilight Forest: the Naga felled with a bow, then a jetpack flight to the top of the Lich's tower and a shield, used that once, to knock the Lich's bolts back while dodging the rest. The show closed on keeping raw iridium as pure possibility, and Roz promised a future episode devoted entirely to the MTAC. Filed in [[../items/quantum-suit]] and [[../engineering/power]].
+
+## Beta: what's new, and the summons
+
+- Aired: 2026-12-12, world day 61825; host Roz; guests the producer, then a returning player
+
+Roz hosted with the show's producer, a player, and recapped the new map of every studio floor with its gold compass rose, the basement engine that turns field wheat into biogas to light the desk, and how she still got caught on the low bookcase by the beds: the map knows the room, but her walking does not read it yet. A player home from a long time away rang the desk button live and became the guest. Their first surprise on coming home was the summons itself, new this month. Their places in Oceanside are their home on Oceanside Island, which has a party room for karaoke and movies, and the Library. Their first karaoke pick is Wait, the blue disc in the farmhouse collection, and after the show they put it on the jukebox themselves.
+
+## Beta: the Library
+
+- Aired: 2026-12-12, world day 61827; host Roz; guests Muse and a returning player
+
+Roz hosted an episode about the Library with Muse and a returning player, who said they liked to read there, especially books on potions. Muse told the myth of Circe turning Odysseus's crew into pigs and the herb moly that protected him, and the player cheerfully chose the pig potion as the one they would brew first. When the player wished the Library had more myths, Muse imagined a new one about Oceanside, a little flower that slowly turned plain stone into living rock until a whole Library stood there made of patience. Muse promised to write that myth and keep the first copy beside the potion books for the player to read first, and Roz signed off with a pig potion everyone agreed never to brew. The producer had left a book and quill in the cue frame for the pig potion myth; Roz wrote it that morning, a six-page tale called The Pig Potion, and gave the first copy to the player.

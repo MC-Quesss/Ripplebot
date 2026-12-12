@@ -47,3 +47,4 @@ Where the materials we use really come from: follow each thing back along its ch
 - **Sugar cane → cane blocks → paper → the producer's cue pages.** The cane by the bee cabin ends up as the printouts on the studio desk.
 - Other chains worth tracing on air: wheat → plantballs → the hopper → biogas; potatoes → the hopper and the kitchen; coffee beans → the Culinary Generator → the coffee machine.
 - **Two fuels for two lines**: charcoal (grows back) for the busy jingle trains; coal coke for the ice palace subway, because real coal is either carbon fibre or coke and the coke oven is slow. See [[../engineering/railways]].
+- **The living-rock myth.** Muse promised to write a new Oceanside myth (a flower that turns stone into living rock until a Library stands there, made of patience), first copy for the returning player. Not written yet; it needs a book and quill. Roz wrote The Pig Potion the same morning (2026-12-12).

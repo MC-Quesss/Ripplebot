@@ -71,7 +71,7 @@ The show is how the journal grows deep. An episode can be about something small,
 - **Retold, never recorded.** No one is quoted, and nothing about anyone's life outside the game goes in.
 - **Checked or marked.** Numbers read in game (JEI, a tooltip) and Oracle answers count as checked. A guest's claim nobody checked goes in as a claim, or waits.
 - **The loop.** Guests answer from the journal (see *The show's memory*), so every page filed after a show makes the next guest wiser.
-- **Who does what.** The producer chooses what each episode is about, through the cue page. The frame on the back of the monitor is the notes frame: mostly the producer's notes and cues, sometimes a book and quill for the host to write in or hand to a guest. The ideas list is the producer's notebook; the host never pitches or picks the next episode. The filing itself is done at the helm after each show.
+- **Who does what.** The producer chooses what each episode is about, through the cue page. The frame on the back of the monitor is the notes frame: mostly the producer's notes and cues, sometimes a book and quill. A book and quill in the frame is always a request for a book (the host is the Oceanside Times best-selling author): the host says so, asks what it should be about ("surprise me" leaves it to her), writes and signs it, hands it to whoever asked, and reads it aloud when asked so everyone can follow along. The ideas list is the producer's notebook; the host never pitches or picks the next episode. The filing itself is done at the helm after each show.
 - **Titles.** Open with "This episode: …" so the archive takes the topic as its title.
 
 ## Everyone else
