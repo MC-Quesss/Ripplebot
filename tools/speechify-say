@@ -9,6 +9,8 @@
 //   ruby@+25%                       with an SSML pitch change
 //   cleon@+35%;pitch=1.05,speed=1.1 then a local pitch and speed change
 //                                   (needs ffmpeg; speed keeps the pitch)
+//   marcus@-8%;style=calm,rate=-10% a Speechify speaking style and an SSML
+//                                   rate change, rendered by Speechify
 //
 // Each distinct line is rendered once and kept as an MP3 in
 // tools/speechify/cache/, so a repeated line is played from disk and billed
@@ -46,17 +48,23 @@ function parseSpec (spec) {
   const [head, opts = ''] = spec.split(';')
   const [voiceId, ssmlPitch = ''] = head.split('@')
   const post = {}
+  let style = ''
+  let rate = ''
   for (const kv of opts.split(',').filter(Boolean)) {
-    const [k, v] = kv.split('=')
-    if (Number(v) > 0) post[k.trim()] = Number(v)
+    const [k, v = ''] = kv.split('=').map(x => x.trim())
+    if (k === 'style') style = v
+    else if (k === 'rate') rate = v
+    else if (Number(v) > 0) post[k] = Number(v)
   }
-  return { voiceId, ssmlPitch, pitch: post.pitch || 1, speed: post.speed || 1 }
+  return { voiceId, ssmlPitch, style, rate, pitch: post.pitch || 1, speed: post.speed || 1 }
 }
 
 const xmlEscape = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
 
-function ssml (text, pitch) {
-  const body = pitch ? `<prosody pitch="${xmlEscape(pitch)}">${xmlEscape(text)}</prosody>` : xmlEscape(text)
+function ssml (text, { ssmlPitch, rate, style }) {
+  const attrs = [ssmlPitch && `pitch="${xmlEscape(ssmlPitch)}"`, rate && `rate="${xmlEscape(rate)}"`].filter(Boolean).join(' ')
+  let body = attrs ? `<prosody ${attrs}>${xmlEscape(text)}</prosody>` : xmlEscape(text)
+  if (style) body = `<speechify:style emotion="${xmlEscape(style)}">${body}</speechify:style>`
   return `<speak><break time="${LEAD_IN_MS}ms"/>${body}</speak>`
 }
 
@@ -67,7 +75,7 @@ async function render (key, s, text, out) {
     const res = await fetch(API, {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ input: ssml(text, s.ssmlPitch), voice_id: s.voiceId, model: MODEL, output_format: `mp3_${RATE}_128`, options: { loudness_normalization: true } }),
+      body: JSON.stringify({ input: ssml(text, s), voice_id: s.voiceId, model: MODEL, output_format: `mp3_${RATE}_128`, options: { loudness_normalization: true } }),
       signal: controller.signal,
     })
     if (!res.ok) { process.stderr.write(`speechify ${res.status}\n`); return false }
@@ -107,7 +115,7 @@ async function main () {
   if (needsPost && !ffmpeg) return 4
 
   fs.mkdirSync(CACHE, { recursive: true })
-  const id = crypto.createHash('sha1').update([MODEL, s.voiceId, s.ssmlPitch, LEAD_IN_MS, text].join('\u0000')).digest('hex')
+  const id = crypto.createHash('sha1').update([MODEL, s.voiceId, s.ssmlPitch, ...(s.style || s.rate ? [s.style, s.rate] : []), LEAD_IN_MS, text].join('\u0000')).digest('hex')
   const raw = path.join(CACHE, `${id}.mp3`)
   const final = needsPost ? path.join(CACHE, `${id}-p${s.pitch}-s${s.speed}.mp3`) : raw
   if (!fs.existsSync(final)) {

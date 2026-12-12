@@ -8,13 +8,15 @@
       "piper:en_US-john-medium@0.93",
       "Eddy (English (US))"
     ],
-    "speed": 0.9
+    "speed": 0.9,
+    "speechify": "speechify:marcus@-8%;style=calm,rate=-10%",
+    "cloud": true
   },
   "Namamom": {
     "voice": [
       "piper:en_US-kristin-medium"
     ],
-    "speechify": "speechify:geffen_32",
+    "speechify": "speechify:geffen_32;style=calm",
     "cloud": true
   },
   "llewabeast": {
