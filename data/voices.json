@@ -10,9 +10,13 @@
     ],
     "speed": 0.9
   },
-  "Namamom": [
-    "piper:en_US-kristin-medium"
-  ],
+  "Namamom": {
+    "voice": [
+      "piper:en_US-kristin-medium"
+    ],
+    "speechify": "speechify:geffen_32",
+    "cloud": true
+  },
   "llewabeast": {
     "voice": [
       "Junior"

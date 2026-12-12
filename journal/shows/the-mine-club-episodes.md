@@ -138,3 +138,9 @@ Roz hosted a beta check-in with a player who produces the show and walked throug
 - Aired: 2026-12-12, world day 61705; host Roz; guests Muse and Private (the first show with two guests at once)
 
 Roz hosted Muse and Private together on what it means to live in Oceanside. Private spoke of minding the little things, the sheep and the potato patch, replanting with every harvest and keeping a reserve back as a promise to next year. Muse found belonging in leaving each row ready to grow again and warming by the Library fire. On neighbours, the host took back a slip of her own on air: a good neighbour in Oceanside is one you can count on, not one who jumps to orders. The guests agreed that a lost game never spoils a good day, and for a newcomer's first day they offered this: it's alright to be nervous, tend a little each day, mind your footing and forgive yourself when you slip.
+
+## Beta: What makes a voice worth hearing
+
+- Aired: 2026-12-12, world day 61707; host Roz; a player guest, in the studio
+
+Roz asked a guest from the household what they listen for in a voice. Clear words that flow smoothly came first. Roz told how the narrator keeps a list of hard words and how to say them, then corrected herself on air: a new word on the list is only heard once the narrator starts up again. The guest described the voice they would want for themselves: an adult woman's voice, an alto, American, neither too high nor too low. The voice the narrator uses for them now did not fit, so Roz offered three from the Speechify list (Erin, Sloane and Victoria). Erin was played first; the guest went to bed before the others, so Sloane and Victoria wait for another episode.

@@ -74,18 +74,27 @@ hardcode a slot index for a vanilla item.
 ### Music records — the one vanilla exception (user, 2026-07-02; per-disc slots 2026-07-03)
 
 Records (`record_*`) are vanilla but **each disc has its own assigned slot** in the
-home block (columns 4–5 of each row — the user shifted every disc one column right
-on 2026-08-01; original 2026-07-03 layout was columns 3–4). Mirrors
+home block: columns 4–6 of the three rows (slots 3–5, 12–14, 21–23). Mirrors
 `RECORD_HOME_SLOTS` in `bot.js`:
 
 | Slot | Record | Color |
 |---|---|---|
-| 4 | Cat | green |
-| 5 | Mellohi | magenta |
+| 3 | Carol of the Bells | festive green |
+| 4 | I Will Follow You into the Dark (Chirp) | red |
+| 5 | Far | lime |
+| 12 | White Christmas | festive red |
 | 13 | Blocks | orange |
-| 14 | Wait | blue |
-| 22 | Mall | purple |
-| 23 | Chirp | red |
+| 14 | Cat | green |
+| 21 | War Pigs (Stal) | black |
+| 22 | Tezeta (Mall) | purple |
+| 23 | Harvest Moon (Strad) | white |
+
+## Update — 2026-12-12
+
+Table brought up to date from a live read of the chest. War Pigs was given its
+permanent home, slot 21 (where it already sat), completing the 3×3 disc block
+(Quesss). Three other modded items (types 11992, 11995, 11997) sit in slots 7, 8
+and 17 without assigned homes.
 
 Layout reshuffled 2026-08-08 after a mystery visitor took Far (and other items).
 Blocks replaces Far in the collection. Live-verified via screenshot + API read.

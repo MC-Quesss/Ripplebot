@@ -1033,8 +1033,17 @@ async function gangplankCross (toBoat) {
 const gangplankBoard = () => gangplankCross(true)
 const gangplankLeave = () => gangplankCross(false)
 
+// The sheep pen's floor, by block: rows z 575-577 from x -281 to -274,
+// except the first row, which stops at x -276 where the fence turns in.
+// The fence runs along x -282, z 574 (door at x -278) and z 578; a dirt
+// bank closes the east side at x -273.
+const PEN_INTERIOR = { xMin: -281, xMax: -274, zMin: 575, zMax: 577 }
+function penInteriorBlock (bx, bz) {
+  if (bx < PEN_INTERIOR.xMin || bx > PEN_INTERIOR.xMax || bz < PEN_INTERIOR.zMin || bz > PEN_INTERIOR.zMax) return false
+  return !(bz === PEN_INTERIOR.zMin && bx >= -275)
+}
 function penContainsXZ (x, z) {
-  return x >= -282 && x <= -274 && z >= 575 && z <= 578
+  return penInteriorBlock(Math.floor(x), Math.floor(z))
 }
 function inPen () {
   const p = bot.entity?.position
@@ -1064,10 +1073,10 @@ async function tryAutoSleep () {
   // and the 10-round cap, so sleep resumes minutes later at worst.
   if (rpsCurrentRival) return
   if (!isBedtime()) return
-  // A show on air finishes first, host and guests alike: bedtime waits for
-  // the wrap and the closing jingle (capped), then the next tick takes the
-  // bot to bed.
-  if (botcastLive() || closingJinglePending()) {
+  // A show this bot is on (as host or guest) finishes first: bedtime waits
+  // for the wrap and the closing jingle (capped), then the next tick takes
+  // the bot to bed. Bots only listening go to bed as usual.
+  if ((botcastLive() && onTheShow(botcast)) || (closingJinglePending() && botcastWrappedWasMine)) {
     if (!botcastSleepHeldLogged) { botcastSleepHeldLogged = true; logEvent('auto-sleep', 'holding bedtime: the show is on air or its closing jingle is still to come') }
     return
   }
@@ -6935,11 +6944,12 @@ function heathRecordContainer (target, win, label = null) {
   })
 }
 // The sheep in the pen, counted from the creatures the server sends. It sends
-// only those within its tracking range (about 48 blocks), so the count is
-// taken only from within SHEEP_COUNT_RANGE of the pen; farther off, the
+// only those within its tracking range, and from twenty blocks out the list
+// can still be short, so the count is taken only from within
+// SHEEP_COUNT_RANGE of the pen (the farmhouse is in range); farther off, the
 // ledger keeps the last count and its age.
 const SHEEP_PEN_CENTER = { x: -278, y: 64, z: 576.5 }
-const SHEEP_COUNT_RANGE = 40
+const SHEEP_COUNT_RANGE = 16
 function countPenSheep () {
   const p = bot.entity?.position
   if (!p || Math.hypot(p.x - SHEEP_PEN_CENTER.x, p.z - SHEEP_PEN_CENTER.z) > SHEEP_COUNT_RANGE) return null
@@ -6958,6 +6968,8 @@ function countPenSheep () {
   })
   return { inPen: inPenCount, nearby }
 }
+// Also counted on every reply, through the voice context, so a question
+// right after a restart still gets a count.
 setInterval(() => { try { countPenSheep() } catch (e) { logEvent('heath', `sheep count failed: ${e.message}`) } }, 30_000)
 function heathValid (entry, now = Date.now()) {
   return now - entry.seenAtMs <= (HEATH_VALID_MS[entry.kind] ?? 0)
@@ -7021,6 +7033,8 @@ function buildExpressiveContext (situation) {
   const farFromHome = !atCabin && distanceFromHome() > HOME_RADIUS
   parts.push(`It is ${describeTimeOfDay()}${bot.isRaining ? ' and raining' : ''}. You are ${describeWhereabouts()}.`)
   if (indoorsAnywhere()) parts.push('You are indoors. From here you cannot see outside: not the fields, the animals, the sky, or the light. Do not describe how anything outside looks right now.')
+  // A sheep count fresh for the reply, when the pen is in range.
+  try { countPenSheep() } catch {}
   parts.push(describeHeath())
   if (farFromHome) parts.push('You are too far from the farm to see it. You CANNOT see the wheat field, the sheep pen, the farmhouse, the jukebox, or any of the farm surroundings. You know the farm from memory and agricultural instinct — you may sense that crops might need tending based on experience — but you cannot see or directly observe anything at the farm from here.')
   // Where things are, from where she stands. She has been to every one of
@@ -13064,13 +13078,14 @@ async function _runShearSheep () {
   // Sweep pen floor to pick up wool drops.
   logEvent('shear', `sheared ${sheared}, sweeping pen`)
   await clearHand()
-  const PEN_X_MIN = -281, PEN_X_MAX = -275, PEN_Z_MIN = 575, PEN_Z_MAX = 578
-  for (let z = PEN_Z_MIN; z <= PEN_Z_MAX; z++) {
+  const { xMin, xMax, zMin, zMax } = PEN_INTERIOR
+  for (let z = zMin; z <= zMax; z++) {
     const eastToWest = z % 2 === 1
-    const startX = eastToWest ? PEN_X_MAX : PEN_X_MIN
-    const endX = eastToWest ? PEN_X_MIN : PEN_X_MAX
+    const startX = eastToWest ? xMax : xMin
+    const endX = eastToWest ? xMin : xMax
     const step = eastToWest ? -1 : 1
     for (let x = startX; eastToWest ? x >= endX : x <= endX; x += step) {
+      if (!penInteriorBlock(x, z)) continue
       try {
         await pathTo({ x, y: 64, z }, 0, 3000)
       } catch (_) {}
@@ -13988,9 +14003,9 @@ async function runStashAll () {
 
 // ── Jukebox ─────────────────────────────────────────────────────────────────
 const JUKEBOX = { x: -274, y: 64, z: 565 }
-// Each record's assigned home slot in the kitchen chest — columns 4–5 of each
-// row. A returning disc goes back to ITS slot, not just any
-// home slot. Records are NOT junk.
+// Each record's assigned home slot in the kitchen chest: columns 4-6 of the
+// three rows (slots 3-5, 12-14, 21-23). A returning disc goes back to ITS
+// slot, not just any home slot. Records are NOT junk.
 const RECORD_HOME_SLOTS = {
   botania_gaia2:  3,
   record_chirp:   4,
@@ -13998,6 +14013,7 @@ const RECORD_HOME_SLOTS = {
   botania_gaia1:  12,
   record_blocks:  13,
   record_cat:     14,
+  record_stal:    21,
   record_mall:    22,
   record_strad:   23,
 }
@@ -15435,11 +15451,10 @@ const CHAT_HANDLERS = [
       abortGen++
       followTarget = null; followEntity = null; followChainPos = 0
       sustainPause('walk_route')
-      say(road.name === 'farm_to_library'
-        ? `On my way home from the Library — ${away.toFixed(0)} blocks, round the west side and down the long grass.`
-        : road.name === 'farm_to_office'
-          ? `On my way home from the studio — down the elevator, out the front door and down the rise, ${away.toFixed(0)} blocks.`
-          : `On my way home — ${away.toFixed(0)} blocks, over the roof and down to the field.`)
+      // Where from, never the route: the way home is not read out.
+      say(road.name === 'farm_to_library' ? 'On my way home from the Library.'
+        : road.name === 'farm_to_office' ? 'On my way home from the studio.'
+          : 'On my way home.')
       runChatWalk(road.name, { reverse: true, fromNearest: true }, 'on the way home')
         .then((r) => { if (r.ok) say(road.name === 'farm_to_igloo' ? 'Home again, standing in the wheat field.' : 'Home again, at the edge of the wheat field.') })
         .catch(e => logEvent('route', `chat walk home failed: ${e.message}`))
@@ -18139,8 +18154,11 @@ function openShow (host, message) {
 }
 // resume: false when the guest still has a walk home ahead; the walk resumes
 // fire duty when it ends.
+// Is this bot on the show, as its host or a guest?
+const onTheShow = (show) => !!show && (show.me || isSameBot(show.host, bot.username) || isSameBot(show.host, NICKNAME))
 // The show ends with its closing jingle, which comes a little after the wrap.
 let botcastWrappedAt = 0
+let botcastWrappedWasMine = false // this bot was on the show that last wrapped
 const CLOSING_JINGLE_WAIT_MS = 90_000
 // Has a desk jingle (of one button, or either) been heard since time t?
 const jingleSince = (t, which = null) => !!jingleHeard.last && jingleHeard.last.at > t && (!which || jingleHeard.last.which === which)
@@ -18155,11 +18173,12 @@ function endBotcast (why, { resume = true } = {}) {
   studioCuePage = null // its topic was this show's; the next needs a fresh note
   logEvent('botcast', `off air (${why})${wasGuest ? ` after ${botcast.turns} guest turns` : ''}`)
   botcastWrappedAt = Date.now()
+  botcastWrappedWasMine = onTheShow(botcast)
   const show = botcast
   {
     const about = show.hostTopic ? `, about "${show.hostTopic}"` : ''
     if (show.me) noteMoment(`was the guest on The Mine Club with ${show.host}${about}`)
-    else if (isSameBot(show.host, bot.username) || isSameBot(show.host, NICKNAME)) noteMoment(`hosted The Mine Club${about}`)
+    else if (onTheShow(show)) noteMoment(`hosted The Mine Club${about}`)
   }
   botcast = null
   studioSession = null
@@ -19216,7 +19235,8 @@ async function runWalkRoute (routeName, { reverse = false, maxLegs = 0, fromNear
       logEvent('route', 'inside the house — running the exit procedure first')
       if (bot.isSleeping) { try { bot.wake() } catch (e) { /* already awake */ } }
       try {
-        await runGoOutside('route walk', { skipTimeCheck: true })
+        // The walk has already said where it is going: out of the door quietly.
+        await runGoOutside('route walk', { skipTimeCheck: true, quiet: true })
       } catch (e) {
         logEvent('route', `couldn't get outside: ${e.message}`)
         return { ok: false, error: `couldn't get outside: ${e.message}`, results }
