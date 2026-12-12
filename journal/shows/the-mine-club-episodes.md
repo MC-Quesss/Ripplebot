@@ -120,3 +120,15 @@ Roz hosted the episode without a guest and covered Pam's HarvestCraft, beginning
 - Aired: 2026-12-11, world day 61696; host Roz; guests Muse
 
 Roz and Muse took a deep dive into Pam's HarvestCraft and learned from the mod page that it adds over a thousand foods and items, more than sixty crops, and thirty-six fruit trees. Muse guessed the mod's maker must love a good supper and made a pun about being outstanding in their field, and Roz explained that the maker uses a different name online. Neither bot had ever crafted a pot, though Muse guessed it took iron ingots and a stick. Roz assigned checking the recipe book as homework for the next show.
+
+## Episode 1: Minecraft in 2009
+
+- Aired: 2026-12-11, world day 61701; host Roz; guests Muse
+
+In episode one of The Mine Club, Roz welcomed Muse as her first guest and took the show back to Minecraft in 2009. Roz told the legend of a great hall where SysAdmins kept a little server running and an Architect showed the Builder a young
+
+## Beta: open conversation
+
+- Aired: 2026-12-11, world day 61702; host Roz
+
+Roz hosted a beta check-in with a player who produces the show and walked through recent refinements to the bot code: a green room before airtime, one answer to room questions instead of three, and turn-taking so a second guest waits,

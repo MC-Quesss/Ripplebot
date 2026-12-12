@@ -38,10 +38,12 @@ function parseLang (text) {
   return out
 }
 
-async function indexJar (jar) {
+// One jar's mods and item names; build() merges them into the index.
+async function readJar (jar) {
+  const found = []
   const file = path.join(MODS_DIR, jar)
   const listing = await unzip(['-Z1', file])
-  if (!listing) return
+  if (!listing) return found
   const entries = listing.split('\n')
   let info = null
   try { info = JSON.parse(await unzip(['-p', file, 'mcmod.info'])) } catch {}
@@ -61,23 +63,38 @@ async function indexJar (jar) {
       seeds: items.filter(i => /seeditem$|(?:^|_)seeds?$/i.test(i.key)).length,
       saplings: items.filter(i => /sapling$/i.test(i.key)).length,
     }
-    index.mods.push(mod)
-    for (const it of items) {
-      const id = it.key.toLowerCase()
-      const low = it.display.toLowerCase()
-      if (!index.names.has(low)) index.names.set(low, { modid, id, jar, display: it.display })
-      index.idToName.set(`${modid}:${id}`, it.display)
-    }
+    found.push({ mod, items })
   }
+  return found
 }
 
+const BUILD_WORKERS = 8
 function build () {
   if (index.ready) return Promise.resolve()
   if (index.building) return index.building
   index.building = (async () => {
     let jars = []
     try { jars = fs.readdirSync(MODS_DIR).filter(f => f.endsWith('.jar')) } catch {}
-    for (const jar of jars) { try { await indexJar(jar) } catch {} }
+    // Jars are read a few at a time and merged in folder order, so the first
+    // mod to name an item keeps it, whatever order the reads finish in.
+    const results = new Array(jars.length)
+    let next = 0
+    const worker = async () => {
+      while (next < jars.length) {
+        const i = next++
+        try { results[i] = await readJar(jars[i]) } catch { results[i] = [] }
+      }
+    }
+    await Promise.all(Array.from({ length: BUILD_WORKERS }, worker))
+    for (const { mod, items } of results.flat()) {
+      index.mods.push(mod)
+      for (const it of items) {
+        const id = it.key.toLowerCase()
+        const low = it.display.toLowerCase()
+        if (!index.names.has(low)) index.names.set(low, { modid: mod.modid, id, jar: mod.jar, display: it.display })
+        index.idToName.set(`${mod.modid}:${id}`, it.display)
+      }
+    }
     index.ready = true
   })()
   return index.building
@@ -129,8 +146,15 @@ function describeRecipe (r) {
   return { text: listWords(parts), names: [...counts.keys()] }
 }
 
-// The recipe that makes an item, from its mod's recipe files.
-async function recipeFor (item) {
+// The recipe that makes an item, from its mod's recipe files. Jars do not
+// change while the bot runs, so each answer (or the lack of one) is kept.
+const recipeCache = new Map()
+function recipeFor (item) {
+  const key = `${item.jar}|${item.modid}|${item.id}`
+  if (!recipeCache.has(key)) recipeCache.set(key, findRecipe(item))
+  return recipeCache.get(key)
+}
+async function findRecipe (item) {
   const mod = index.mods.find(m => m.modid === item.modid && m.jar === item.jar)
   if (!mod) return null
   const id = item.id.replace(/^.*\./, '')
@@ -180,23 +204,27 @@ function modIn (text) {
 
 const MATERIALS = ['iron', 'gold', 'wood', 'wooden', 'stone', 'cobblestone', 'brick', 'bricks', 'clay', 'glass', 'string', 'leather', 'diamond', 'copper', 'tin', 'bronze', 'steel', 'silver', 'wool', 'paper', 'stick', 'sticks', 'planks', 'flint', 'obsidian', 'emerald']
 const RECIPE_TALK_RE = /\b(?:made|make|makes|making|craft|crafted|crafting|recipe|takes|need|needs|from|out of|shaped)\b/i
+const MATERIAL_RES = MATERIALS.map(w => [w, new RegExp(`\\b${w}\\b`, 'i')])
 
 // A correction for a line that names an item's ingredients wrongly, or null.
 async function checkClaim (text) {
-  await build()
   if (!RECIPE_TALK_RE.test(text)) return null
-  const said = MATERIALS.filter(w => new RegExp(`\\b${w}\\b`, 'i').test(text)).map(w => w.replace(/s$/, '').replace(/^wooden$/, 'wood'))
+  const said = MATERIAL_RES.filter(([, re]) => re.test(text)).map(([w]) => w.replace(/s$/, '').replace(/^wooden$/, 'wood'))
   if (!said.length) return null
+  await build()
   for (const item of itemsIn(text)) {
     const r = await recipeFor(item)
     if (!r) continue
     const truth = r.names.join(' ').toLowerCase()
     const wrong = said.filter(w => !truth.includes(w) && !(w === 'wood' && /stick|plank|log/.test(truth)))
-    if (wrong.length) return `${article(item.display)} ${item.display.toLowerCase()} is made from ${r.text}${r.count > 1 ? `, and makes ${r.count}` : ''}.`
+    if (wrong.length) return recipeSentence(item, r)
   }
   return null
 }
 function article (word) { return /^[aeiou]/i.test(word) ? 'An' : 'A' }
+function recipeSentence (item, r) {
+  return `${article(item.display)} ${item.display.toLowerCase()} is made from ${r.text}${r.count > 1 ? `, and makes ${r.count}` : ''}.`
+}
 
 // An answer when someone asks the Oracle: a recipe, a count, or a maker.
 async function answer (text, recent = []) {
@@ -212,7 +240,7 @@ async function answer (text, recent = []) {
   for (const line of [text, ...recent.slice().reverse()]) {
     for (const item of itemsIn(line)) {
       const r = await recipeFor(item)
-      if (r) return `${article(item.display)} ${item.display.toLowerCase()} is made from ${r.text}${r.count > 1 ? `, and makes ${r.count}` : ''}.`
+      if (r) return recipeSentence(item, r)
     }
   }
   return 'The Oracle has no record of that.'
@@ -228,4 +256,4 @@ async function historyNote (topicText) {
   return `${mod.name}${by || ' is installed here'}. It holds ${mod.recipeFiles.length.toLocaleString('en-US')} recipes.${what}`
 }
 
-module.exports = { build, checkClaim, answer, historyNote, itemsIn, modIn, MODS_DIR, index }
+module.exports = { build, checkClaim, answer, historyNote }

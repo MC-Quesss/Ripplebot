@@ -691,9 +691,10 @@ function narrate (name, text) {
   if (jingle === 'before') narr.queue.push({ jingle: true })
   // The Oracle: the show's host posts its footnotes as "Oracle: …". They are
   // read in the Oracle's own voice (data/voices.json "Oracle"), after a chime.
-  if (canHost(name) && ORACLE_LINE_RE.test(spoken)) {
-    const said = spoken.replace(ORACLE_LINE_RE, '').trim()
-    if (said) { narr.queue.push({ chime: true }); narr.queue.push({ name: 'Oracle', text: said, raw: said, cloud: true }) }
+  const oracleSaid = oracleWords(name, spoken)
+  if (oracleSaid) {
+    narr.queue.push({ chime: true })
+    narr.queue.push({ name: 'Oracle', text: oracleSaid, raw: oracleSaid, cloud: true })
   } else narr.queue.push({ name, text: spoken, raw: text, cloud: true })
   if (jingle === 'after') narr.queue.push({ jingle: true })
   // A backlog drops its oldest spoken lines, never a jingle.
@@ -709,7 +710,7 @@ function narrate (name, text) {
 // ripple plays it just before a show's opening line and just after its wrap,
 // with nothing extra said in chat. A line that hums the riff plays it too,
 // instead of being read out.
-const { botcastCue, canHost } = require('./botcast-cues')
+const { botcastCue, canHost, oracleWords } = require('./botcast-cues')
 const JINGLE_HUM_RE = /^[\u266A\u266B]\s*doo doo doo-doo doo/i
 const JINGLE_CLICKS = [6, 6, 4, 6, null, 1, null, 1, 6, 11, 10, 6] // null = a rest
 const JINGLE_BEAT_S = 0.27
@@ -726,8 +727,19 @@ function jingleAt (name, text) {
   if (show.onAir && cue === 'wrap') { show.onAir = false; return 'after' }
   return null
 }
+// Samples (-1..1) written as a 16-bit mono WAV file; returns the file.
+function writeWav (file, samples, rate) {
+  const data = Buffer.alloc(samples.length * 2)
+  samples.forEach((v, i) => data.writeInt16LE(Math.round(v * 32767), i * 2))
+  const head = Buffer.alloc(44)
+  head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVE', 8)
+  head.write('fmt ', 12); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22)
+  head.writeUInt32LE(rate, 24); head.writeUInt32LE(rate * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34)
+  head.write('data', 36); head.writeUInt32LE(data.length, 40)
+  fs.writeFileSync(file, Buffer.concat([head, data]))
+  return file
+}
 // The Oracle's chime: a soft two-note "ding dong", bell-like.
-const ORACLE_LINE_RE = /^oracle:\s*/i
 const CHIME_WAV = path.join(require('os').tmpdir(), 'ripple-oracle-chime-1.wav')
 function chimeWav () {
   if (fs.existsSync(CHIME_WAV)) return CHIME_WAV
@@ -742,15 +754,7 @@ function chimeWav () {
     }
   }
   for (let i = 0; i < Math.round(rate * 0.3); i++) samples.push(0)
-  const data = Buffer.alloc(samples.length * 2)
-  samples.forEach((v, i) => data.writeInt16LE(Math.round(v * 32767), i * 2))
-  const head = Buffer.alloc(44)
-  head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVE', 8)
-  head.write('fmt ', 12); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22)
-  head.writeUInt32LE(rate, 24); head.writeUInt32LE(rate * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34)
-  head.write('data', 36); head.writeUInt32LE(data.length, 40)
-  fs.writeFileSync(CHIME_WAV, Buffer.concat([head, data]))
-  return CHIME_WAV
+  return writeWav(CHIME_WAV, samples, rate)
 }
 function jingleWav () {
   if (fs.existsSync(JINGLE_WAV)) return JINGLE_WAV
@@ -767,15 +771,7 @@ function jingleWav () {
     }
     rest(gap)
   }
-  const data = Buffer.alloc(samples.length * 2)
-  samples.forEach((v, i) => data.writeInt16LE(Math.round(v * 32767), i * 2))
-  const head = Buffer.alloc(44)
-  head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVE', 8)
-  head.write('fmt ', 12); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22)
-  head.writeUInt32LE(rate, 24); head.writeUInt32LE(rate * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34)
-  head.write('data', 36); head.writeUInt32LE(data.length, 40)
-  fs.writeFileSync(JINGLE_WAV, Buffer.concat([head, data]))
-  return JINGLE_WAV
+  return writeWav(JINGLE_WAV, samples, rate)
 }
 
 // Starts the cloud render of the next few queued lines while the current one
@@ -813,17 +809,11 @@ function narrateNext () {
   if (narr.proc || !narr.on || !narr.queue.length) return
   const item = narr.queue.shift()
   const { name, text, raw } = item
-  if (item.chime) {
+  // A chime or a jingle is played, not spoken.
+  const sound = item.chime ? chimeWav : (item.jingle || JINGLE_HUM_RE.test(String(raw || text))) ? jingleWav : null
+  if (sound) {
     narr.lastSpeaker = null
-    try { narr.proc = spawn('afplay', [chimeWav()], { stdio: 'ignore' }) } catch { narr.proc = null; return narrateNext() }
-    const done = () => { narr.proc = null; narrateNext() }
-    narr.proc.on('exit', done)
-    narr.proc.on('error', done)
-    return
-  }
-  if (item.jingle || JINGLE_HUM_RE.test(String(raw || text))) {
-    narr.lastSpeaker = null
-    try { narr.proc = spawn('afplay', [jingleWav()], { stdio: 'ignore' }) } catch { narr.proc = null; return narrateNext() }
+    try { narr.proc = spawn('afplay', [sound()], { stdio: 'ignore' }) } catch { narr.proc = null; return narrateNext() }
     const done = () => { narr.proc = null; narrateNext() }
     narr.proc.on('exit', done)
     narr.proc.on('error', done)

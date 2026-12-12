@@ -33,11 +33,17 @@ function looksLikeBot (username) {
   return /bot\d*$/i.test(u) || CREW_NAMES.has(u.toLowerCase())
 }
 
+// The crew named in a line, whole words, lowercase: one pattern per name,
+// built once (the crew is read from personas/ when this module loads).
+const CREW_NAME_RES = [...CREW_NAMES].map(n => [n, new RegExp(`\\b${n.replace(/[^a-z0-9]/g, '')}\\b`, 'i')])
+function crewNamesIn (message) {
+  const text = String(message)
+  return CREW_NAME_RES.filter(([, re]) => re.test(text)).map(([n]) => n)
+}
 // An invite counts only when it names one of the crew: talk about the show in
 // general never puts it on air.
 function inviteNamesBot (message) {
-  const low = String(message).toLowerCase()
-  return [...CREW_NAMES].some(n => new RegExp(`\\b${n.replace(/[^a-z0-9]/g, '')}\\b`).test(low))
+  return crewNamesIn(message).length > 0
 }
 // The cue a line carries, if any: wrap, book (an invite for later), invite, open.
 function botcastCue (message) {
@@ -50,4 +56,12 @@ function canHost (username) {
   return !looksLikeBot(username) || String(username).toLowerCase() === STUDIO_HOST
 }
 
-module.exports = { STUDIO_HOST, BOTCAST_RE, CREW_NAMES, looksLikeBot, inviteNamesBot, botcastCue, canHost }
+// The Oracle speaks through the studio host's bot, as "Oracle: …". The words
+// after the label when the host posted the line; null for anyone else's.
+const ORACLE_LINE_RE = /^oracle:\s*/i
+function oracleWords (username, text) {
+  if (String(username).toLowerCase() !== STUDIO_HOST || !ORACLE_LINE_RE.test(text)) return null
+  return String(text).replace(ORACLE_LINE_RE, '').trim() || null
+}
+
+module.exports = { STUDIO_HOST, BOTCAST_RE, CREW_NAMES, looksLikeBot, crewNamesIn, inviteNamesBot, botcastCue, canHost, ORACLE_LINE_RE, oracleWords }

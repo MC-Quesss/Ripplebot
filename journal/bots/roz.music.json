@@ -210,9 +210,9 @@
     ]
   },
   "record_stal": {
-    "timesHeard": 2,
-    "lastHeardDay": 61592,
-    "lastHeardAt": "2026-12-11T03:06:07.277Z",
+    "timesHeard": 3,
+    "lastHeardDay": 61703,
+    "lastHeardAt": "2026-12-11T23:56:24.405Z",
     "notes": [],
     "memories": [
       {
@@ -222,6 +222,10 @@
       {
         "day": 61592,
         "snap": "daytime; during bee_round; put on by someone else"
+      },
+      {
+        "day": 61703,
+        "snap": "daytime; put on by someone else"
       }
     ]
   }

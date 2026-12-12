@@ -4,6 +4,7 @@ const net = require('net')
 const path = require('path')
 const readline = require('readline')
 const mineflayer = require('mineflayer')
+const prismarineNbt = require('prismarine-nbt')
 const mc = require('minecraft-protocol')
 const { forgeHandshake } = require('minecraft-protocol-forge')
 const { pathfinder, Movements, goals } = require('mineflayer-pathfinder')
@@ -1755,7 +1756,7 @@ function clearControlStates () {
 }
 
 const claude = require('./claude')
-const { CREW_NAMES: KNOWN_BOT_NAMES, looksLikeBot } = require('./botcast-cues')
+const { CREW_NAMES: KNOWN_BOT_NAMES, looksLikeBot, crewNamesIn } = require('./botcast-cues')
 claude.init({ logFn: logEvent })
 
 // Brain mode — how chat understanding and the bot's voice are produced:
@@ -2493,6 +2494,18 @@ class AbortError extends Error {
   constructor () { super('aborted'); this.name = 'AbortError' }
 }
 function checkAbort (myGen) { if (abortGen !== myGen) throw new AbortError() }
+// A file read and parsed (parse(text)) once per change on disk: later calls
+// return the same value until the file's modification time moves. Throws
+// as fs and parse do.
+const fileCache = new Map() // file → { mtimeMs, parse, value }
+function readFileCached (file, parse = t => t) {
+  const { mtimeMs } = fs.statSync(file)
+  const hit = fileCache.get(file)
+  if (hit && hit.mtimeMs === mtimeMs && hit.parse === parse) return hit.value
+  const value = parse(fs.readFileSync(file, 'utf8'))
+  fileCache.set(file, { mtimeMs, parse, value })
+  return value
+}
 // For a .catch() on a walk that may fail without ending the job: a stop
 // (AbortError) still ends it.
 function rethrowAbort (e) { if (e instanceof AbortError) throw e; return false }
@@ -2732,7 +2745,7 @@ const TRASH_ITEMS = new Set(['poisonous_potato', 'rotten_flesh', 'gunpowder'])
 // spendPrintouts): pages are told apart by their text, so the set holds the
 // text of each spent page until the last copy has left the pack.
 const spentPrintouts = new Set()
-const isSpentPrintout = (it) => { const page = readPrintout(it); return !!page && spentPrintouts.has(printoutKey(page)) }
+const isSpentPrintout = (it) => { if (!spentPrintouts.size) return false; const page = readPrintout(it); return !!page && spentPrintouts.has(printoutKey(page)) }
 const isTrash = (it) => !!it && (TRASH_ITEMS.has(it.name) || isSpentPrintout(it))
 // Forestry drones report name 'unknown'; tell them by item type. Extra drones
 // are not trash: the bee keeper gathers them into one pack slot and drops the
@@ -5810,7 +5823,7 @@ async function runBeeCabinChores ({ force = false } = {}) {
 // The cabin chores remember the abortGen they started under: a stop or a
 // keeper stop between two walks ends the pass at its next step, not only a
 // walk already under way.
-function beeChoresGo () { if (beeChores.busy && abortGen !== beeChores.gen) throw new AbortError() }
+function beeChoresGo () { if (beeChores.busy) checkAbort(beeChores.gen) }
 function beeChoresStatus () {
   const { busy, ...rest } = beeChores
   return { busy, ...rest, birch: birchStatus(), patch: patchStatus(), cane: caneStatus(), pack: {
@@ -6670,8 +6683,8 @@ function expressiveGateOpen (kind) {
 let botcast = null
 const BOTCAST_IDLE_END_MS = 15 * 60_000
 let lastSaidAt = 0 // when this bot last spoke in chat
-function say (line, { onAir = false, exact = false } = {}) {
-  noteWheatPunHeard(line)
+// prefix: put on every message of a long line ("Oracle: "), not only the first.
+function say (line, { onAir = false, exact = false, prefix = '' } = {}) {
   // exact: a line someone asked for word for word keeps its full length,
   // songs included (the song cap is for the bot's own songs).
   const clean = String(line ?? '').replace(/[\u0000-\u001f\u007f\u00a7]/g, ' ').replace(/\s+/g, ' ').trim()
@@ -6679,11 +6692,14 @@ function say (line, { onAir = false, exact = false } = {}) {
   if (!text) return false
   if (text.startsWith('/')) { logEvent('say', `refused a command-like line: ${text.slice(0, 60)}`); return false }
   if (!onAir && botcastHolds()) { logEvent('botcast', `held while on air: ${text.slice(0, 80)}`); return false }
-  bot.chat(text)
+  for (const part of splitChatLines(text, CHAT_MAX_CHARS - prefix.length)) bot.chat(prefix + part)
   lastSaidAt = Date.now()
-  botcastHearSelf(text)
+  botcastHearSelf(prefix + text)
   return true
 }
+// The server cuts a chat message at 256 characters, mid-word: a longer line
+// goes out as several messages, split between sentences where it can.
+const CHAT_MAX_CHARS = 250
 function sendCommand (command) { bot.chat(command) }
 
 // Speak one expressive line through the gate. Returns false (silently) if the
@@ -7719,14 +7735,8 @@ function pickWheatReadyLine () {
 const CHAT_CONVO_MS = 120_000
 const chatConvo = new Map() // speaker (lowercase) → { with, at }
 function crewNamedIn (message) {
-  const mine = new Set([NICKNAME, bot.username].filter(Boolean).map(n => n.toLowerCase()))
-  const named = []
-  for (const n of KNOWN_BOT_NAMES) {
-    const name = String(n).toLowerCase()
-    if (!name || mine.has(name)) continue
-    if (new RegExp(`\\b${name.replace(/[^a-z0-9]/g, '')}\\b`, 'i').test(message)) named.push(name)
-  }
-  return named
+  const mine = [NICKNAME, bot.username].filter(Boolean).map(n => n.toLowerCase())
+  return crewNamesIn(message).filter(n => !mine.includes(n))
 }
 function noteChatAddressee (username, message, fromBot) {
   if (fromBot) return
@@ -9074,6 +9084,10 @@ async function runHumanRpsMatch (player) {
 // harvests the coffee (no fire duty needed; played at `spots`). forFun and
 // stakes are both "casual": no potato backoff, no sustain requirement.
 async function runRpsMatch (rival, isChallenger, { forFun = false, stakes = null, spots = null } = {}) {
+  // Lines about the match itself (the shoot, a tie, a draw) are the
+  // challenger's to call, so the two bots never say them together; each
+  // bot's own reaction (the score it won, the result) stays its own.
+  const callShared = (line) => { if (isChallenger) say(line) }
   const casual = forFun || !!stakes
   // Each bot goes to a different spot so they face each other.
   // Compare real usernames so both bots agree on who goes where.
@@ -9196,14 +9210,14 @@ async function runRpsMatch (rival, isChallenger, { forFun = false, stakes = null
         if (!shootCalled && revealTick - now <= 40) {
           shootCalled = true
           sendEmote('point')
-          if (isChallenger) say('Shoot!')
+          callShared('Shoot!')
         }
         if (matchAborted) { rpsState = null; return failed(`aborted in round ${round}`) }
         await sleep(100)
       }
       if (!shootCalled) { // early break (nonsense tick) — still do the ceremony
         sendEmote('point')
-        if (isChallenger) say('Shoot!')
+        callShared('Shoot!')
       }
       sendCommand(`/me shoots ${RPS_NAMES[myThrow]} (.t${round})`)
       logEvent('rps', `round ${round}: threw ${RPS_NAMES[myThrow]} at tick ${Number(bot.time?.age ?? 0)}`)
@@ -9225,7 +9239,7 @@ async function runRpsMatch (rival, isChallenger, { forFun = false, stakes = null
       // One voice per round: the challenger calls a tie, the round's winner
       // calls the score, and the loser only shrugs.
       if (result === 'tie') {
-        if (isChallenger) say("It's a tie!")
+        callShared("It's a tie!")
         await sleep(1500)
         continue
       }
@@ -9309,7 +9323,7 @@ async function runRpsMatch (rival, isChallenger, { forFun = false, stakes = null
     // Never an alphabetical fallback: RPS is the one true potato tiebreak.
     rpsFailStreak = 0
     logEvent('rps', `10 rounds no winner (${myWins}-${rivalWins}) — calling it a wash`)
-    say(casual ? "We'll call that a draw!" : "We'll call that a wash — rematch in a bit!")
+    callShared(casual ? "We'll call that a draw!" : "We'll call that a wash — rematch in a bit!")
     if (!casual) rpsChallengerCooldownUntil = Date.now() + 30000 + Math.random() * 30000
     await sleep(2000)
     return casual ? 'draw' : null
@@ -12227,7 +12241,10 @@ async function runGoOutsideOnce (activity, { skipTimeCheck = false, quiet = fals
   }
   const act = activity || 'stuff'
   const itself = act === 'potatoes' || act === 'sheep' ? 'themselves' : 'itself'
-  if (!quiet && banalPlatitudesOk()) say(pickLine(withPersonaSlot(GO_OUTSIDE_LINES, 'goOutside'), { activity: act, itself }))
+  // Fields, flocks and fires are tended; a walk or a song only happens.
+  const tended = /wheat|potato|sheep|bee|hive|coffee|fire|hopper|field|garden|crop|farm|furnace|birch|tree/i.test(act)
+  const onItsOwn = tended ? `tend ${itself}` : `happen on ${itself === 'themselves' ? 'their' : 'its'} own`
+  if (!quiet && banalPlatitudesOk()) say(pickLine(withPersonaSlot(GO_OUTSIDE_LINES, 'goOutside'), { activity: act, itself, onItsOwn }))
   const startDeaths = deathCount
   // Suppress lookAt for the whole traversal — a background yaw change mid-walk
   // is what drove the bot east into the furnace on prior runs.
@@ -16743,6 +16760,8 @@ function isChatEcho (username, message) {
   return !!prev && prev.text === text && now - prev.at <= CHAT_ECHO_MS
 }
 bot.on('chat', (username, message) => {
+  // Every line said in game, this bot's own included, counts for the pun.
+  noteWheatPunHeard(message)
   // The server echoes our own chat under the display NICKNAME ("Muse"), not
   // the account name ("Musebot") — guard against both, or the bot hears
   // itself and replies to itself in a loop.
@@ -16755,7 +16774,7 @@ bot.on('chat', (username, message) => {
   // A keyboard that sends a line twice: the same words from the same person
   // within CHAT_ECHO_MS are one order, not two (two would start two walks
   // that cancel each other). The copy is logged and goes no further.
-  if (isChatEcho(username, message)) { logEvent('chat', `<${username}> ${message} (repeat ignored)`); return }
+  if (isChatEcho(username, message)) { logEvent('chat-repeat', `<${username}> ${message}`); return }
   // Another bot's voyage trace ("[voyage] leg 3/7 …") is for the humans
   // debugging it — never route it, answer it, or let it spend reply depth.
   // It still goes to bot.log, so a helm operator can follow another bot's voyage.
@@ -16771,7 +16790,6 @@ bot.on('chat', (username, message) => {
   rememberRecentChat(username, message)
   trackPlayerChat(username)
   const fromBot = looksLikeBot(username)
-  noteWheatPunHeard(message)
   if (fromBot) crewLineAt = Date.now()
   else humanLineAt.set(String(username).toLowerCase(), Date.now())
 
@@ -17451,18 +17469,11 @@ let officeSeat = 'host'
 // opening at x -301, z 485…487, railed, walls at x -307 and z 490. It is part
 // of floor three, so a walk out to it never leaves the studio by the elevator.
 function onStudioBalcony (p) { return p.x >= -307 && p.x < -301 && p.z >= 481 && p.z <= 490 && p.y >= 78.5 && p.y < 86 }
-function officeZone () {
-  const p = bot.entity?.position
-  if (p && onStudioBalcony(p)) return 'three'
-  if (!p || p.x < -301 || p.x > -286 || p.z < 476 || p.z > 493) return null
-  if (p.y >= 78.5 && p.y < 86) return 'three'
-  if (p.y >= 72.5 && p.y < 78.5) return 'two'
-  if (p.y >= 66 && p.y < 72 && p.z < 490) return 'lobby'
-  return null
-}
+function officeZone () { return officeZoneAt(bot.entity?.position) }
 let officeTraversalBusy = false
 function officeContainsXZ (x, z) { return x >= -301 && x <= -286 && z >= 476 && z <= 493 }
-// officeZone() for any point: 'three', 'two' (the kitchen), 'lobby' or null.
+// The studio floor a point is on: 'three' (the studio and its balcony),
+// 'two' (the kitchen), 'lobby', or null outside the building.
 function officeZoneAt (pt) {
   if (pt && onStudioBalcony(pt)) return 'three'
   if (!pt || !officeContainsXZ(pt.x, pt.z)) return null
@@ -17590,20 +17601,23 @@ function inOfficeElevator () {
   return !!p && p.x >= -292 && p.x <= -289.9 && p.z >= 478.9 && p.z <= 481.95
 }
 
-// Runs fn with the listed blocks given no collision on this client.
-async function withGhostBlocks (ghosts, fn) {
-  const keys = new Set(ghosts.map(g => `${Math.floor(g.x)},${Math.floor(g.y)},${Math.floor(g.z)}`))
+// Runs fn with the listed blocks given, on this client only, no collision
+// (ghosts) or a full-cube collision (solid).
+async function withCellCollision (cells, solid, fn) {
+  const keys = new Set(cells.map(c => `${Math.floor(c.x)},${Math.floor(c.y)},${Math.floor(c.z)}`))
   const orig = bot.world.getBlock.bind(bot.world)
   bot.world.getBlock = (pos) => {
     const b = orig(pos)
     if (b && keys.has(`${Math.floor(pos.x)},${Math.floor(pos.y)},${Math.floor(pos.z)}`)) {
-      b.boundingBox = 'empty'
-      b.shapes = []
+      b.boundingBox = solid ? 'block' : 'empty'
+      b.shapes = solid ? [[0, 0, 0, 1, 1, 1]] : []
     }
     return b
   }
   try { return await fn() } finally { bot.world.getBlock = orig }
 }
+const withGhostBlocks = (ghosts, fn) => withCellCollision(ghosts, false, fn)
+const withSolidBlocks = (cells, fn) => withCellCollision(cells, true, fn)
 // Walks through a doorway standing up: a crouching body (Private's pose) is
 // still a sneaking player to the server.
 async function ghostWalk (myGen, ghosts, yaw, axis, target, direction, maxMs = 4000) {
@@ -17669,14 +17683,18 @@ async function officeArrive (myGen) {
   officeTraversalBusy = true
   try { return await officeArriveSteps(myGen) } finally { officeTraversalBusy = false }
 }
-// From the kitchen on floor two up the elevator to floor three, out of the car.
-async function officeUpFromTwo (myGen) {
-  await officeEnterElevator(myGen, OFFICE.floorY.two)
-  await officeRideTo(myGen, 'three')
+// One elevator ride, out of the car at the other end: from a zone ('lobby',
+// 'two' or 'three'; from the studio, out of the chair first) to a floor
+// ('one', 'two' or 'three').
+async function officeRide (myGen, from, to) {
+  const floor = from === 'lobby' ? 'one' : from
+  if (floor === 'three') await officeLeaveDesk(myGen)
+  await officeEnterElevator(myGen, OFFICE.floorY[floor])
+  await officeRideTo(myGen, to)
   if (inOfficeElevator()) await officeLeaveElevator(myGen)
 }
 async function officeArriveSteps (myGen) {
-  if (officeZone() === 'two') await officeUpFromTwo(myGen)
+  if (officeZone() === 'two') await officeRide(myGen, 'two', 'three')
   if (officeZone() !== 'three') {
     if (officeZone() !== 'lobby') {
       await pathTo({ x: -293, y: 67, z: 496 }, 0, 15000)
@@ -17691,9 +17709,7 @@ async function officeArriveSteps (myGen) {
       if (officeZone() !== 'lobby') throw new Error(`not in the lobby (at ${posStr(bot.entity.position)})`)
       logEvent('office', `in the lobby at ${posStr(bot.entity.position)}`)
     }
-    await officeEnterElevator(myGen, OFFICE.floorY.one)
-    await officeRideTo(myGen, 'three')
-    await officeLeaveElevator(myGen)
+    await officeRide(myGen, 'lobby', 'three')
   }
   for (const wp of OFFICE.deskWalk) {
     await pathTo(wp, 0, 15000)
@@ -17748,24 +17764,48 @@ function describeCuePage (page) {
     .map(p => p.replace(/\s+/g, ' ').replace(/([^.!?])$/, '$1.'))
   return kept.length ? kept.join(' ') : 'It is blank.'
 }
-// The cue page is spoken of as a note from the show's producer.
-const PRODUCER_NOTE_LINES = ['A note from the producer.', 'A note from the producer, in hand.', 'Here is a note from the producer.', 'The producer has left a note.']
-const producerNoteLine = () => PRODUCER_NOTE_LINES[Math.floor(Math.random() * PRODUCER_NOTE_LINES.length)]
+// The cue page is spoken of as a note from the show's producer. The host
+// reads it silently: the topic comes out in the episode itself, so aloud the
+// host only acknowledges the note and, a little surprised, names the guest.
+const PRODUCER_NOTE_LINES = ['A note from the producer, got it.', 'A note from the producer. Got it.', 'The producer has left a note. Got it.']
+const GUEST_REVEAL_LINES = [g => `Oh! Today's guest is ${g}.`, g => `Oh, today's guest is ${g}!`, g => `Oh! It's ${g} today.`]
+const pickOne = list => list[Math.floor(Math.random() * list.length)]
+// The episode's topic, from the producer's note ("Let's talk about …").
+function cuePageTopic (page) {
+  if (!page) return null
+  const m = /let'?s talk about\s+(.+)/i.exec(describeCuePage(page))
+  return m ? m[1].replace(/[.\s]+$/, '').trim() || null : null
+}
+function producerNoteSpoken (page) {
+  const guest = /\bguest\s*:\s*([A-Za-z0-9_]+)/i.exec(page.lines.join(' '))?.[1]
+  return guest ? `${pickOne(PRODUCER_NOTE_LINES)} ${pickOne(GUEST_REVEAL_LINES)(guest)}` : pickOne(PRODUCER_NOTE_LINES)
+}
+const studioCueFrame = () => itemFramesNear(new Vec3(STUDIO_CUE_FRAME.x + 0.5, STUDIO_CUE_FRAME.y + 0.5, STUDIO_CUE_FRAME.z + 0.5), 1.5)[0]
+// The pack as slot:count pairs, and the first printout not in such a list.
+const packSnapshot = () => new Set(bot.inventory.items().map(i => `${i.slot}:${i.count}`))
+const newPrintoutSince = (before) => bot.inventory.items().filter(i => !before.has(`${i.slot}:${i.count}`)).map(readPrintout).find(Boolean) || null
+// A page tapped from the frame can reach the pack a few seconds late: wait
+// for it (up to CUE_PAGE_WAIT_MS) when the frame was tapped.
+const CUE_PAGE_WAIT_MS = 8000
+async function awaitCuePage (before) {
+  for (let t = 0; !studioCuePage && studioCuePageTapped && t < CUE_PAGE_WAIT_MS; t += 400) {
+    await sleep(400)
+    studioCuePage = newPrintoutSince(before)
+  }
+  return studioCuePage
+}
 async function officeCollectCuePage (myGen) {
-  const frame = itemFramesNear(new Vec3(STUDIO_CUE_FRAME.x + 0.5, STUDIO_CUE_FRAME.y + 0.5, STUDIO_CUE_FRAME.z + 0.5), 1.5)[0]
+  const frame = studioCueFrame()
   if (!frame) { logEvent('frame', 'cue page: no frame seen north of the monitor'); return }
   if (!frameItem(frame)) { logEvent('frame', 'cue page: the frame is empty'); return }
   try {
     await pathTo(STUDIO_CUE_SPOT, 0, 8000)
     checkAbort(myGen)
-    const before = new Set(bot.inventory.items().map(i => `${i.slot}:${i.count}`))
+    const before = packSnapshot()
     const r = await takeFromFrame(frame)
     studioCuePageTapped = true
     logEvent('frame', `cue page: ${r.ok ? 'collected' : `not collected (${r.error || 'nothing picked up'})`}`)
-    if (r.ok) {
-      const fresh = bot.inventory.items().filter(i => !before.has(`${i.slot}:${i.count}`)).map(readPrintout).find(Boolean)
-      studioCuePage = fresh || readPrintout(frame) || null
-    }
+    if (r.ok) studioCuePage = newPrintoutSince(before) || readPrintout(frame) || null
     // Back the way she came, to the east end of the desk: from the frame the
     // pathfinder heads west round the desk and wedges against it.
     await pathTo(OFFICE.deskWalk[0], 0, 8000)
@@ -17800,15 +17840,8 @@ async function officeLeave (myGen) {
 async function officeLeaveSteps (myGen) {
   const zone = officeZone()
   if (!zone) return
-  if (zone === 'three') {
-    await officeLeaveDesk(myGen)
-    await officeEnterElevator(myGen, OFFICE.floorY.three)
-    await officeRideTo(myGen, 'one')
-  } else if (zone === 'two') {
-    await officeEnterElevator(myGen, OFFICE.floorY.two)
-    await officeRideTo(myGen, 'one')
-  }
-  if (inOfficeElevator()) await officeLeaveElevator(myGen)
+  if (zone !== 'lobby') await officeRide(myGen, zone, 'one')
+  else if (inOfficeElevator()) await officeLeaveElevator(myGen)
   await pathTo(OFFICE.lobbyDoorSide, 0, 15000)
   checkAbort(myGen)
   await officeDoorAlign()
@@ -17831,21 +17864,6 @@ const STUDIO_FRIDGE_LANE = { z: 484.5, mouthX: -295.6, spotX: -297.7 }
 const STUDIO_FRIDGE_MARKERS = [{ x: -297, y: 73, z: 485 }, { x: -297, y: 73, z: 486 }]
 const STUDIO_ELEVATOR_FRONT_TWO = { x: -291, y: 73, z: 484 }
 const STUDIO_FRIDGE_TAKE = 32
-
-// Runs fn with the listed blocks given a full-cube collision on this client.
-async function withSolidBlocks (cells, fn) {
-  const keys = new Set(cells.map(c => `${Math.floor(c.x)},${Math.floor(c.y)},${Math.floor(c.z)}`))
-  const orig = bot.world.getBlock.bind(bot.world)
-  bot.world.getBlock = (pos) => {
-    const b = orig(pos)
-    if (b && keys.has(`${Math.floor(pos.x)},${Math.floor(pos.y)},${Math.floor(pos.z)}`)) {
-      b.boundingBox = 'block'
-      b.shapes = [[0, 0, 0, 1, 1, 1]]
-    }
-    return b
-  }
-  try { return await fn() } finally { bot.world.getBlock = orig }
-}
 
 // From the elevator front on floor two into the lane, in reach of the fridge.
 async function studioFridgeLaneIn (myGen) {
@@ -17911,15 +17929,8 @@ async function runStudioFridge ({ take = STUDIO_FRIDGE_TAKE, user = null } = {})
   const wasBusy = officeTraversalBusy
   officeTraversalBusy = true
   try {
-    if (start === 'three') {
-      await officeLeaveDesk(myGen)
-      await officeEnterElevator(myGen, OFFICE.floorY.three)
-      await officeRideTo(myGen, 'two')
-    } else if (start === 'lobby') {
-      await officeEnterElevator(myGen, OFFICE.floorY.one)
-      await officeRideTo(myGen, 'two')
-    }
-    if (inOfficeElevator()) await officeLeaveElevator(myGen)
+    if (start !== 'two') await officeRide(myGen, start, 'two')
+    else if (inOfficeElevator()) await officeLeaveElevator(myGen)
     if (officeZone() !== 'two') throw new Error(`not on floor two (at ${posStr(bot.entity.position)})`)
     await studioFridgeLaneIn(myGen)
     const r = await takeFromStudioFridge(take)
@@ -17930,13 +17941,7 @@ async function runStudioFridge ({ take = STUDIO_FRIDGE_TAKE, user = null } = {})
       logEvent('studio-fridge', r.error ? `nothing taken: ${r.error}` : 'the fridge has no food')
     }
     await studioFridgeLaneOut(myGen)
-    if (start === 'three') {
-      await officeUpFromTwo(myGen)
-    } else if (start === 'lobby') {
-      await officeEnterElevator(myGen, OFFICE.floorY.two)
-      await officeRideTo(myGen, 'one')
-      if (inOfficeElevator()) await officeLeaveElevator(myGen)
-    }
+    if (start !== 'two') await officeRide(myGen, 'two', start === 'lobby' ? 'one' : 'three')
     logEvent('studio-fridge', `back at ${posStr(bot.entity.position)} (${officeZone() || 'outside the studio'})`)
     if (!r.pulled) return { ok: false, error: r.error || 'the fridge has no food', seen: r.seen }
     return { ok: true, pulled: r.pulled, names: r.names, seen: r.seen, baked: countBakedPotatoes() }
@@ -17955,7 +17960,7 @@ async function officeSleep () {
   // The beds are one floor up from the kitchen: ride up first.
   if (officeZone() === 'two' && !officeTraversalBusy) {
     officeTraversalBusy = true
-    try { await officeUpFromTwo(abortGen) } catch (e) { logEvent('office', `could not ride up to the beds: ${e.message}`) } finally { officeTraversalBusy = false }
+    try { await officeRide(abortGen, 'two', 'three') } catch (e) { logEvent('office', `could not ride up to the beds: ${e.message}`) } finally { officeTraversalBusy = false }
   }
   if (officeZone() !== 'three') {
     const day = Math.floor((bot.time?.age ?? 0) / 24000)
@@ -18025,7 +18030,7 @@ async function officeVisitRefusal () {
 //    picks up again, and fire duty resumes.
 // Cue phrases (invite, open, wrap, book, topic, ask) live in botcast-cues.js,
 // shared with ripple.
-const { BOTCAST_RE, botcastCue, inviteNamesBot: botcastInviteNamesBot } = require('./botcast-cues')
+const { BOTCAST_RE, botcastCue, inviteNamesBot: botcastInviteNamesBot, ORACLE_LINE_RE } = require('./botcast-cues')
 const BOTCAST_BANK_FILE = path.join(__dirname, 'data', 'botcast.json')
 let botcastBank = { show: 'THE MINE CLUB', about: '', topics: [] }
 try { botcastBank = JSON.parse(fs.readFileSync(BOTCAST_BANK_FILE, 'utf8')) } catch (e) { console.error(`[botcast] could not read ${BOTCAST_BANK_FILE}: ${e.message}`) }
@@ -18057,7 +18062,7 @@ function openShow (host, message) {
   botcast = {
     host, me: false, seat: null, joinedFrom: null, arrivedAt: 0,
     startedAt: now, lastHostAt: now,
-    topicId: null, hostTopic: null, usedTopics: new Set(),
+    topicId: null, hostTopic: officeIsMine() ? cuePageTopic(studioCuePage) : null, usedTopics: new Set(),
     otherGuests: new Set(), turns: 0, pending: [], timer: null,
     episode: null, transcript: [],
   }
@@ -18073,15 +18078,17 @@ function openShow (host, message) {
 // The show ends with its closing jingle, which comes a little after the wrap.
 let botcastWrappedAt = 0
 const CLOSING_JINGLE_WAIT_MS = 90_000
+// Has a desk jingle (of one button, or either) been heard since time t?
+const jingleSince = (t, which = null) => !!jingleHeard.last && jingleHeard.last.at > t && (!which || jingleHeard.last.which === which)
 function closingJinglePending () {
   if (!botcastWrappedAt || Date.now() - botcastWrappedAt > CLOSING_JINGLE_WAIT_MS) return false
-  const j = jingleHeard.last
-  return !(j && j.which === 'west' && j.at > botcastWrappedAt)
+  return !jingleSince(botcastWrappedAt, 'west')
 }
 function endBotcast (why, { resume = true } = {}) {
   if (!botcast) return
   const wasGuest = botcast.me
   if (botcast.timer) clearTimeout(botcast.timer)
+  studioCuePage = null // its topic was this show's; the next needs a fresh note
   logEvent('botcast', `off air (${why})${wasGuest ? ` after ${botcast.turns} guest turns` : ''}`)
   botcastWrappedAt = Date.now()
   const show = botcast
@@ -18166,7 +18173,7 @@ function greenRoomHears (username, message) {
 // The "Running bits" section of the show's journal page: jokes the crew shares.
 function botcastRunningBits () {
   try {
-    const page = fs.readFileSync(path.join(__dirname, 'journal', 'shows', 'the-mine-club.md'), 'utf8')
+    const page = readFileCached(path.join(__dirname, 'journal', 'shows', 'the-mine-club.md'))
     const m = page.match(/^## Running bits\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/m)
     return m ? m[1].trim() : null
   } catch { return null }
@@ -18185,17 +18192,11 @@ async function greenRoomLine (b) {
     EXPRESSIVE_VOICE_RULE,
     'Answer what the host just said in one or two short sentences (at most about 200 characters), warm and playful, in your own voice. Do not start the show: never welcome the listeners, never name the show, never say you are on air. Do not sing or hum, not even a line: any song waits for the show. Invent no people, places or events. No lists, no stage directions.',
   ].filter(Boolean).join('\n\n')
-  const opts = { system: personaSpec.systemPrompt, exemplars: personaSpec.exemplars, context, maxChars: 220 }
-  let line = null
-  try {
-    line = (usesClaudeBrain() || localOff()) ? await claude.generateLine(opts) : await llm.generateLine(opts)
-  } catch (e) {
-    logEvent('botcast', `green room voice error: ${e.message}`)
-  }
-  if (!line || /^\s*PASS\b/i.test(line) || botcastBooking !== b || botcastLive()) return
+  const line = await showVoiceLine(context, 220, 'green room voice')
+  if (!line || botcastBooking !== b || botcastLive()) return
   // No singing before the show, and nothing over a jingle pressed meanwhile.
   if (/[♪♫]/.test(line)) { logEvent('botcast', `green room: held a song for the show: ${line}`); return }
-  if (jingleHeard.last && jingleHeard.last.at > heardAt) { logEvent('botcast', 'green room: the jingle started, reply dropped'); return }
+  if (jingleSince(heardAt)) { logEvent('botcast', 'green room: the jingle started, reply dropped'); return }
   if (!say(line)) return
   lastExpressiveAt = Date.now()
   b.banter.push(`<${NICKNAME || 'me'}> ${line}`)
@@ -18420,7 +18421,6 @@ function noteEpisodeNumber (message) {
 const oracle = require('./oracle')
 const ORACLE_GAP_MS = 45_000
 const ORACLE_ASK_RE = /oracle/i
-const ORACLE_LINE_RE = /^oracle:/i
 const oracleState = { lastAt: 0, segmentUsed: false, historyDone: false, busy: false }
 function oracleReset () { oracleState.segmentUsed = false; oracleState.historyDone = false }
 async function oracleSpeak (text, why) {
@@ -18429,7 +18429,7 @@ async function oracleSpeak (text, why) {
   if (!botcastLive()) return
   oracleState.lastAt = Date.now()
   logEvent('oracle', `${why}: ${text}`)
-  say(`Oracle: ${text}`, { onAir: true, exact: true })
+  say(text, { onAir: true, exact: true, prefix: 'Oracle: ' })
 }
 async function oracleHear (username, message) {
   if (!officeIsMine() || !botcastLive() || ORACLE_LINE_RE.test(message) || oracleState.busy) return
@@ -18448,7 +18448,8 @@ async function oracleSegmentMarker () {
   oracleState.segmentUsed = false
   if (!officeIsMine() || !botcastLive() || oracleState.historyDone) return
   oracleState.historyDone = true
-  const topic = [botcast?.hostTopic || '', ...(botcast?.transcript || []).slice(0, 6)].join(' ')
+  const topic = botcast?.hostTopic || ''
+  if (!topic) return
   try { await oracleSpeak(await oracle.historyNote(topic), 'history note') } catch (e) { logEvent('oracle', `history failed: ${e.message}`) }
 }
 
@@ -18562,34 +18563,26 @@ async function answerBooking (host) {
   const fallback = sustainState.active ? 'Delighted. I will call in from the field.'
     : already ? 'Delighted. I am already up here.'
       : (bot.time?.isDay && !isBedtime()) ? 'Delighted. On my way.' : 'Delighted. I will come up at first light.'
-  let line = null
-  try {
-    const opts = {
-      system: personaSpec.systemPrompt,
-      exemplars: personaSpec.exemplars,
-      context: `${host} has just asked you to be the guest on THE MINE CLUB, the botcast in the studio. Accept in one short, warm line in your own voice (like "Oh, delighted, see you in a bit"), and say that ${how}. Under 15 words.`,
-      maxChars: 120,
-    }
-    line = (usesClaudeBrain() || localOff()) ? await claude.generateLine(opts) : await llm.generateLine(opts)
-  } catch (e) { logEvent('botcast', `booking reply voice error: ${e.message}`) }
-  say(line && !/^\s*PASS\b/i.test(line) ? line : fallback)
+  const line = await showVoiceLine(`${host} has just asked you to be the guest on THE MINE CLUB, the botcast in the studio. Accept in one short, warm line in your own voice (like "Oh, delighted, see you in a bit"), and say that ${how}. Under 15 words.`, 120, 'booking reply voice')
+  say(line || fallback)
 }
 
+// One line in this bot's persona voice for the show, from whichever brain is
+// speaking (Claude, or the local model), or null on an error or a PASS.
+async function showVoiceLine (context, maxChars, what = 'voice') {
+  const opts = { system: personaSpec.systemPrompt, exemplars: personaSpec.exemplars, context, maxChars }
+  try {
+    const line = (usesClaudeBrain() || localOff()) ? await claude.generateLine(opts) : await llm.generateLine(opts)
+    return line && !/^\s*PASS\b/i.test(line) ? line : null
+  } catch (e) {
+    logEvent('botcast', `${what} error: ${e.message}`)
+    return null
+  }
+}
 async function botcastGuestLine (situation) {
   if (quietMode || !botcast?.me) return false
-  const opts = {
-    system: personaSpec.systemPrompt,
-    exemplars: personaSpec.exemplars,
-    context: onAirContext(situation),
-    maxChars: 240,
-  }
-  let line = null
-  try {
-    line = (usesClaudeBrain() || localOff()) ? await claude.generateLine(opts) : await llm.generateLine(opts)
-  } catch (e) {
-    logEvent('botcast', `voice error: ${e.message}`)
-  }
-  if (!line || /^\s*PASS\b/i.test(line) || !botcast?.me) return false
+  const line = await showVoiceLine(onAirContext(situation), 240)
+  if (!line || !botcast?.me) return false
   if (!say(line, { onAir: true })) return false
   lastExpressiveAt = Date.now()
   logEvent('botcast', `on air: ${line}`)
@@ -18605,7 +18598,7 @@ const SONGS_FILE = path.join(__dirname, 'data', 'songs.json')
 const ORDINALS = ['zeroth', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth']
 const SONG_LINE_CHARS = 180
 function loadSongs () {
-  try { return JSON.parse(fs.readFileSync(SONGS_FILE, 'utf8')).songs || [] } catch (e) { logEvent('songs', `could not read ${SONGS_FILE}: ${e.message}`); return [] }
+  try { return readFileCached(SONGS_FILE, JSON.parse).songs || [] } catch (e) { logEvent('songs', `could not read ${SONGS_FILE}: ${e.message}`); return [] }
 }
 // Verse n (1-based) of a song, as one string.
 function songVerse (song, n) {
@@ -18754,7 +18747,6 @@ async function goToStudioAsGuest () {
   }
 }
 
-const GUEST_LINGER_MAX_MS = 90_000
 const GUEST_LINGER_AFTER_JINGLE_MS = 12_000
 async function wrapGuestSpot () {
   const inStudio = officeZone() !== null // however the guest got there
@@ -18769,8 +18761,7 @@ async function wrapGuestSpot () {
   // The listeners hear the show a little behind the chat: the guest stays in
   // place until the host's closing jingle has played (heard as the west desk
   // button), then a beat more, so it does not walk off mid-narration.
-  const wrapAt = Date.now()
-  while (Date.now() - wrapAt < GUEST_LINGER_MAX_MS && !(jingleHeard.last && jingleHeard.last.at > wrapAt && jingleHeard.last.which === 'west')) await sleep(1000)
+  while (closingJinglePending()) await sleep(1000)
   await sleep(GUEST_LINGER_AFTER_JINGLE_MS)
   guestWalkHome()
 }
@@ -18881,8 +18872,12 @@ async function playJingle (which = 'west') {
 // the farm as well as from the desk. Who pressed it is a guess: the nearest
 // player within reach of the button, when that player is in view.
 const jingleHeard = { last: null, count: 0, selfPressAt: 0 }
+// Every block update in view passes through here, so the two buttons are
+// listed once. (Per-position listeners would be cheaper, but mineflayer drops
+// them whenever the world switches, and these must survive a respawn.)
+const JINGLE_SPOTS = Object.entries(BOTCAST_JINGLES)
 function jingleWhichAt (pos) {
-  for (const [which, p] of Object.entries(BOTCAST_JINGLES)) {
+  for (const [which, p] of JINGLE_SPOTS) {
     if (pos.x === p.x && pos.y === p.y && pos.z === p.z) return which
   }
   return null
@@ -18927,13 +18922,13 @@ const STUDIO_SIGNAL_LINES = {
   arrived: ['At the desk.', 'In my chair.', 'Here, at the desk.', 'Made it to my chair.'],
   alreadyUp: ['Signal heard. I am already up here.', 'I am right here, on floor three.', 'Already at the studio. Ready when you are.'],
 }
-const studioSignalLine = (kind) => { const pool = STUDIO_SIGNAL_LINES[kind]; return pool[Math.floor(Math.random() * pool.length)] }
+const studioSignalLine = (kind) => pickOne(STUDIO_SIGNAL_LINES[kind])
 const OFFICE_DESK_SEAT = { x: -296.4, y: 80, z: 488.9 } // where the host sits at the desk
 // A page waiting in the cue frame, fetched whenever a desk button is pressed
 // while the host is up on floor three (in a show, or already at the desk):
 // out of the chair round the desk's east end, take it, read it out, back.
 function cueFrameHoldsPage () {
-  const frame = itemFramesNear(new Vec3(STUDIO_CUE_FRAME.x + 0.5, STUDIO_CUE_FRAME.y + 0.5, STUDIO_CUE_FRAME.z + 0.5), 1.5)[0]
+  const frame = studioCueFrame()
   return !!(frame && frameItem(frame))
 }
 async function fetchCueFramePage () {
@@ -18943,15 +18938,11 @@ async function fetchCueFramePage () {
   try {
     say('The producer has left a note in the frame. One moment.', { onAir: botcastLive() })
     await officeLeaveDesk(myGen)
-    const packBefore = new Set(bot.inventory.items().map(i => `${i.slot}:${i.count}`))
+    const packBefore = packSnapshot()
     studioCuePage = null
     studioCuePageTapped = false
     await officeCollectCuePage(myGen)
-    for (let t = 0; !studioCuePage && studioCuePageTapped && t < 8000; t += 400) {
-      await sleep(400)
-      studioCuePage = bot.inventory.items().filter(i => !packBefore.has(`${i.slot}:${i.count}`)).map(readPrintout).find(Boolean) || null
-    }
-    if (studioCuePage) say(`${producerNoteLine()} ${describeCuePage(studioCuePage)}`, { onAir: botcastLive() })
+    if (await awaitCuePage(packBefore)) say(producerNoteSpoken(studioCuePage), { onAir: botcastLive() })
     officeSeat = 'host'
     await officeArrive(myGen)
     return true
@@ -18988,19 +18979,15 @@ async function answerStudioSignal (which, by) {
   try {
     studioCuePage = null
     studioCuePageTapped = false
-    const packBefore = new Set(bot.inventory.items().map(i => `${i.slot}:${i.count}`))
+    const packBefore = packSnapshot()
     const r = await walkToStudio()
-    // A page tapped from the frame can reach the pack after she sits down.
-    for (let t = 0; r.ok && !studioCuePage && studioCuePageTapped && t < 8000; t += 400) {
-      await sleep(400)
-      studioCuePage = bot.inventory.items().filter(i => !packBefore.has(`${i.slot}:${i.count}`)).map(readPrintout).find(Boolean) || null
-    }
+    if (r.ok) await awaitCuePage(packBefore)
     // A collected cue page says what happens next: the host reads it out
     // instead of asking what is needed.
     // No page in the frame: nothing is planned, so the ordinary short idle
     // wait applies instead of the summons' longer one.
     if (r.ok && !studioCuePage) studioIdle.summoned = false
-    if (r.ok && studioCuePage) say(`${producerNoteLine()} ${describeCuePage(studioCuePage)}`)
+    if (r.ok && studioCuePage) say(producerNoteSpoken(studioCuePage))
     else say(r.ok ? studioSignalLine('arrived') : `I did not reach the studio: ${r.error}${r.leg ? `, at leg ${r.leg}` : ''}.`)
   } finally {
     studioCuePageWanted = false
@@ -19021,10 +19008,23 @@ const STUDIO_IDLE_SPOT = { x: -291, y: 73, z: 486 }
 const studioIdle = { since: 0, busy: false, summoned: false }
 function studioIdleWaitMs () { return studioIdle.summoned ? STUDIO_SUMMONED_IDLE_MS : STUDIO_IDLE_MS }
 // What keeps the studio's owner on floor three right now (empty: nothing).
+// What keeps the host on floor three right now: each name that is true is a
+// reason not to go down to floor two yet.
+function studioIdleBlockers (wait = studioIdleWaitMs()) {
+  const now = Date.now()
+  const blockers = {
+    task: taskBusy(), show: broadcastUnderway(), bedtime: isBedtime(), night: !bot.time?.isDay,
+    follow: !!followTarget, signal: studioSignal.busy, traversal: officeTraversalBusy,
+    spoke: now - lastSaidAt < wait, operator: now - lastOperatorAt < wait,
+    jingle: now - (jingleHeard.selfPressAt || 0) < wait,
+  }
+  return Object.keys(blockers).filter(k => blockers[k])
+}
 function studioIdleHolds () {
   const wait = studioIdleWaitMs()
   const now = Date.now()
   const holds = {
+    blockedBy: studioIdleBlockers(wait),
     notMine: !officeIsMine(), sleeping: !!bot.isSleeping, zone: officeZone(), task: taskBusy(),
     show: broadcastUnderway(), bedtime: isBedtime(), night: !bot.time?.isDay, follow: !!followTarget,
     signal: studioSignal.busy, traversal: officeTraversalBusy,
@@ -19039,10 +19039,7 @@ async function goIdleToFloorTwo () {
   const wasBusy = officeTraversalBusy
   officeTraversalBusy = true
   try {
-    await officeLeaveDesk(task.myGen)
-    await officeEnterElevator(task.myGen, OFFICE.floorY.three)
-    await officeRideTo(task.myGen, 'two')
-    if (inOfficeElevator()) await officeLeaveElevator(task.myGen)
+    await officeRide(task.myGen, 'three', 'two')
     await pathTo(STUDIO_IDLE_SPOT, 0, 10000)
     logEvent('office', `idle: waiting on floor two at ${posStr(bot.entity.position)}`)
   } catch (e) {
@@ -19059,10 +19056,7 @@ setInterval(() => {
   if (bot.isSleeping) return
   if (officeZone() !== 'three') { studioIdle.since = 0; return }
   const wait = studioIdleWaitMs()
-  const busy = taskBusy() || broadcastUnderway() || isBedtime() || !bot.time?.isDay || followTarget ||
-    studioSignal.busy || officeTraversalBusy || Date.now() - lastSaidAt < wait ||
-    Date.now() - lastOperatorAt < wait || Date.now() - (jingleHeard.selfPressAt || 0) < wait
-  if (busy) { studioIdle.since = 0; return }
+  if (studioIdleBlockers(wait).length) { studioIdle.since = 0; return }
   if (!studioIdle.since) { studioIdle.since = Date.now(); return }
   if (Date.now() - studioIdle.since < wait) return
   studioIdle.busy = true
@@ -20034,10 +20028,12 @@ registerCommand('jingle_heard', () => ({ ok: true, count: jingleHeard.count, las
 // stale limit, or none, means no narrator is running and nothing to wait for.
 const NARRATION_STATUS_FILE = path.join(__dirname, 'data', 'narration.json')
 const NARRATION_STALE_MS = 10 * 60_000
+// Waits poll this several times a second: the file is parsed again only when
+// the narrator has rewritten it.
 function narrationStatus () {
   try {
-    const st = JSON.parse(fs.readFileSync(NARRATION_STATUS_FILE, 'utf8'))
-    if (!st.on || Date.now() - st.at > NARRATION_STALE_MS) return null
+    const st = readFileCached(NARRATION_STATUS_FILE, JSON.parse)
+    if (!st?.on || Date.now() - st.at > NARRATION_STALE_MS) return null
     return st
   } catch { return null }
 }
@@ -20186,7 +20182,7 @@ registerCommand('nearby_entities', (args, cmd) => {
 function genomeOf (item) {
   if (!item?.nbt) return null
   try {
-    const chrom = require('prismarine-nbt').simplify(item.nbt)?.Genome?.Chromosomes
+    const chrom = prismarineNbt.simplify(item.nbt)?.Genome?.Chromosomes
     return Array.isArray(chrom) ? chrom.map(c => ({ slot: c.Slot, active: c.UID0, inactive: c.UID1 })) : null
   } catch { return null }
 }
@@ -20744,8 +20740,11 @@ registerCommand('inventory', (args, cmd) => {
 // and text lines, read from the item's NBT (title, pages, line0..lineN per
 // page, colourN alongside). args: { slot? } (default: the first printout).
 function readPrintout (item) {
-  const nbt = item?.nbt ? require('prismarine-nbt').simplify(item.nbt) : null
-  if (!nbt || !('pages' in nbt || 'line0' in nbt)) return null
+  // A printout's NBT has pages or line0 at its top level: anything else (a
+  // bee's genome, a tool's enchantments) is skipped before the full walk.
+  const raw = item?.nbt?.value
+  if (!raw || !('pages' in raw || 'line0' in raw)) return null
+  const nbt = prismarineNbt.simplify(item.nbt)
   const lines = Object.keys(nbt).filter(k => /^line\d+$/.test(k))
     .sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)))
     .map(k => String(nbt[k]))
@@ -21493,7 +21492,7 @@ registerCommand('quit', (args, cmd) => {
 
 // Reads (state queries a monitor may poll) do not count as the operator
 // acting; every other ctl command does, which keeps studio idle time waiting.
-const PASSIVE_CTL = new Set(['studio_idle', 'narration', 'keep_bees_status', 'window_slots', 'jukebox_status', 'pos', 'time', 'deaths', 'task_status', 'botcast', 'heath', 'inventory', 'nearby_entities', 'nearby_players', 'whoami', 'sustain_status', 'jingle_heard', 'pathfind_status', 'block_at', 'find_blocks', 'auto_food', 'collision'])
+const PASSIVE_CTL = new Set(['studio_idle', 'narration', 'pos', 'time', 'deaths', 'botcast', 'heath', 'inventory', 'nearby_entities', 'nearby_players', 'whoami', 'jingle_heard', 'block_at', 'find_blocks', 'auto_food', 'collision'])
 let lastOperatorAt = 0
 function handleCommand (cmd) {
   const { action, args = {} } = cmd

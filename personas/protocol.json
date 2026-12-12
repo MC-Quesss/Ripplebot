@@ -277,7 +277,7 @@
         "weight": "patience + focus"
       },
       {
-        "text": "The {activity} won't tend {itself}, I'm told. Out I go.",
+        "text": "The {activity} won't {onItsOwn}, I'm told. Out I go.",
         "weight": "charm + patience"
       }
     ],
