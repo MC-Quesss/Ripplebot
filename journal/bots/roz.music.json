@@ -88,17 +88,13 @@
     ]
   },
   "record_mall": {
-    "timesHeard": 38,
-    "lastHeardDay": 61622,
-    "lastHeardAt": "2026-12-11T08:33:26.178Z",
+    "timesHeard": 39,
+    "lastHeardDay": 61724,
+    "lastHeardAt": "2026-12-12T03:55:50.416Z",
     "notes": [
       "The empty feeling in the song reminds me of the silence after the ocean floor, but the melody fills the space just enough to make the farm feel like a home."
     ],
     "memories": [
-      {
-        "day": 61223,
-        "snap": "daytime; put on by someone else"
-      },
       {
         "day": 61265,
         "snap": "daytime; put on by someone else"
@@ -113,6 +109,10 @@
       },
       {
         "day": 61622,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 61724,
         "snap": "daytime; put on by someone else"
       }
     ]
@@ -188,15 +188,11 @@
     ]
   },
   "botania_gaia2": {
-    "timesHeard": 194,
-    "lastHeardDay": 61720,
-    "lastHeardAt": "2026-12-12T03:05:42.672Z",
+    "timesHeard": 195,
+    "lastHeardDay": 61723,
+    "lastHeardAt": "2026-12-12T03:45:40.565Z",
     "notes": [],
     "memories": [
-      {
-        "day": 61685,
-        "snap": "daytime; during walk_route; put on by someone else"
-      },
       {
         "day": 61706,
         "snap": "daytime; put on by someone else"
@@ -212,6 +208,10 @@
       {
         "day": 61720,
         "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 61723,
+        "snap": "dusk; put on by someone else"
       }
     ]
   },

@@ -33,3 +33,6 @@ arrive, *then* board the southernmost cart. Don't mount anything before the trai
 
 - [[house]] — ocean cabin, the other end of the rail line
 - [[boat-route-new-home]] — water route from new home to ocean cabin
+
+## The waystone hub
+A crafted waystone stands at the station on the rail line: Oceanside's travel hub, one step from every activated waystone. See [[../items/waystone]].

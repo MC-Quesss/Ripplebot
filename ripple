@@ -740,16 +740,17 @@ function writeWav (file, samples, rate) {
   return file
 }
 // The Oracle's chime: a soft two-note "ding dong", bell-like.
-const CHIME_WAV = path.join(require('os').tmpdir(), 'ripple-oracle-chime-1.wav')
+const CHIME_WAV = path.join(require('os').tmpdir(), 'ripple-oracle-chime-2.wav')
 function chimeWav () {
   if (fs.existsSync(CHIME_WAV)) return CHIME_WAV
-  const rate = 44100, note = 0.55
+  const rate = 44100
   const samples = []
   for (let i = 0; i < Math.round(rate * 0.15); i++) samples.push(0)
-  for (const f of [659.25, 523.25]) { // E5, then C5
-    for (let i = 0; i < Math.round(rate * note); i++) {
+  // E5, then C5; the second note rings on and fades more slowly.
+  for (const [f, seconds, decay] of [[659.25, 0.55, 4], [523.25, 1.4, 2]]) {
+    for (let i = 0; i < Math.round(rate * seconds); i++) {
       const t = i / rate
-      const env = Math.min(1, t / 0.005) * Math.exp(-4 * t)
+      const env = Math.min(1, t / 0.005) * Math.exp(-decay * t)
       samples.push(0.3 * env * (Math.sin(2 * Math.PI * f * t) + 0.35 * Math.sin(2 * Math.PI * 2 * f * t) + 0.12 * Math.sin(2 * Math.PI * 3.01 * f * t)) / 1.47)
     }
   }

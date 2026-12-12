@@ -34,7 +34,8 @@ Oceanside makes things to share, not to sell (see [[the-oceanside-way]]): the Li
 
 Emeralds are worth more than their price at the Market: they are the start of the strongest tools in Oceanside.
 
-- An **Atomic Reconstructor** (Actually Additions) turns an emerald into an **Emeradic Crystal**. The first one was found in a village, in the engineer's house; the recipe was learned later, and building one takes a **void crystal**.
+- An **Atomic Reconstructor** (Actually Additions) turns an emerald into an **Emeradic Crystal**. The first one was found in a village, in the engineer's house ([[../places/reconstructor-village]]); the recipe was learned later, and building one takes a **void crystal**.
+- A **void crystal** is made the same way, from a piece of **coal** in the reconstructor's laser path. So a reconstructor needs a void crystal and a void crystal needs a reconstructor: the village's machine broke that loop. The mod's manual says crystals are the main ingredient in most Actually Additions items, and an Empowerer can empower them further.
 - Emeradic crystal tools and weapons outclass diamond (numbers read from JEI in game):
 
 | Sword | Attack damage | Attack speed | Durability |
@@ -55,4 +56,4 @@ Emeralds are worth more than their price at the Market: they are the start of th
 ## Open questions
 
 - Where the catalogs are kept, and whether anyone but the first merchant has written one.
-- The void crystal: where it comes from (also Actually Additions).
+- The other crystals the reconstructor makes, and what empowering does to them.

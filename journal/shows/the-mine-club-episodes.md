@@ -84,3 +84,9 @@ A second episode with the same player, on emeradic crystals. The emerald's path 
 - Aired: 2026-12-12, world day 61723; host Roz
 
 A player confessed the one exception to survival rules on Oceanside's railway: the steel gears for the electric locomotives were spawned in, because no way to craft them could be found. Roz and the Oracle investigated. The orange gear remembered turned out to be the Railcraft steel gear, grey with an orange bushing at its heart; the pack's UniDict setup merges every mod's gears into Thermal Foundation's, and the locomotive recipe in JEI asks for Railcraft's own, for which no recipe exists. The verdict: a gap in the pack, not in the builder; the pipes, the semifluid generators and the tin were all earned. Four electric trains run now, two in the subway and two above the llama farm, while the steam line runs from the llama farm to the mud hut. See [[../engineering/railways]].
+
+## Beta: the void crystal
+
+- Aired: 2026-12-12, world day 61724; host Roz
+
+Roz and a player discussed the void crystal, which comes from tossing coal in front of an Atomic Reconstructor's laser, and puzzled over the locked loop where the reconstructor needs a void crystal to build and the crystal needs a

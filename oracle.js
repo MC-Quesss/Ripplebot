@@ -32,8 +32,9 @@ const index = {
 function parseLang (text) {
   const out = []
   for (const line of String(text).split('\n')) {
-    const m = /^(item|tile)\.([A-Za-z0-9_.]+)\.name=(.+)$/.exec(line.trim())
-    if (m) out.push({ key: m[2], display: m[3].trim() })
+    // Keys are "item.mod.thing" or "item.mod:thing"; the colon reads as a dot.
+    const m = /^(item|tile)\.([A-Za-z0-9_.:]+)\.name=(.+)$/.exec(line.trim())
+    if (m) out.push({ key: m[2].replace(/:/g, '.'), display: m[3].trim() })
   }
   return out
 }
@@ -108,7 +109,9 @@ function oreWords (ore) {
   const tail = rest.join(' ')
   if (head === 'stick') return 'stick'
   if (head === 'list' && rest[0] === 'all') return rest.slice(1).join(' ') || 'any'
-  if (['crop', 'food', 'tool', 'seed', 'slimeball', 'dye'].includes(head)) return tail || head
+  if (head === 'dye') return tail ? `${tail} dye` : 'dye'
+  if (head === 'enderpearl') return 'ender pearl'
+  if (['crop', 'food', 'tool', 'seed', 'slimeball'].includes(head)) return tail || head
   if (ORE_PREFIX[head]) return ORE_PREFIX[head](tail)
   return parts.join(' ')
 }
@@ -122,8 +125,10 @@ function ingredientName (ing) {
   }
   return null
 }
+// Materials counted as they are, not as pieces: "3 obsidian", "4 wool".
+const UNCOUNTED = new Set(['obsidian', 'wool', 'glass', 'sand', 'gravel', 'redstone', 'clay', 'string', 'leather', 'paper', 'sugar', 'gunpowder'])
 function plural (word, n) {
-  if (n === 1) return `1 ${word}`
+  if (n === 1 || UNCOUNTED.has(word)) return `${n} ${word}`
   if (/s$/.test(word)) return `${n} ${word}`
   if (/(ch|sh|x)$/.test(word)) return `${n} ${word}es`
   if (/[^aeiou]y$/.test(word)) return `${n} ${word.slice(0, -1)}ies`
@@ -154,17 +159,41 @@ function recipeFor (item) {
   if (!recipeCache.has(key)) recipeCache.set(key, findRecipe(item))
   return recipeCache.get(key)
 }
+// A mod's recipes/_constants.json names shared ingredients ("#EMERALD");
+// recipes refer to them by that name.
+async function recipeConstants (mod) {
+  if (!mod.constants) {
+    const file = mod.recipeFiles.find(f => path.basename(f) === '_constants.json')
+    mod.constants = new Map()
+    if (file) {
+      try {
+        for (const c of JSON.parse(await unzip(['-p', path.join(MODS_DIR, mod.jar), file]))) if (c?.name) mod.constants.set(`#${c.name}`, c.ingredient)
+      } catch {}
+    }
+  }
+  return mod.constants
+}
+function withConstants (r, constants) {
+  if (!constants?.size) return r
+  const sub = ing => (ing?.item && constants.has(ing.item)) ? constants.get(ing.item) : ing
+  return {
+    ...r,
+    key: r.key ? Object.fromEntries(Object.entries(r.key).map(([k, v]) => [k, sub(v)])) : r.key,
+    ingredients: Array.isArray(r.ingredients) ? r.ingredients.map(sub) : r.ingredients,
+  }
+}
 async function findRecipe (item) {
   const mod = index.mods.find(m => m.modid === item.modid && m.jar === item.jar)
   if (!mod) return null
   const id = item.id.replace(/^.*\./, '')
   const files = mod.recipeFiles.filter(f => path.basename(f, '.json').toLowerCase().includes(id))
+  const constants = files.length ? await recipeConstants(mod) : null
   for (const f of files.slice(0, 12)) {
     let r = null
     try { r = JSON.parse(await unzip(['-p', path.join(MODS_DIR, mod.jar), f])) } catch {}
     const result = r?.result?.item ? String(r.result.item).split(':')[1] : null
     if (!result || result.toLowerCase() !== id) continue
-    const d = describeRecipe(r)
+    const d = describeRecipe(withConstants(r, constants))
     if (d) return { ...d, count: r.result.count || 1 }
   }
   return null

@@ -35,9 +35,9 @@
   },
   "Oracle": {
     "voice": [
-      "Daniel (English (UK))",
+      "piper:en_GB-alba-medium@1.08;len=0.88,ns=0.9,nw=0.9",
+      "Moira (English (Ireland))",
       "Samantha (English (US))"
-    ],
-    "speed": 0.9
+    ]
   }
 }
