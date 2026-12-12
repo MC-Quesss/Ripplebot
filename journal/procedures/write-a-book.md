@@ -49,3 +49,7 @@ pass counted characters (≤250 a page), and paragraph breaks and wraps pushed 1
 lines. **Paginate by rendered lines**: `python3 -I data/books/paginate.py <book.md> <out.json>`
 word-wraps with the default font's widths, caps each page at 14 lines *and* 256 chars, and starts
 chapters on a fresh page. Signed books are final, so a fix needs fresh book and quills.
+
+## Update — 2026-12-12: true books stay true
+
+A book about something real (a place, a creature, a people, an event) is written as a true account: the writing prompt asks for every fact to be true and for anything uncertain to be left out. Stories on made-up topics are unchanged. The signed book goes to whoever asked; shelving it in the Library is still done by hand.

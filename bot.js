@@ -1045,6 +1045,13 @@ function penInteriorBlock (bx, bz) {
 function penContainsXZ (x, z) {
   return penInteriorBlock(Math.floor(x), Math.floor(z))
 }
+// The door's panel closes on the north edge of its block, so the doorway
+// cell is on the pen side: a sheep standing in it is in the pen. Walking
+// keeps the doorway as the threshold (penContainsXZ leaves it out).
+const PEN_DOOR = { x: -278, z: 574 }
+function sheepInPenXZ (x, z) {
+  return penContainsXZ(x, z) || (Math.floor(x) === PEN_DOOR.x && Math.floor(z) === PEN_DOOR.z)
+}
 function inPen () {
   const p = bot.entity?.position
   if (!p) return false
@@ -6957,7 +6964,7 @@ function countPenSheep () {
   let nearby = 0
   for (const e of Object.values(bot.entities)) {
     if (e.name !== 'sheep' || !e.position) continue
-    if (penContainsXZ(e.position.x, e.position.z) && e.position.y >= 62 && e.position.y <= 67) inPenCount++
+    if (sheepInPenXZ(e.position.x, e.position.z) && e.position.y >= 62 && e.position.y <= 67) inPenCount++
     else if (Math.hypot(e.position.x - SHEEP_PEN_CENTER.x, e.position.z - SHEEP_PEN_CENTER.z) <= 24) nearby++
   }
   heathRecord('sheep:pen', {
@@ -16253,6 +16260,8 @@ async function runWriteBook (user, topic) {
     const context = buildExpressiveContext(
       `${user || 'A friend'} handed you a book and quill and asked you to write a short book${topic ? ` about: "${topic}"` : ' about anything you like'}. ` +
       'Write it as ONE continuous piece — a tale, a memory, or a history — told in your own voice, with a beginning, a middle and an end.\n' +
+      'If the topic is something real (a place, a creature, a people, an event), write it true: every fact in it must be true, ' +
+      'and anything you are unsure of is left out rather than made up.\n' +
       `Write exactly ${BOOK_PAGES + 1} lines. Line 1 is ONLY the book's title: 16 characters or fewer, no punctuation at the end. ` +
       `Lines 2 to ${BOOK_PAGES + 1} are the pages of the book, in order, each a full rich paragraph.`
     )
@@ -16494,6 +16503,36 @@ async function myTurnToAnswerRoom (username) {
   return true
 }
 
+// A person talking with one bot is in that bot's conversation: their next
+// lines that name no bot belong to it, and the rest of the crew listens.
+// A conversation is a person naming one crew bot, or a crew bot naming the
+// person; it lapses after CONVERSATION_HOLD_MS of quiet between them.
+const CONVERSATION_HOLD_MS = 90000
+const conversationWith = new Map() // person (lowercase) → { bot (lowercase), at }
+function humansNamedIn (message) {
+  const text = String(message)
+  return Object.keys(bot.players || {}).filter(n => !looksLikeBot(n) && n !== bot.username &&
+    new RegExp(`\\b${n.replace(/[^A-Za-z0-9_]/g, '')}\\b`, 'i').test(text))
+}
+function noteConversation (speaker, message, { fromBot, mine }) {
+  const now = Date.now()
+  if (mine || fromBot) {
+    const who = mine ? String(NICKNAME || bot.username) : speaker
+    for (const person of humansNamedIn(message)) conversationWith.set(person.toLowerCase(), { bot: who.toLowerCase(), at: now })
+    return
+  }
+  const named = crewNamesIn(message)
+  const key = String(speaker).toLowerCase()
+  if (named.length === 1) conversationWith.set(key, { bot: named[0], at: now })
+  else if (named.length > 1) conversationWith.delete(key)
+  else { const c = conversationWith.get(key); if (c && now - c.at < CONVERSATION_HOLD_MS) c.at = now }
+}
+function inAnotherBotsConversation (person) {
+  const c = conversationWith.get(String(person).toLowerCase())
+  if (!c || Date.now() - c.at >= CONVERSATION_HOLD_MS) return null
+  return isSameBot(c.bot, bot.username) || isSameBot(c.bot, NICKNAME) ? null : c.bot
+}
+
 async function routeChat (username, message, { namedMe, fromBot }) {
   if (quietMode) return // quiet hours: no LLM/API engagement at all
   if (brainMode === 'helm') return // operator drives all chat from the terminal
@@ -16501,6 +16540,10 @@ async function routeChat (username, message, { namedMe, fromBot }) {
   // While an episode is on or about to start, a bot that is not its guest
   // answers only lines that name it (orders and questions), never chimes in.
   if (broadcastUnderway() && !namedMe && !(botcast?.me || botcastBooking)) return
+  if (!fromBot && !namedMe) {
+    const other = inAnotherBotsConversation(username)
+    if (other) { logEvent('chat-router', `${username} is talking with ${other}; listening`); return }
+  }
   if (fromBot && !botExchangeAllows(username)) return
 
   if (brainMode === 'remote') {
@@ -16811,6 +16854,7 @@ bot.on('chat', (username, message) => {
   // itself and replies to itself in a loop.
   if (username === bot.username || (nickRe && nickRe.test(username))) {
     rememberRecentChat(username, message) // own lines still belong in LLM context
+    noteConversation(username, message, { mine: true })
     logEvent('chat', `<${username}> ${message}`) // ripple narrates the log, own lines included
     if (FAREWELL_WORDS_RE.test(message)) lastFarewellChatAt = Date.now()
     return
@@ -16836,6 +16880,7 @@ bot.on('chat', (username, message) => {
   const fromBot = looksLikeBot(username)
   if (fromBot) crewLineAt = Date.now()
   else humanLineAt.set(String(username).toLowerCase(), Date.now())
+  noteConversation(username, message, { fromBot })
 
   // Quiet-hours triggers: human-only, deterministic, no addressing needed.
   // Checked before ANY routing so they work with the LLM/API down and cost
@@ -17693,6 +17738,11 @@ async function officeLeaveElevator (myGen) {
   if (bot.entity.position.x < OFFICE.elevLine - 0.4) {
     await ghostWalk(myGen, officeButtonCells(y), -Math.PI / 2, 'x', OFFICE.elevLine - 0.25, 'gte', 1500)
   }
+  // The way out is one block wide (x -291 to -290) and a body is 0.6 wide:
+  // more than 0.2 off its centre line, a shoulder catches the wall on one
+  // side or the block on the other, and the step out stops at the plate's
+  // edge. Line up on the centre first.
+  if (Math.abs(bot.entity.position.x - OFFICE.elevLine) > 0.15) await libraryAlign('x', OFFICE.elevLine)
   await ghostWalk(myGen, [officeElevatorPlate(y)], Math.PI, 'z', OFFICE.elevFrontZ, 'gte', 3500)
 }
 // Presses the button for a floor from inside the car and waits to arrive.
@@ -17740,22 +17790,55 @@ async function officeRide (myGen, from, to) {
   await officeRideTo(myGen, to)
   if (inOfficeElevator()) await officeLeaveElevator(myGen)
 }
+// From outside the studio, in through the front doors to the lobby.
+async function officeEnterLobby (myGen) {
+  await pathTo({ x: -293, y: 67, z: 496 }, 0, 15000)
+  checkAbort(myGen)
+  await officeDoorAlign()
+  await libraryWalk(myGen, 'z', OFFICE.outsideZ, 'lte', 0, { maxMs: 4000 })
+  if (!officeDoorOpen()) {
+    await bot.activateBlock(bot.blockAt(new Vec3(OFFICE.door.x, OFFICE.door.y, OFFICE.door.z)))
+    await sleep(500)
+  }
+  await ghostWalk(myGen, OFFICE_DOOR_GHOSTS, 0, 'z', OFFICE.insideZ, 'lte', 3000)
+  if (officeZone() !== 'lobby') throw new Error(`not in the lobby (at ${posStr(bot.entity.position)})`)
+  logEvent('office', `in the lobby at ${posStr(bot.entity.position)}`)
+}
+
+// To a floor of the studio building ('two' or 'three'), entering from
+// outside when needed. Floor two ends at the idle spot by the kitchen; the
+// host's floor three ends in the chair at the desk.
+async function runStudioFloor (floor) {
+  if (floor !== 'two' && floor !== 'three') return { ok: false, error: "floor must be 'two' or 'three'" }
+  const task = beginTask('studio-floor', `to floor ${floor}`)
+  if (!task.allowed) return task.busyReply
+  const wasBusy = officeTraversalBusy
+  officeTraversalBusy = true
+  try {
+    if (floor === 'three' && officeIsMine()) {
+      // The host's place on floor three is the chair at the desk.
+      officeSeat = 'host'
+      await officeArriveSteps(task.myGen)
+      return { ok: true, floor: officeZone(), pos: posStr(bot.entity.position) }
+    }
+    if (!officeZone()) await officeEnterLobby(task.myGen)
+    const from = officeZone()
+    if (from !== floor) await officeRide(task.myGen, from, floor)
+    else if (inOfficeElevator()) await officeLeaveElevator(task.myGen)
+    if (floor === 'two') await pathTo(STUDIO_IDLE_SPOT, 0, 10000)
+    return { ok: true, floor: officeZone(), pos: posStr(bot.entity.position) }
+  } catch (e) {
+    return { ok: false, error: e.message, at: posStr(bot.entity.position) }
+  } finally {
+    officeTraversalBusy = wasBusy
+    task.end()
+  }
+}
+
 async function officeArriveSteps (myGen) {
   if (officeZone() === 'two') await officeRide(myGen, 'two', 'three')
   if (officeZone() !== 'three') {
-    if (officeZone() !== 'lobby') {
-      await pathTo({ x: -293, y: 67, z: 496 }, 0, 15000)
-      checkAbort(myGen)
-      await officeDoorAlign()
-      await libraryWalk(myGen, 'z', OFFICE.outsideZ, 'lte', 0, { maxMs: 4000 })
-      if (!officeDoorOpen()) {
-        await bot.activateBlock(bot.blockAt(new Vec3(OFFICE.door.x, OFFICE.door.y, OFFICE.door.z)))
-        await sleep(500)
-      }
-      await ghostWalk(myGen, OFFICE_DOOR_GHOSTS, 0, 'z', OFFICE.insideZ, 'lte', 3000)
-      if (officeZone() !== 'lobby') throw new Error(`not in the lobby (at ${posStr(bot.entity.position)})`)
-      logEvent('office', `in the lobby at ${posStr(bot.entity.position)}`)
-    }
+    if (officeZone() !== 'lobby') await officeEnterLobby(myGen)
     await officeRide(myGen, 'lobby', 'three')
   }
   for (const wp of OFFICE.deskWalk) {
@@ -19095,10 +19178,15 @@ function studioIdleWaitMs () { return studioIdle.summoned ? STUDIO_SUMMONED_IDLE
 // What keeps the studio's owner on floor three right now (empty: nothing).
 // What keeps the host on floor three right now: each name that is true is a
 // reason not to go down to floor two yet.
+// Someone standing in a guest place at the desk: a show is about to start.
+function guestWaitingAtDesk () {
+  return Object.values(bot.entities).some(e => e !== bot.entity && e.type === 'player' && Math.abs(e.position.y - 80) < 1.5 &&
+    [OFFICE.guestSeat, OFFICE.guestSeat2].some(g => Math.hypot(e.position.x - g.x, e.position.z - g.z) < 0.7))
+}
 function studioIdleBlockers (wait = studioIdleWaitMs()) {
   const now = Date.now()
   const blockers = {
-    task: taskBusy(), show: broadcastUnderway(), bedtime: isBedtime(), night: !bot.time?.isDay,
+    task: taskBusy(), show: broadcastUnderway(), guest: guestWaitingAtDesk(), bedtime: isBedtime(), night: !bot.time?.isDay,
     follow: !!followTarget, signal: studioSignal.busy, traversal: officeTraversalBusy,
     spoke: now - lastSaidAt < wait, operator: now - lastOperatorAt < wait,
     jingle: now - (jingleHeard.selfPressAt || 0) < wait,
@@ -19874,7 +19962,8 @@ function startAsync (tag, fn, reply = { ok: true, started: true }) {
 
 registerCommand('say', (args, cmd) => {
   const text = String(args.message ?? '')
-  sendCommand(text)
+  // A long line is split between words; the client's own split cuts mid-word.
+  for (const part of text.startsWith('/') ? [text] : splitChatLines(text, CHAT_MAX_CHARS)) sendCommand(part)
   // The operator's lines count as the bot's own on the show (open, topic, wrap).
   if (!text.startsWith('/')) botcastHearSelf(text)
   return { ok: true }
@@ -20154,6 +20243,7 @@ async function waitForNarration (maxMs = 60000, beatMs = 0, leadMs = NARRATION_S
   if (beatMs) await sleep(beatMs)
   return { waitedMs: Date.now() - start, caughtUp: !narrationBusy(leadMs) }
 }
+registerCommand('studio_floor', (args) => runStudioFloor(args?.floor || 'two'))
 registerCommand('studio_idle', () => ({ ok: true, ...studioIdleHolds() }))
 // Walk between the desk and the balcony off floor three, either way.
 // args.back: true walks from the balcony to the desk (and into the chair).
@@ -20828,6 +20918,8 @@ registerCommand('inventory', (args, cmd) => {
 function readPrintout (item) {
   // A printout's NBT has pages or line0 at its top level: anything else (a
   // bee's genome, a tool's enchantments) is skipped before the full walk.
+  // A book and quill or a signed book has pages too, but it is a book to keep.
+  if (item?.name === 'written_book' || item?.name === 'writable_book') return null
   const raw = item?.nbt?.value
   if (!raw || !('pages' in raw || 'line0' in raw)) return null
   const nbt = prismarineNbt.simplify(item.nbt)

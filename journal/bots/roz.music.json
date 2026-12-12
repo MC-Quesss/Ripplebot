@@ -154,19 +154,11 @@
     ]
   },
   "botania_gaia1": {
-    "timesHeard": 263,
-    "lastHeardDay": 61709,
-    "lastHeardAt": "2026-12-12T01:10:06.596Z",
+    "timesHeard": 265,
+    "lastHeardDay": 61714,
+    "lastHeardAt": "2026-12-12T02:08:50.307Z",
     "notes": [],
     "memories": [
-      {
-        "day": 61684,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 61689,
-        "snap": "daytime; put on by someone else"
-      },
       {
         "day": 61696,
         "snap": "daytime; put on by someone else"
@@ -178,19 +170,23 @@
       {
         "day": 61709,
         "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 61711,
+        "snap": "daytime; during harvest_potatoes_rc"
+      },
+      {
+        "day": 61714,
+        "snap": "daytime; put on by someone else"
       }
     ]
   },
   "botania_gaia2": {
-    "timesHeard": 191,
-    "lastHeardDay": 61706,
-    "lastHeardAt": "2026-12-12T00:33:42.618Z",
+    "timesHeard": 192,
+    "lastHeardDay": 61714,
+    "lastHeardAt": "2026-12-12T02:06:08.702Z",
     "notes": [],
     "memories": [
-      {
-        "day": 61643,
-        "snap": "daytime; put on by someone else"
-      },
       {
         "day": 61647,
         "snap": "daytime; put on by someone else"
@@ -205,6 +201,10 @@
       },
       {
         "day": 61706,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 61714,
         "snap": "daytime; put on by someone else"
       }
     ]

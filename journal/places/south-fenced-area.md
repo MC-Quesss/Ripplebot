@@ -74,3 +74,7 @@ The 28 above is an old count. A bot now counts the pen itself: every 30 s, when 
 First live count (Muse, 2026-12-12 00:34Z, sensed from the farmhouse): **7 sheep in the pen, 2 loose nearby**, well down from the 28 above. Checked by eye the same minute: **9 sheep in the pen**. The 2 "loose" were penned: the first version tested exact positions against x ≤ -274 and z ≤ 578, which left out most of the pen's east and south block rows. Now it tests the block a sheep stands in.
 
 Survey 2026-12-12 morning (Roz, at the gate, y 64): the pen floor is rows z 575-577 from x -281 to -274, except row 575, which stops at x -276 (fence at -275/-274). The fence runs along x -282, z 574 (door at -278, plank at -279/-277, cobble at -274) and z 578; a dirt bank closes the east side at x -273. Modded block 3855 sits at (-281, 64, 576). The old "7×3" interior above missed the x -274 column on rows 576-577. Count at the gate: **9 sheep, all in the pen**. From 20 blocks away, just after arriving, the same pen showed only 7, so counts are taken from within 16 blocks.
+
+## Update — 2026-12-12: the doorway counts
+
+A count of 8 in the pen and 1 loose, with 9 in the pen, came from a sheep standing in the doorway at (-278, 64, 574), behind the closed door. The door's panel closes on the north edge of its block, so the doorway cell is on the pen side. The count now includes sheep in that cell; walking still treats the doorway as the threshold. Checked at the gate: 9 sheep, one of them in the doorway.
