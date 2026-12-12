@@ -66,3 +66,21 @@ Private came on to talk about favourite books, began with a brave book about Ant
 - Aired: 2026-12-12, world day 61714; host Roz; a player guest, in the studio
 
 A special holiday episode on where the Christmas spirit begins. For the guest it starts with music, a family Christmas playlist that opens with Vince Guaraldi's Christmas Time Is Here, and then the tree, chosen together at a nearby farm, by its shape first. Asked what the spirit looks like in a person, the guest named kindness, giving, and slowing down together by a fire, which Roz linked to the Oceanside way of leaving more than you take. On a word from the producer, Roz told listeners about Oceanside's own tree, the lit fir with an angel on top at the meadow bee cross. The episode ended with a secret job for the crew: a Christmas book for ABBYO, starring ABBYO as a brave and kind hero among the Greek gods, with Medusa as a goddess who helps ABBYO find the Christmas way. The producer left Roz a book and quill for it before the close.
+
+## Beta: the back alleys and trading markets of Oceanside
+
+- Aired: 2026-12-12, world day 61721; host Roz
+
+Roz hosted a player on how trade works in Oceanside. Catalogs work like the mail, each merchant setting their own price, and the gold nugget became the standard currency: earned by brawling with zombie pigmen, or one a day from the pigman trophy at the bee cabin. An ingredient catalog supplies ABBYO's magic shop. The only Market stands in the mud hut and takes emeralds for particular seeds, saplings and name tags (the Oracle gave its recipe); the emeralds come from the butcher, in exchange for chicken and porkchops. Named, enchanted tools are never traded. See [[../culture/trade-and-markets]].
+
+## Beta: emeradic crystals
+
+- Aired: 2026-12-12, world day 61722; host Roz
+
+A second episode with the same player, on emeradic crystals. The emerald's path ran from early chicken coops and pig farms (noisy, kept far away, but good for eggs, feathers and emeralds) to the butcher, and on to the Atomic Reconstructor from Actually Additions, first found in a village and later built with a void crystal. Reading the item menu on air, the emeradic crystal sword hit about a third harder than diamond at the same speed and lasted about 40 percent longer (2200 durability against 1561); the Oracle explained that tooltip damage is in points, two to a heart. The player carries one such sword, named Namaari, and so never for trade. Nothing was promised for next time.
+
+## Beta: the gear, a confession and an investigation
+
+- Aired: 2026-12-12, world day 61723; host Roz
+
+A player confessed the one exception to survival rules on Oceanside's railway: the steel gears for the electric locomotives were spawned in, because no way to craft them could be found. Roz and the Oracle investigated. The orange gear remembered turned out to be the Railcraft steel gear, grey with an orange bushing at its heart; the pack's UniDict setup merges every mod's gears into Thermal Foundation's, and the locomotive recipe in JEI asks for Railcraft's own, for which no recipe exists. The verdict: a gap in the pack, not in the builder; the pipes, the semifluid generators and the tin were all earned. Four electric trains run now, two in the subway and two above the llama farm, while the steam line runs from the llama farm to the mud hut. See [[../engineering/railways]].

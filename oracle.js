@@ -206,8 +206,20 @@ const MATERIALS = ['iron', 'gold', 'wood', 'wooden', 'stone', 'cobblestone', 'br
 const RECIPE_TALK_RE = /\b(?:made|make|makes|making|craft|crafted|crafting|recipe|takes|need|needs|from|out of|shaped)\b/i
 const MATERIAL_RES = MATERIALS.map(w => [w, new RegExp(`\\b${w}\\b`, 'i')])
 
+// A sentence's opening interjection ("well, …", "so, …") is not an item.
+const INTERJECTION_RE = /^\s*(?:well|so|oh|ok|okay|now|yes|no|right)\s*,\s*/i
+
 // A correction for a line that names an item's ingredients wrongly, or null.
+// Each sentence is checked on its own: the item, the recipe talk and the
+// materials must all be in the same sentence.
 async function checkClaim (text) {
+  for (const sentence of String(text).split(/[.!?;]+/)) {
+    const fix = await checkSentence(sentence.replace(INTERJECTION_RE, ''))
+    if (fix) return fix
+  }
+  return null
+}
+async function checkSentence (text) {
   if (!RECIPE_TALK_RE.test(text)) return null
   const said = MATERIAL_RES.filter(([, re]) => re.test(text)).map(([w]) => w.replace(/s$/, '').replace(/^wooden$/, 'wood'))
   if (!said.length) return null

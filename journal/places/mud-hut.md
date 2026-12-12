@@ -29,3 +29,6 @@ the [[farm-port]] on 2026-10-30. Story notes: [[../stories/where-it-all-began-no
 - **Sugar cane:** 61 reeds on sand at x 181–194, z 71–75, y 63–65 (**south** of the landing; Dad first said north, then confirmed **south** by the setting sun, 2026-10-30). No cactus within 32 blocks.
 - Dad grew berry bushes, carrots, flax, pumpkins and wheat here in the early days.
 - **Inside (Dad, 2026-10-30):** furnace, crafting table, some chests.
+
+## The Market
+The only Market in this world stands here: Pam's HarvestCraft's Market block, which trades in emeralds for particular seeds, tree saplings and name tags. See [[../culture/trade-and-markets]].

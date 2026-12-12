@@ -55,3 +55,6 @@ northwest corner of the land that now holds the [[meadow-bee-cross|bee cross]] a
 - **Why this site** (Dad, 2026-10-30): chosen because it snows here. Dad wanted his base where it snowed.
 - **Construction foam** for the Yacht (western point of Oceanside) was all made here (Dad, 2026-10-30).
 - **Still in use** (Dad, 2026-10-30): Dad returns to the lighthouse and the [[yacht]] workshops for grand projects (e.g. the new [[mtac]] construction).
+
+## The electric trains
+Two electric locomotives run in the subway, powered by the tunnel's bio-diesel generators. See [[../engineering/railways]].

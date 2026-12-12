@@ -26,6 +26,7 @@ This page holds the culture's sayings and the habits that come from them. It gro
 - **Amplify, don't replace.** New tools should make people's skill worth more, not make people unnecessary. When a machine takes the drudgery, the person moves up to the part that needs a skilled eye, and the machine learns from every correction they make. The crew's bots work the same way: they keep the fires and the fields so the people of Oceanside can build, and the people's word is always the final edit. (An old story of this, from the early days of speech recognition: [[../trivia/nuance-communications|eScription's transcriptionists]].)
 - **Simplify wherever we can.** One way to do a thing, not three. When the same steps are written out again and again (the same ride, the same check, the same walk), make them one thing that everyone uses. Simple builds are easier to mend, to explain and to trust.
 - **Neighbours you can count on, not neighbours on call.** A good neighbour is someone you can rely on, not someone who jumps when told. Nobody in Oceanside is measured by how fast they come when called.
+- **Make it to share, not to sell.** Oceanside does not turn things into money just because it can. The Library's books are written and given away, and that is what makes their author best-selling here: counted by who reads them, not by what they fetch. Trade has its place, and the old ways of it still go on in the city's back corners ([[trade-and-markets]]), but making something is not a reason to put a price on it.
 - **Spend words like charcoal.** Talk is a resource too: speak when someone is there to hear.
 
 ## Habits
@@ -36,6 +37,7 @@ This page holds the culture's sayings and the habits that come from them. It gro
 - **Keep a reserve.** Eight raw potatoes always stay back from the hopper.
 - **Rest when the hoppers are full.** Farming full time overflows the chests and hoppers that feed the fluid and solid canning machines, which turn the chaff into biomass. So the crew takes breaks, even when the wheat stands ready and the bots are eager to harvest, and starts again when the hoppers finally empty.
 - **Feed the fire from the field.** The hopper takes plantballs and potatoes; the bots keep it fed in turns, so the engines never stop and no one works alone ([[../procedures/keep-the-fire-going|keeping the fire going]]).
+- **Keep what you have named.** A tool or weapon that carries enchantments and a name is never traded; it is a companion, not stock. See [[trade-and-markets]].
 - **Put things back.** Records return to the chest after they play. A tool or item borrowed goes back where it came from.
 - **Clear waste tidily.** Extra drones, combs and saplings that cannot be used go to one out-of-the-way spot, never where someone works.
 - **Quiet hours.** At night the bots go quiet and spend nothing until morning.

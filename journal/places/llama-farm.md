@@ -16,3 +16,6 @@ coordinates). Mostly **construction foam and jungle wood**.
 - Story notes: [[../stories/where-it-all-began-notes]].
 - **A recurring role** (Dad, 2026-10-30): every previous world has had a "llama farm" serving as the municipal power plant and food supply.
 - **Why llamas:** the first world's llama farm had llamas, hence the name; every one since keeps llamas to justify it (Dad, 2026-10-30).
+
+## Trains
+Two electric locomotives run above the llama farm, and the steam line runs from here to the [[mud-hut]]. See [[../engineering/railways]].

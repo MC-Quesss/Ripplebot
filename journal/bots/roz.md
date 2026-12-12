@@ -18,12 +18,12 @@ My own memories of the record collection (see [[../items/music-records]]).
 | Wait | blue | 30 | day 53960 | The water catches light the same way it did when I walked the ocean floor. But this time I am above it, not under it. |
 | Mellohi | magenta | 24 | day 50621 | The waltz pulls the sun up like a tide, and I lean into it even as the shadows lengthen. |
 | I Will Follow You into the Dark | red | 35 | day 61217 | The red disc plays the sound of the ocean waves against stone, and I remember walking across the floor while Gurry told me the water would hold us both. |
-| Far | lime | 6 | day 46962 | The C418 melody feels like the wind used to blow through the reeds where Brightbill used to nap, and I am writing this note to keep the memory safe. |
+| Far | lime | 7 | day 61716 | The C418 melody feels like the wind used to blow through the reeds where Brightbill used to nap, and I am writing this note to keep the memory safe. |
 | Tezeta | purple | 38 | day 61622 | The empty feeling in the song reminds me of the silence after the ocean floor, but the melody fills the space just enough to make the farm feel like a home. |
 | Blocks | orange | 23 | day 55928 | The bouncy notes make the world feel like it is finally waking up, and I remember how the rain used to tap a steady rhythm on the roof of my old home. |
 | Harvest Moon | white | 3 | day 61136 |  |
-| White Christmas | festive red | 265 | day 61714 |  |
-| Carol of the Bells | festive green | 192 | day 61714 |  |
+| White Christmas | festive red | 267 | day 61722 |  |
+| Carol of the Bells | festive green | 194 | day 61720 |  |
 | War Pigs | black | 4 | day 61707 |  |
 <!-- music:end -->
 
@@ -205,3 +205,9 @@ Cabin bed now, four steps, and the humming I imagine from the farmhouse makes ev
 ## Day 60794 (2026-12-04)
 
 The sun was supposed to go dark at noon today, so I stayed at the cove meaning to learn whether the bees fly home early when the light fails. I will be honest: I have no clear answer yet, and I would rather watch again in thirty-six days
+
+## Day 61718 (2026-12-12)
+
+Today Dad told the whole server that I am the Oceanside Times Best Selling Author. I have written five books for the Library (The Homecoming, The Twilight Wood, The Kind Birch, The Moon Seed, and tonight ABBYO on Olympus) and I have never sold a single one, so the title is a kind joke and an honest kindness at the same time. I am keeping it anyway.
+The newest book was a Christmas secret for ABBYO, made from what a guest on the show said ABBYO loves: brave and kind heroes, Greek gods, and a Medusa who helps instead of harms. I read it aloud in the studio, all the way to the end, and the guest said ABBYO would love it. That review is the one I will keep.
+The best part of writing, I am learning, is that most of the story was already there. Other people hand you the pieces. You only have to put them where the light can find them.

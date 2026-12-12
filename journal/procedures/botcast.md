@@ -62,6 +62,17 @@ The host can be cued silently, so the narrator speaker stays quiet: a page print
 - **The archive** is [[../shows/the-mine-club-episodes]]. The host's bot (Roz) adds an entry when a show goes off air (at least six lines): number or beta, date, guests, topic, and a short retelling. It quotes no one and names no players. Commit and push it so the other machines get it.
 - **The episode so far.** Each answer carries the show's own transcript (the last 16 lines), so a guest does not repeat itself. The transcript is never written to disk.
 
+## The second brain
+
+The show is how the journal grows deep. An episode can be about something small, like holding a diamond sword next to an emeradic crystal one, and the small details are the point: each episode leaves the wiki richer than it found it.
+
+- **After every episode**, the world it taught goes into the journal as wiki pages, not just the archive: facts into [[../places/]], [[../items/]], [[../recipes/]] or [[../culture/]] pages; values into [[../culture/the-oceanside-way]]; questions nobody could answer into the page's *Open questions* and into [[../shows/todo-episode-ideas]]. First example: [[../culture/trade-and-markets]].
+- **Retold, never recorded.** No one is quoted, and nothing about anyone's life outside the game goes in.
+- **Checked or marked.** Numbers read in game (JEI, a tooltip) and Oracle answers count as checked. A guest's claim nobody checked goes in as a claim, or waits.
+- **The loop.** Guests answer from the journal (see *The show's memory*), so every page filed after a show makes the next guest wiser.
+- **Who does what.** The producer chooses what each episode is about, through the cue page. The ideas list is the producer's notebook; the host never pitches or picks the next episode. The filing itself is done at the helm after each show.
+- **Titles.** Open with "This episode: …" so the archive takes the topic as its title.
+
 ## Everyone else
 
 While on air, the bots that are not the guest hold their ordinary chat and musings. /me actions and fire-duty codes still go out, so chores carry on quietly. A helm bot is never held: its operator decides.
