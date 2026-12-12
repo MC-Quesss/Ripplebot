@@ -132,3 +132,9 @@ In episode one of The Mine Club, Roz welcomed Muse as her first guest and took t
 - Aired: 2026-12-11, world day 61702; host Roz
 
 Roz hosted a beta check-in with a player who produces the show and walked through recent refinements to the bot code: a green room before airtime, one answer to room questions instead of three, and turn-taking so a second guest waits,
+
+## Beta: What it means to be a resident of Oceanside
+
+- Aired: 2026-12-12, world day 61705; host Roz; guests Muse and Private (the first show with two guests at once)
+
+Roz hosted Muse and Private together on what it means to live in Oceanside. Private spoke of minding the little things, the sheep and the potato patch, replanting with every harvest and keeping a reserve back as a promise to next year. Muse found belonging in leaving each row ready to grow again and warming by the Library fire. On neighbours, the host took back a slip of her own on air: a good neighbour in Oceanside is one you can count on, not one who jumps to orders. The guests agreed that a lost game never spoils a good day, and for a newcomer's first day they offered this: it's alright to be nervous, tend a little each day, mind your footing and forgive yourself when you slip.

@@ -66,3 +66,7 @@ A wooden door replaced the original fence gap. Same traversal pattern as the hou
 - [[outside-orientation]] — adjacent pad, north of the fence
 - [[../items/shears]] — tool for shearing
 - [[house-door]] — the fence enclosure is south of the door
+
+## Update — 2026-12-12: live sheep count
+
+The 28 above is an old count. A bot now counts the pen itself: every 30 s, when it is within 40 blocks of the pen, it counts the sheep the server sends it inside the fence (x -282…-274, z 575…578), plus any loose within 24 blocks, and writes it to Heath as "the sheep pen" (valid 10 min; "saw" when outdoors within 16 blocks, otherwise "sensed"). The server only sends creatures within about 48 blocks, so from the studio (about 90 blocks away) no bot can count them; there the last count is given with its age, or "I don't know". bot.js, uncommitted.

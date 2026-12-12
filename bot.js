@@ -6845,6 +6845,7 @@ const HEATH_SIGHT_RANGE = 16 // blocks; closer than this and outdoors counts as 
 const HEATH_VALID_MS = {
   crop: 10 * 60 * 1000,      // a game day: crops grow and get harvested
   container: 10 * 60 * 1000, // other bots and players use the same chests
+  animals: 10 * 60 * 1000,   // sheep wander, breed and get moved
 }
 const HEATH_SAVE_DEBOUNCE_MS = 60 * 1000
 const heath = new Map() // key → entry
@@ -6933,6 +6934,31 @@ function heathRecordContainer (target, win, label = null) {
     inHand: true,
   })
 }
+// The sheep in the pen, counted from the creatures the server sends. It sends
+// only those within its tracking range (about 48 blocks), so the count is
+// taken only from within SHEEP_COUNT_RANGE of the pen; farther off, the
+// ledger keeps the last count and its age.
+const SHEEP_PEN_CENTER = { x: -278, y: 64, z: 576.5 }
+const SHEEP_COUNT_RANGE = 40
+function countPenSheep () {
+  const p = bot.entity?.position
+  if (!p || Math.hypot(p.x - SHEEP_PEN_CENTER.x, p.z - SHEEP_PEN_CENTER.z) > SHEEP_COUNT_RANGE) return null
+  let inPenCount = 0
+  let nearby = 0
+  for (const e of Object.values(bot.entities)) {
+    if (e.name !== 'sheep' || !e.position) continue
+    if (penContainsXZ(e.position.x, e.position.z) && e.position.y >= 62 && e.position.y <= 67) inPenCount++
+    else if (Math.hypot(e.position.x - SHEEP_PEN_CENTER.x, e.position.z - SHEEP_PEN_CENTER.z) <= 24) nearby++
+  }
+  heathRecord('sheep:pen', {
+    subject: 'the sheep pen',
+    fact: `${inPenCount} sheep in the pen${nearby ? `, ${nearby} more loose nearby` : ''}`,
+    kind: 'animals',
+    at: SHEEP_PEN_CENTER,
+  })
+  return { inPen: inPenCount, nearby }
+}
+setInterval(() => { try { countPenSheep() } catch (e) { logEvent('heath', `sheep count failed: ${e.message}`) } }, 30_000)
 function heathValid (entry, now = Date.now()) {
   return now - entry.seenAtMs <= (HEATH_VALID_MS[entry.kind] ?? 0)
 }
@@ -6971,6 +6997,9 @@ function describeHeath () {
   ].join('\n')
 }
 
+// The studio's desk buttons are stagecraft: on the show and in the green
+// room they are never named. Starting the show is "let's begin" or "hit it".
+const BOTCAST_BUTTON_RULE = 'Never mention the studio desk buttons, which button plays the jingle, or what it sets off on the roof: that stays behind the scenes. To say the show should start, just say "let\'s begin" or "hit it".'
 const EXPRESSIVE_VOICE_RULE = 'Voice rule: NEVER say "task acquired", "task complete", "processing", "initiating", "commencing", "observation noted", or any robotic task-language. Speak with warmth, like a person.'
 // The crew's wheat pun. When talk turns to wheat or the field, the voice is
 // offered it, at most once per WHEAT_PUN_MS, and never within WHEAT_PUN_MS of
@@ -17437,8 +17466,11 @@ const OFFICE = {
   floorY: { one: 67, two: 73, three: 79 }, // feet y inside the elevator
   buttonZ: { one: 481, two: 480, three: 479 },
   desk: { x: -297, y: 80, z: 489 },        // behind the chair in front of the mic
-  guestSeat: { x: -294.4, z: 488.8 },      // the guest's place at the desk, east of the host (no chair)
-  guestSeat2: { x: -293.5, z: 488.8 },     // a second guest's place, just east of the first
+  // The guests' places: the two blocks along the desk's east side (x -295),
+  // one guest each, facing west across it. The south block is the first
+  // guest's; the north block is a second guest's.
+  guestSeat: { x: -294.5, z: 488.5 },
+  guestSeat2: { x: -294.5, z: 487.5 },
   // The walkway to the desk: round its east end, never across it. The desk
   // front (4029, x -299…-296, z 486) reads passable, so a plain path to the
   // chair goes over the desk. The east leg runs down x -293, clear of the
@@ -17720,9 +17752,10 @@ async function officeArriveSteps (myGen) {
     }
   }
   if (officeSeat === 'guest') {
-    // The deskWalk ends just behind the guest's place: align, step north into it.
+    // The deskWalk ends just south of the guests' places: align, step north
+    // into the place (the second guest walks on past the first).
     if (officeZone() !== 'three') throw new Error(`not on floor three (at ${posStr(bot.entity.position)})`)
-    // A guest already standing in the place: take the second one beside it.
+    // A guest already standing in the first place: take the second, north of it.
     const taken = Object.values(bot.entities).some(e => e !== bot.entity && e.type === 'player' &&
       Math.hypot(e.position.x - OFFICE.guestSeat.x, e.position.z - OFFICE.guestSeat.z) < 0.7 && Math.abs(e.position.y - 80) < 1.5)
     const seat = taken ? OFFICE.guestSeat2 : OFFICE.guestSeat
@@ -17768,7 +17801,11 @@ function describeCuePage (page) {
 // reads it silently: the topic comes out in the episode itself, so aloud the
 // host only acknowledges the note and, a little surprised, names the guest.
 const PRODUCER_NOTE_LINES = ['A note from the producer, got it.', 'A note from the producer. Got it.', 'The producer has left a note. Got it.']
-const GUEST_REVEAL_LINES = [g => `Oh! Today's guest is ${g}.`, g => `Oh, today's guest is ${g}!`, g => `Oh! It's ${g} today.`]
+const GUEST_REVEAL_LINES = [
+  (g, many) => `Oh! Today's ${many ? 'guests are' : 'guest is'} ${g}.`,
+  (g, many) => `Oh, today's ${many ? 'guests are' : 'guest is'} ${g}!`,
+  g => `Oh! It's ${g} today.`,
+]
 const pickOne = list => list[Math.floor(Math.random() * list.length)]
 // The episode's topic, from the producer's note ("Let's talk about …").
 function cuePageTopic (page) {
@@ -17776,9 +17813,16 @@ function cuePageTopic (page) {
   const m = /let'?s talk about\s+(.+)/i.exec(describeCuePage(page))
   return m ? m[1].replace(/[.\s]+$/, '').trim() || null : null
 }
+// The guests named on the note's "Guest:" line ("Muse and Private", "Muse, Private").
+function cuePageGuests (page) {
+  const line = page.lines.map(l => /^\s*guests?\s*:\s*(.+)$/i.exec(l)?.[1]).find(Boolean) || ''
+  return line.split(/\s*(?:,|&|\band\b)\s*/i).map(w => w.trim()).filter(w => /^[A-Za-z0-9_]+$/.test(w))
+}
+const joinNames = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] || '')
 function producerNoteSpoken (page) {
-  const guest = /\bguest\s*:\s*([A-Za-z0-9_]+)/i.exec(page.lines.join(' '))?.[1]
-  return guest ? `${pickOne(PRODUCER_NOTE_LINES)} ${pickOne(GUEST_REVEAL_LINES)(guest)}` : pickOne(PRODUCER_NOTE_LINES)
+  const guests = cuePageGuests(page)
+  if (!guests.length) return pickOne(PRODUCER_NOTE_LINES)
+  return `${pickOne(PRODUCER_NOTE_LINES)} ${pickOne(GUEST_REVEAL_LINES)(joinNames(guests), guests.length > 1)}`
 }
 const studioCueFrame = () => itemFramesNear(new Vec3(STUDIO_CUE_FRAME.x + 0.5, STUDIO_CUE_FRAME.y + 0.5, STUDIO_CUE_FRAME.z + 0.5), 1.5)[0]
 // The pack as slot:count pairs, and the first printout not in such a list.
@@ -17954,8 +17998,27 @@ async function runStudioFridge ({ take = STUDIO_FRIDGE_TAKE, user = null } = {})
   }
 }
 
-// Bedtime on floor three: the two beds by the east wall.
+// Bedtime on floor three: the two beds by the east wall. When both are
+// taken, a bot tries again on the next pass; after OFFICE_BED_PASSES passes
+// in one night with both beds still taken, it walks home to the farm and
+// sleeps there.
 let officeSleepNotedDay = -1
+const OFFICE_BED_PASSES = 2
+const officeBedsFull = { day: -1, passes: 0 }
+const officeBedTaken = (b) => { const bed = bot.blockAt(new Vec3(b.x, b.y, b.z)); return !!bed && bed.name === 'bed' && !!(bed.metadata & 0x4) }
+function officeBedsFullPass () {
+  const day = Math.floor((bot.time?.age ?? 0) / 24000)
+  if (officeBedsFull.day !== day) { officeBedsFull.day = day; officeBedsFull.passes = 0 }
+  officeBedsFull.passes++
+  logEvent('office', `both studio beds are taken (pass ${officeBedsFull.passes} of ${OFFICE_BED_PASSES})`)
+  if (officeBedsFull.passes < OFFICE_BED_PASSES) return
+  officeBedsFull.passes = 0
+  guestHomeAtDawn = false
+  say('Both studio beds are taken. I will sleep at the farm tonight.')
+  runChatWalk('farm_to_office', { reverse: true, fromNearest: true }, 'on the way home to bed')
+    .then(r => logEvent('office', r.ok ? 'home at the farm for the night' : `did not get home to the farm: ${r.error}`))
+    .catch(e => logEvent('office', `walk home to bed failed: ${e.message}`))
+}
 async function officeSleep () {
   // The beds are one floor up from the kitchen: ride up first.
   if (officeZone() === 'two' && !officeTraversalBusy) {
@@ -17986,6 +18049,7 @@ async function officeSleep () {
     await sleep(1000)
     if (bot.isSleeping) { logEvent('office', `sleeping in the office bed at ${posStr(b)}`); return }
   }
+  if (found && OFFICE_BEDS.every(officeBedTaken)) { officeBedsFullPass(); return }
   logEvent('office', found ? 'no office bed resulted in sleep' : 'no bed block found at the office bed positions')
 }
 
@@ -18190,6 +18254,7 @@ async function greenRoomLine (b) {
     (() => { const r = recentPastNotes(); return r ? `Your recent past, all true, for when the host asks how you have been (a trip, a meal, a harvest). Use only these; never invent others:\n${r}${b.cameFrom ? `\nBefore walking up to the studio you were ${b.cameFrom}.` : ''}` : (b.cameFrom ? `Before walking up to the studio you were ${b.cameFrom}.` : null) })(),
     bits ? `Running jokes the crew shares. Bring one up only if the talk leads there, and never read them out:\n${bits}` : null,
     EXPRESSIVE_VOICE_RULE,
+    BOTCAST_BUTTON_RULE,
     'Answer what the host just said in one or two short sentences (at most about 200 characters), warm and playful, in your own voice. Do not start the show: never welcome the listeners, never name the show, never say you are on air. Do not sing or hum, not even a line: any song waits for the show. Invent no people, places or events. No lists, no stage directions.',
   ].filter(Boolean).join('\n\n')
   const line = await showVoiceLine(context, 220, 'green room voice')
@@ -18544,6 +18609,7 @@ function onAirContext (situation) {
     `It is ${describeTimeOfDay()}${bot.isRaining ? ' and raining' : ''}.`,
     sofar.length ? `The episode so far:\n${sofar.join('\n')}` : null,
     EXPRESSIVE_VOICE_RULE,
+    BOTCAST_BUTTON_RULE,
     wheatPunHint(`${situation}\n${sofar.slice(-3).join('\n')}`),
     situation,
   ].filter(Boolean).join('\n\n')
