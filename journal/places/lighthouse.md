@@ -58,3 +58,7 @@ northwest corner of the land that now holds the [[meadow-bee-cross|bee cross]] a
 
 ## The electric trains
 Two electric locomotives run in the subway, powered by the tunnel's bio-diesel generators. See [[../engineering/railways]].
+
+## Update — 2026-12-12: the smeltery and the goggles
+
+The smeltery addition was built when the Twilight Forest's underground labyrinths came up, after the Lich. There Dad forged gold casts and made Construct's Armory helmets in bronze and silver, one with night-vision goggles and one with zoom ([[../items/quantum-suit]]). The lighthouse also holds one of Oceanside's four MFSUs ([[../engineering/power#The four MFSUs]]).

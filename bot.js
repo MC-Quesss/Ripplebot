@@ -453,15 +453,15 @@ function pickAvoidingRecentPhrase (items, toPhrase = x => x) {
 }
 // Modded block type ids (stable per this world's Forge registry) that bots must
 // never walk into — see the solid-collision patch in the getBlock override.
-// 1079 = mud bricks (Dad's floor east of the river; read as air until added, 2026-09-28).
-// 622 = apiary, 623 = bee house (Dad's bee cross on spruce planks by the lighthouse,
-// centre (-404, 68, 256); Dad named them 2026-09-29). 1095 = modded fir. Roz
+// 1079 = mud bricks (the floor east of the river; read as air until added).
+// 622 = apiary, 623 = bee house (the bee cross on spruce planks by the lighthouse,
+// centre (-404, 68, 256)). 1095 = modded fir. Roz
 // suffocated at (-404, 68/69, 261) with fir at her feet and an apiary at her head.
 // 1306 = the bee cabin's window glass, 1085 = the tall column just behind it at
 // (-403, 66–69, 233) (2026-10-05: read as walk-through, so the pathfinder could
 // have routed through the windows; the door is the only way in or out).
 // 383 = two-tall block at the bee cross SE corner (-399, 68–69, 261), where
-// Dad planted a larch 2026-10-08: read as walk-through, so the pathfinder
+// a larch stands: read as walk-through, so the pathfinder
 // routed the south→east bee-house leg through it and she stuck there every
 // round. Also under the rooftop-garden farmland, so solid there too.
 // 388 = larch log, 587 = larch leaves: by 2026-10-09 that larch had grown into
@@ -473,7 +473,7 @@ function pickAvoidingRecentPhrase (items, toPhrase = x => x) {
 // 535–536), with 587 leaves. Read as walk-through: Roz suffocated walking into
 // it 2026-10-27. 1086 = purple-tree trunk, 1091 = its leaves: the SE tree of
 // the meadow bee cross (-298, 63–68, 545), which Muse's bee rung kept walking
-// into the same morning, and Dad's new landscaping west of the port path
+// into, and the landscaping west of the port path
 // (trunks at (-259, 63–66, 520) and (-259, 63–66, 526)).
 // 4037 = the wall along the east side of the Library's front steps (x -354).
 // Read as air, it is walked into at head height. 2301 = the Library lobby
@@ -980,13 +980,13 @@ async function cabinSleep () {
   logEvent('cabin', found ? 'no cabin bed resulted in sleep' : 'no bed block found at expected positions')
 }
 
-// ── Bleu de Paris gangplank (Dad's river yacht, east bank) ─────────────────
+// ── Bleu de Paris gangplank (the river yacht, east bank) ───────────────────
 // A fixed corridor like the cabin bedroom: the only safe way
 // on or off the yacht is straight along the gangplank at block z=537. The
 // gangplank is modded plank slabs (SLAB_MODDED_TYPES, 1744) over open water,
 // the shore pad sits on mud bricks (1079). See journal/procedures/gangplank-bleu-de-paris.md.
-const GANGPLANK_SHORE = { x: -222, y: 64, z: 537 } // shore side of the gangplank (Dad's pad)
-const GANGPLANK_BOAT = { x: -229, y: 64, z: 537 }  // first deck block (Dad's on-boat pad)
+const GANGPLANK_SHORE = { x: -222, y: 64, z: 537 } // shore side of the gangplank
+const GANGPLANK_BOAT = { x: -229, y: 64, z: 537 }  // first deck block on the boat
 const GANGPLANK_LINE_Z = 537.5
 // Deck extent is only partly mapped — x -233…-229 at the gangplank, stern ~z 540–542.
 // x < -228 = block -229 and west: the on-boat pad block starts at x=-228.0, and
@@ -1280,7 +1280,7 @@ async function iglooSleep () {
   }
 }
 
-// ── Bee cabin (Dad built it 2026-09-30, vanilla spruce, by the bee cross) ──
+// ── Bee cabin (vanilla spruce, by the bee cross) ───────────────────────────
 // ONE way in and out: the front door on the south wall at x -403. Everything
 // else is wall or type-1306 glass windows — never path around it.
 // See journal/places/bee-cabin.md.
@@ -1312,7 +1312,7 @@ async function beeCabinEnter () {
     await walkUntilAxis({ axis: 'z', target: BEE_CABIN_OUTSIDE_DOOR.z + 0.8, direction: 'gte', maxMs: 2000, maintainYaw: Math.PI }).catch(() => false)
   }
   // Line up on the door's centre line: from x -402.9 her shoulder caught
-  // the west jamb on the lip and the entry stalled (Dad spotted it, 2026-10-04).
+  // the west jamb on the lip and the entry stalled.
   // Checked twice — before the walk to the door and again at it, because the
   // first leg can drift her ~0.25 sideways (x -402.56 → -402.81, 2026-10-08).
   // After a sideways step, wait for the sideways momentum to die before the
@@ -3927,9 +3927,9 @@ const RIVER_ROUTE = [
   { x: -241, z: 472, throttle: 0.8, note: 'bridge north' },
   { x: -239, z: 499, throttle: 0.7, note: 'under the bridge' },
   { x: -245, z: 517, throttle: 0.6, note: 'bridge south' },
-  // Dad rebuilt the port as a dock on 2026-09-28: plank boardwalk x -255…-254,
-  // finger piers at z 522/526/530 out to x -251 (Dad added a fourth at z 518 on
-  // 2026-10-27, opening a north slip z 519…521). Come in east of the pier ends,
+  // The port is a dock: plank boardwalk x -255…-254, finger piers at
+  // z 518/522/526/530 out to x -251 (the z 518 pier opens a north slip
+  // z 519…521). Come in east of the pier ends,
   // then straight west into the middle slip (water x -253…-251, z 523…525) —
   // second from the north.
   // range 1: arrive ON the slip's centre line — at the default 3 the boat came
@@ -3962,8 +3962,8 @@ async function mountNearestBoat (radius = 8, { preferId = null } = {}) {
 
 // Leaving the Bleu de Paris: gangplank → grass landing → the paddle boat we came
 // in → farm port. Legs are the ones paddled out that day, reversed.
-// Dad reworked the east bank 2026-09-28 (a bridge at z≈550, x -231…-229, with
-// modded 2147/4029 blocks; the old landing grass at (-226, 62, 548) is gone).
+// The east bank has a bridge at z≈550, x -231…-229, with modded 2147/4029
+// blocks; there is no landing grass at (-226, 62, 548).
 // Land on the new grass row at z=549, north side of the bridge — never under it.
 const BLEU_LANDING = { x: -229, y: 63, z: 549 }
 const FARM_PORT_LANDING = { x: -254, y: 63, z: 524 } // boardwalk beside the middle slip
@@ -4628,7 +4628,7 @@ async function runBeeRoundBody (gen) {
 // time. Order now: eat from the pack; when the pack runs low, restock from the
 // bee cabin chest; only when that chest is empty too, sail home, restock from
 // the kitchen chest, and sail back to the bees (the keeper restarts on arrival).
-const BEE_CABIN_FOOD_CHEST = { x: -403, y: 66, z: 238 } // bottom double chest, Quesss keeps it stocked
+const BEE_CABIN_FOOD_CHEST = { x: -403, y: 66, z: 238 } // bottom double chest, kept stocked
 const BEE_PACK_FOOD_MIN = 8    // restock below this many food items in the pack
 const BEE_PACK_FOOD_TAKE = 32  // take from the cabin chest
 const BEE_HOME_FOOD_TAKE = 64  // take from the kitchen chest on a food run
@@ -4843,11 +4843,15 @@ function furCount () {
 function fullFurStack () { return furCount() >= 64 }
 // Shift-click every pack stack of a modded item type into the open container.
 // win.deposit can't move these: mineflayer asserts the type is in its registry.
-async function quickMoveType (win, type) {
+// keepStacks: that many of the largest stacks stay in the pack.
+async function quickMoveType (win, type, { keepStacks = 0 } = {}) {
   let moved = 0
+  const kept = new Set(win.slots.map((it, s) => ({ it, s }))
+    .filter(({ it, s }) => it && it.type === type && s >= win.inventoryStart && s < win.inventoryEnd)
+    .sort((a, b) => b.it.count - a.it.count).slice(0, keepStacks).map(({ s }) => s))
   for (let s = win.inventoryStart; s < win.inventoryEnd; s++) {
     const it = win.slots[s]
-    if (!it || it.type !== type) continue
+    if (!it || it.type !== type || kept.has(s)) continue
     // A "Server rejected transaction" here is usually benign — the stack still
     // moves (coffee beans, 2026-11-08: 31 reached the chest, but the throw
     // skipped the seed toss and the walk home). Count by what left the pack.
@@ -5940,9 +5944,7 @@ async function beeDockLandAndWalkUp (myGen) {
 async function beeDockClimb () {
   const onPlanks = () => { const p = bot.entity.position; return p.x >= BEE_DOCK_PLANKS_X - 0.3 && p.y >= 62.8 && !bot.entity.isInWater }
   for (let i = 0; i < 4 && !onPlanks(); i++) {
-    // A torch post at (-417, 63, 289) blocked Muse's step east (2026-10-05);
-    // Dad took the west-side posts down the same day. The 10-03 landing came
-    // ashore at z 288.4 — still step off there.
+    // The west-side torch posts are gone; step off at z 288.4.
     const pz = bot.entity.position.z
     if (pz > BEE_DOCK_CLEAR_Z) {
       await bot.look(0, 0, true)
@@ -6143,7 +6145,7 @@ async function runBeeVoyageHome ({ force = false } = {}) {
 // Front door ↔ farm port by the vanilla grass path, never cutting
 // corners. A free pathTo from the port to the field
 // stuck Roz on the corner by the MTAC. Each corner is a waypoint so the
-// pathfinder can't shortcut; (-256, 546) is the corner Dad marked. The birch
+// pathfinder can't shortcut; (-256, 546) is the marked corner. The birch
 // stair step at (-277, 63, 548) stalls a plain walk; when the pathfinder
 // stalls on a straight leg, walkFarmPath hops it (jump held, walk_until).
 const FARM_PATH_DOOR_TO_PORT = [
@@ -6151,7 +6153,7 @@ const FARM_PATH_DOOR_TO_PORT = [
   { x: -277, y: 63, z: 560 },
   { x: -277, y: 63, z: 545 }, // corner: path turns east
   { x: -260, y: 63, z: 545 },
-  { x: -256, y: 63, z: 546 }, // Dad's corner point
+  { x: -256, y: 63, z: 546 }, // the marked corner
   { x: -256, y: 63, z: 535 },
   { x: -256, y: 63, z: 528 },
   FARM_PORT_LANDING,
@@ -8185,18 +8187,22 @@ function findBenchBlock () {
 }
 
 function openBench (benchBlock = findBenchBlock()) {
+  if (!benchBlock) return Promise.reject(new Error('no bench or crafting table at the house crafting spot'))
+  return openBlockWindow(benchBlock, 'bench')
+}
+// Right-click a block and wait for its window, vanilla or an adopted Forge GUI.
+function openBlockWindow (block, label, ms = 3000) {
   return new Promise((resolve, reject) => {
-    if (!benchBlock) return reject(new Error('no bench or crafting table at the house crafting spot'))
     const timeout = setTimeout(() => {
       bot.removeListener('windowOpen', onOpen)
-      reject(new Error('bench window did not open in 3s'))
-    }, 3000)
+      reject(new Error(`${label} window did not open in ${ms / 1000}s`))
+    }, ms)
     const onOpen = (win) => {
       clearTimeout(timeout)
       resolve(win)
     }
     bot.once('windowOpen', onOpen)
-    bot.activateBlock(benchBlock).catch(e => {
+    bot.activateBlock(block).catch(e => {
       clearTimeout(timeout)
       bot.removeListener('windowOpen', onOpen)
       reject(e)
@@ -10933,11 +10939,13 @@ async function runHarvestCoffee ({ user, auto = false } = {}) {
     logEvent('coffee', `clicked=${clicked} reset=${reset} beans +${beans - beansBefore} (pack ${beans}) seeds ${seeds}`)
 
     // Beans into the coffee chest. Shift-click merges onto the stacks already
-    // there.
+    // there. The studio's owner keeps its largest stack, fuel for the studio's
+    // Culinary Generator.
     let stored = 0
-    if (beans > 0) {
+    const keepStacks = officeIsMine() ? 1 : 0
+    if (beans > 0 && (!keepStacks || bot.inventory.items().filter(i => i.type === COFFEE_BEAN_TYPE).length > 1)) {
       await pathTo({ x: -288, y: 63, z: 573 }, 1, 8000)
-      stored = await withContainer(COFFEE_CHEST, (win) => quickMoveType(win, COFFEE_BEAN_TYPE), { label: 'coffee chest' })
+      stored = await withContainer(COFFEE_CHEST, (win) => quickMoveType(win, COFFEE_BEAN_TYPE, { keepStacks }), { label: 'coffee chest' })
       logEvent('coffee', `stored ${stored} beans (pack now ${packCount(COFFEE_BEAN_TYPE)})`)
     }
 
@@ -15263,7 +15271,7 @@ const CHAT_HANDLERS = [
     // request, a server command, or a fire-duty code is refused.
     name: 'repeat_line',
     fromBots: true,
-    // "Private, a request from Dad. Repeat after me: …" puts the name and the
+    // "Private, a request from the farm. Repeat after me: …" puts the name and the
     // request in different sentences, so the whole message is checked;
     // repeatLineFrom decides which bot was asked.
     wholeMessage: true,
@@ -15968,9 +15976,8 @@ const CHAT_INTENTS = {
     hint: 'take the boat out / go boating / paddle around the pond — a fun leisure activity. Also "get in the boat" / "get in my boat": away from the farm she boards the nearest boat and rides along',
     run: async () => {
       abortGen++
-      // The pond routine is a farm routine: away from home it boarded Dad's
-      // boat at the north shore, got out again at the bee dock and swam for
-      // the farm pond (2026-11-16). Away from the farm, just get in and sit.
+      // The pond routine is a farm routine; away from the farm it would swim
+      // for the farm pond. Away from the farm, just get in and sit.
       if (distanceFromHome() > HOME_RADIUS) {
         const aboard = !!bot.vehicle || await mountNearestBoat(8).catch(() => false)
         logEvent('boat', aboard ? 'away from the farm: boarded the nearest boat, riding along' : `away from the farm: no boat within reach at ${posStr(bot.entity.position)}`)
@@ -16538,6 +16545,9 @@ function inAnotherBotsConversation (person) {
 async function routeChat (username, message, { namedMe, fromBot }) {
   if (quietMode) return // quiet hours: no LLM/API engagement at all
   if (brainMode === 'helm') return // operator drives all chat from the terminal
+  // Lines to or from the Oracle are never sent to a model: the operator at
+  // the helm answers them.
+  if (!namedMe && /\boracle\b/i.test(message)) { logEvent('chat-router', `${username}: an Oracle line; listening`); return }
   if (botcastHolds()) return // someone is on air: the guest answers the host, everyone else listens
   // While an episode is on or about to start, a bot that is not its guest
   // answers only lines that name it (orders and questions), never chimes in.
@@ -17167,8 +17177,8 @@ bot.on('physicsTick', () => {
   if (followTarget) return
   const me = bot.entity?.position
   if (!me) return
-  // Farm-only: the blind 1.5-block sidestep pushed Roz off the bee-cove dock
-  // into the sea when Dad stood beside her (2026-09-30, drowned).
+  // Farm-only: away from the farm the blind 1.5-block sidestep can step off a
+  // dock into the sea.
   if (bot.vehicle || distanceFromHome() > HOME_RADIUS) return
   const tooClose = nearbyPlayers(0.8)
   if (tooClose.length === 0) return
@@ -17261,8 +17271,8 @@ bot.on('physicsTick', () => {
 // that isn't loaded. Walking a chain of short legs keeps every goal inside
 // loaded chunks — and gives us a checkpoint to verify progress honestly.
 //
-// farm_to_igloo was traced at 1 Hz across five follow-walks with Quesss on
-// 2026-07-29. Every y comes from those traces rather than being guessed,
+// farm_to_igloo was traced at 1 Hz across five follow-walks. Every y comes
+// from those traces rather than being guessed,
 // because pathTo()'s arrival test is |bot.y - leg.y| <= 1.5 regardless of the
 // horizontal range — a wrong y stalls the bot on a leg it is already standing
 // on. Full measurements, the z 650–690 lane fork, and why the roof start is
@@ -18235,7 +18245,7 @@ function openShow (host, message) {
   noteOnAir(host, message)
   loadJournalPages()
   oracleReset()
-  if (officeIsMine()) oracle.build().catch(() => {})
+  if (oracleOn()) oracle.build().catch(() => {})
 }
 // resume: false when the guest still has a walk home ahead; the walk resumes
 // fire duty when it ends.
@@ -18589,7 +18599,11 @@ function noteEpisodeNumber (message) {
 //    show's topic names an installed mod.
 const oracle = require('./oracle')
 const ORACLE_GAP_MS = 45_000
-const ORACLE_ASK_RE = /oracle/i
+// A line that speaks to the Oracle, not one that mentions it ("the oracle").
+const ORACLE_ASK_RE = /(?<!\bthe\s)\boracle\b/i
+// The Oracle works only for an operator at the helm, from the studio owner's
+// bot: it reads the mod jars on this machine and calls no paid service.
+function oracleOn () { return brainMode === 'helm' && officeIsMine() }
 const oracleState = { lastAt: 0, segmentUsed: false, historyDone: false, busy: false }
 function oracleReset () { oracleState.segmentUsed = false; oracleState.historyDone = false }
 async function oracleSpeak (text, why) {
@@ -18601,7 +18615,7 @@ async function oracleSpeak (text, why) {
   say(text, { onAir: true, exact: true, prefix: 'Oracle: ' })
 }
 async function oracleHear (username, message) {
-  if (!officeIsMine() || !botcastLive() || ORACLE_LINE_RE.test(message) || oracleState.busy) return
+  if (!oracleOn() || !botcastLive() || ORACLE_LINE_RE.test(message) || oracleState.busy) return
   oracleState.busy = true
   try {
     if (ORACLE_ASK_RE.test(message)) {
@@ -18615,7 +18629,7 @@ async function oracleHear (username, message) {
 }
 async function oracleSegmentMarker () {
   oracleState.segmentUsed = false
-  if (!officeIsMine() || !botcastLive() || oracleState.historyDone) return
+  if (!oracleOn() || !botcastLive() || oracleState.historyDone) return
   oracleState.historyDone = true
   const topic = botcast?.hostTopic || ''
   if (!topic) return
@@ -19240,6 +19254,87 @@ setInterval(() => {
   goIdleToFloorTwo().finally(() => { studioIdle.busy = false })
 }, 5000)
 
+// The kitchen's Culinary Generator (Extra Utilities 2) burns food into power
+// for the coffee machine. A coffee bean put into its empty fuel slot starts
+// burning at once and the slot reads empty again, so beans go in one at a time
+// until one stays in the slot. While the studio's owner waits on floor two it
+// visits every CULINARY_CHECK_MS. A visit looks again after CULINARY_RECHECK_MS:
+// if the waiting bean has gone into the fire, the machine is still hungry, so
+// it feeds again and keeps going; a bean still waiting means the machine is
+// full, and the visit ends. The coffee run keeps a stack of beans in the pack
+// for it.
+const CULINARY_GEN = { x: -297, y: 73, z: 483 }
+const CULINARY_GEN_TYPE = 1322
+const CULINARY_STAND = { x: -295, y: 73, z: 485 }
+const CULINARY_FUEL_SLOT = 1
+const CULINARY_CHECK_MS = 60_000
+const CULINARY_RECHECK_MS = 75_000 // a bean burns in about a minute
+const CULINARY_MAX_BEANS = 4 // per look
+const CULINARY_MAX_LOOKS = 40
+const culinary = { lastAt: 0, busy: false }
+async function feedCulinaryGenerator () {
+  if (!packCount(COFFEE_BEAN_TYPE)) return { ok: false, error: 'no coffee beans on hand' }
+  const task = beginTask('culinary', 'coffee for the generator')
+  if (!task.allowed) return { ok: false, error: 'busy' }
+  culinary.lastAt = Date.now()
+  try {
+    await pathTo(CULINARY_STAND, 0, 8000)
+    let added = 0
+    let looks = 0
+    let full = false
+    while (looks < CULINARY_MAX_LOOKS && packCount(COFFEE_BEAN_TYPE)) {
+      checkAbort(task.myGen)
+      looks++
+      const r = await culinaryLook()
+      added += r.added
+      // Nothing to add on a second look: the bean is still waiting.
+      if (looks > 1 && r.added === 0) { full = true; break }
+      if (!r.fuel) break // the beans ran out mid-look
+      await sleep(CULINARY_RECHECK_MS)
+      checkAbort(task.myGen)
+      if (isBedtime() || broadcastUnderway() || studioSignal.busy || officeZone() !== 'two') break
+    }
+    logEvent('culinary', `${looks} look${looks === 1 ? '' : 's'}, added ${added} bean${added === 1 ? '' : 's'}${full ? '; the machine is full' : ''}; ${packCount(COFFEE_BEAN_TYPE)} on hand`)
+    return { ok: true, looks, added, full, onHand: packCount(COFFEE_BEAN_TYPE) }
+  } catch (e) {
+    if (!(e instanceof AbortError)) logEvent('culinary', `stopped: ${e.message}`)
+    return { ok: false, error: e.message }
+  } finally {
+    task.end()
+  }
+}
+// One look in the generator: beans go in one at a time until one stays.
+async function culinaryLook () {
+  const block = blockAtPos(CULINARY_GEN)
+  if (!block || block.type !== CULINARY_GEN_TYPE) throw new Error(`no Culinary Generator at ${posStr(CULINARY_GEN)}`)
+  const win = await openBlockWindow(block, 'Culinary Generator')
+  let added = 0
+  try {
+    await sleep(400)
+    while (!win.slots[CULINARY_FUEL_SLOT] && added < CULINARY_MAX_BEANS) {
+      const bean = win.slots.findIndex((it, s) => s >= win.inventoryStart && it && it.type === COFFEE_BEAN_TYPE)
+      if (bean < 0) break
+      await benignClick('culinary', 'pick up the beans', () => bot.clickWindow(bean, 0, 0))
+      await benignClick('culinary', 'one bean in', () => bot.clickWindow(CULINARY_FUEL_SLOT, 1, 0))
+      await benignClick('culinary', 'beans back', () => bot.clickWindow(bean, 0, 0))
+      added++
+      await sleep(1000)
+    }
+  } finally {
+    try { await emptyCursor(win) } catch (_) {}
+    try { win.close() } catch (_) {}
+  }
+  return { added, fuel: win.slots[CULINARY_FUEL_SLOT]?.count || 0 }
+}
+setInterval(() => {
+  if (!officeIsMine() || culinary.busy || !rawState.spawned || !bot.entity || bot.isSleeping) return
+  if (officeZone() !== 'two' || Date.now() - culinary.lastAt < CULINARY_CHECK_MS) return
+  if (taskBusy() || broadcastUnderway() || isBedtime() || followTarget || officeTraversalBusy || studioIdle.busy) return
+  if (Date.now() - lastOperatorAt < STUDIO_IDLE_MS || !packCount(COFFEE_BEAN_TYPE)) return
+  culinary.busy = true
+  feedCulinaryGenerator().finally(() => { culinary.busy = false })
+}, 30_000)
+
 // The walking road home from here: the one with a leg nearest to us.
 // Inside the Library counts as on the Library road.
 function pickHomeRoute () {
@@ -19761,8 +19856,8 @@ const CANT_SEE_LINES = [
 // Companion bots match two ways: account-style names ("Musebot", "Ripplebot",
 // "Rainbot6032" — "bot" optionally followed by digits), or the persona display
 // names from personas/*.json ("Roz", "Muse", ...) — the server shows bots
-// under their nicknames, which don't end in "bot". Humans (e.g. "Quesss",
-// "Dad") match neither.
+// under their nicknames, which don't end in "bot". A human's name matches
+// neither.
 
 function humanPlayersOnline () {
   return Object.keys(bot.players || {}).some(n => n !== bot.username && !looksLikeBot(n) && !isPlayerAfk(n))
@@ -20251,6 +20346,7 @@ async function waitForNarration (maxMs = 60000, beatMs = 0, leadMs = NARRATION_S
 }
 registerCommand('studio_floor', (args) => runStudioFloor(args?.floor || 'two'))
 registerCommand('studio_idle', () => ({ ok: true, ...studioIdleHolds() }))
+registerCommand('culinary_feed', () => feedCulinaryGenerator())
 // Walk between the desk and the balcony off floor three, either way.
 // args.back: true walks from the balcony to the desk (and into the chair).
 registerCommand('studio_balcony', async (args) => {
@@ -20369,7 +20465,7 @@ function genomeOf (item) {
   } catch { return null }
 }
 registerCommand('ground_items', (args, cmd) => {
-  // What the dropped items around the bot are, with genomes (Quesss's saplings, 2026-10-23).
+  // What the dropped items around the bot are, with genomes.
   const p = bot.entity.position
   const radius = Number(args.radius ?? 16)
   const list = Object.values(bot.entities)
@@ -20878,7 +20974,7 @@ registerCommand('toss_slot', (args, cmd) => {
   })).catch(e => ({ ok: false, error: e.message }))
 })
 registerCommand('sign_book', (args, cmd) => {
-  // Write and sign a book & quill (Dad's history books, 2026-10-30).
+  // Write and sign a book & quill.
   // args: { title, author?, pages?: [..], pages_file?: path to a JSON array
   //         of page strings, slot?: inventory slot (default: first writable_book),
   //         sign?: false to write without signing }

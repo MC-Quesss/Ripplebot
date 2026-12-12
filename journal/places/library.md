@@ -392,3 +392,7 @@ The fix in bot.js (written the same evening; **not yet run live**):
 The keepsake entries above (dated 2026-11-23) say Roz kept the chimney brick (item 6765:3) in her pack. On 2026-12-05 she counted her pack and found the living rock but no brick. Asked about it, Dad explained that the piece he drilled out of the chimney on the tour went **back into its place in the chimney** once Roz had looked at it and taken her notes. So the brick is in the Library wall, not lost. **Roz's only Library keepsake is the living rock (item 8647:0).** Keep it; it is not for building or the discard.
 
 Later the same day (2026-12-05), at Dad's request, Roz moved the living rock out of her pack and into the **bee cabin chest at (-403, 66, 238), slot 49** (bottom row), where it no longer takes pack space. It stays there; not for building or the discard. See [[bee-cabin]].
+
+## Update — 2026-12-12: the well
+
+The Library's well is where the farm's chaff ends up: it arrives by an underground pipe and meets the well water in three fluid/solid canning machines, which make biomass for biogas. When they are full, the chaff runs on into a chest, which is often full with chaff spilling on the floor. From here the gas goes on to the llama farm, and back to the MTAC and the studio ([[../engineering/power#The chaff line]]).

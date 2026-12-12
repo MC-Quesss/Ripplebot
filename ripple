@@ -694,7 +694,8 @@ function narrate (name, text) {
   const oracleSaid = oracleWords(name, spoken)
   if (oracleSaid) {
     narr.queue.push({ chime: true })
-    narr.queue.push({ name: 'Oracle', text: oracleSaid, raw: oracleSaid, cloud: true })
+    // The Oracle's voice is a local one, never a paid cloud voice.
+    narr.queue.push({ name: 'Oracle', text: oracleSaid, raw: oracleSaid, cloud: false })
   } else narr.queue.push({ name, text: spoken, raw: text, cloud: true })
   if (jingle === 'after') narr.queue.push({ jingle: true })
   // A backlog drops its oldest spoken lines, never a jingle.

@@ -45,3 +45,8 @@ Each hotel room has its own coffee machine (Quesss, 2026-11-24).
 Plan (Quesss, 2026-11-24): first Roz gets the hang of the [[library]], then Quesss shows her inside the MTAC, including a swim in the pool.
 
 - Vis crystals (Thaumcraft): many underneath the MTAC, per Quesss 2026-11-24; not seen by Roz. See [[../recipes/thaumcraft-first-steps]].
+
+## Update — 2026-12-12: the name, and an MFSU (THE MINE CLUB)
+
+- **The name:** MTAC stands for the Mike Tomlin Aquatic Center, after the Pittsburgh Steelers coach. In Oceanside's telling he is also a builder of stadiums and sports facilities, ringed by apartment buildings and communities. The whole story is saved for its own episode ([[../shows/todo-episode-ideas]]).
+- **Power:** the MTAC probably holds the fourth MFSU, mostly for recharging the [[../items/quantum-suit]]. Biogas from the crew's chaff is pumped back here from the Library well ([[../engineering/power#The chaff line]]).

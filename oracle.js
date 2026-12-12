@@ -265,11 +265,11 @@ async function findRecipe (item) {
 }
 
 // Items named in a line: the longest names first, whole words only.
-// Items that share a name are answered from IndustrialCraft 2 or Railcraft
-// first; another mod's version only when the line names that mod, or when
-// neither of those has the item. An answer from a mod other than those two,
-// for a shared name, says whose it is.
-const DEFAULT_MODS = ['ic2', 'railcraft']
+// Items that share a name are answered first from IndustrialCraft 2,
+// Railcraft, Tinkers' Construct or Construct's Armory; another mod's version
+// only when the line names that mod, or when none of those has the item. An
+// answer from another mod, for a shared name, says whose it is.
+const DEFAULT_MODS = ['ic2', 'railcraft', 'tconstruct', 'conarm']
 function preferredHits (hits, named) {
   if (named) {
     const own = hits.filter(h => h.modid === named.modid && h.jar === named.jar)

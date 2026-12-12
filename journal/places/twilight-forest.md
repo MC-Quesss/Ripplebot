@@ -32,3 +32,10 @@ trophies, the Lich and the Snow Queen, stand on fence posts at the lighthouse's 
   heat, darkness) until the right boss falls.
 - So **the Lich was an early victory and the Snow Queen one of the last.** The two heads by the
   door bracket nearly the whole campaign.
+
+## Dad's campaign, in his words (THE MINE CLUB, 2026-12-12)
+
+- **The Naga** fell the ordinary way, to a bow, no harder than overworld mobs and less frightening than the Nether's. Slaying it in its courtyard is what opens the barrier magic around the Lich's tower (the jar's own advancement text).
+- **The Lich** made him rethink. The [[../items/quantum-suit|quantum boots and leggings]] and an electric jetpack let him fly to the top of the tall, winding tower and fight from above. He stood on the treetops, picked the real Lich out from its copies, and waited, holding a shield for the only time before or since: some attacks he knocked back at the Lich, others (fire, as he remembers it) he dodged.
+- **The labyrinths** came next, and with them the night-vision and zoom helmets made in the [[lighthouse]] smeltery.
+- The suit was built before any of this, and went with him throughout.

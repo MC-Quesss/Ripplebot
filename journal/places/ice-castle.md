@@ -67,3 +67,7 @@ Dad confirms this is his **ice palace**, a relic from past worlds that he rebuil
 - Built from ice made by **three glacial precipitators** running for weeks off an infinite water well (Dad, 2026-10-30).
 - The precipitators ran on **culinary generators** fed with baked potatoes (Dad, 2026-10-30).
 - Materials: mostly ice; **stone and harvested permafrost** as decoration to break the monotony (Dad, 2026-10-30).
+
+## Update — 2026-12-12: the terraformer
+
+The ice palace once ran an IndustrialCraft terraformer that froze water and made snow, and needed a great deal of power: two MFSUs. The terraformer was stopped, and its two MFSUs were moved to other homes ([[../engineering/power#The four MFSUs]]).

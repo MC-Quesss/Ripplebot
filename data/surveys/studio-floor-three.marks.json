@@ -1,0 +1,271 @@
+{
+  "title": "Studio, floor three",
+  "types": {
+    "2179": "#",
+    "159": "#",
+    "2325": "#",
+    "2289": "#",
+    "251": "#",
+    "253": "#",
+    "4029": "D",
+    "3511": "D",
+    "3040": "h",
+    "1946": "~",
+    "266": "#"
+  },
+  "cells": {
+    "-299,487": "D",
+    "-299,488": "D",
+    "-296,487": "D",
+    "-296,488": "D",
+    "-297,487": "D",
+    "-302,487": ".",
+    "-294,487": "h",
+    "-297,483": "w",
+    "-294,481": "F"
+  },
+  "outside": [
+    [
+      -307,
+      477,
+      -303,
+      480
+    ]
+  ],
+  "legend": {
+    "D": "Desk",
+    "h": "Low bookcase",
+    "~": "Arch or doorway (walk-through)",
+    "w": "Water pipe",
+    "F": "Fibre cable",
+    "#": "Wall / window"
+  },
+  "spots": {
+    "S": {
+      "label": "Roz's place at the mic",
+      "tag": "ROZ",
+      "colour": "#2e9d5b",
+      "cells": [
+        "-297,488"
+      ]
+    },
+    "P": {
+      "label": "Producer Notes",
+      "tag": "notes",
+      "colour": "#2f7fd8",
+      "cells": [
+        "-298,486"
+      ]
+    },
+    "g": {
+      "label": "Guest place 1",
+      "tag": "G1",
+      "colour": "#f0c419",
+      "cells": [
+        "-295,488"
+      ]
+    },
+    "G": {
+      "label": "Guest place 2",
+      "tag": "G2",
+      "colour": "#f0c419",
+      "cells": [
+        "-295,487"
+      ]
+    },
+    "E": {
+      "label": "Elevator",
+      "tag": "lift",
+      "colour": "#7fd1c7",
+      "cells": [
+        "-291,479",
+        "-290,479",
+        "-291,480",
+        "-290,480",
+        "-291,481",
+        "-290,481"
+      ]
+    },
+    "1": {
+      "label": "Lift button 1: to floor one, the lobby (a button on the wall under its floor sign, not a path)",
+      "tag": "b1",
+      "colour": "#3f8f86",
+      "cells": [
+        "-292,481"
+      ]
+    },
+    "2": {
+      "label": "Lift button 2: to floor two, the kitchen (a button on the wall under its floor sign, not a path)",
+      "tag": "b2",
+      "colour": "#3f8f86",
+      "cells": [
+        "-292,480"
+      ]
+    },
+    "3": {
+      "label": "Lift button 3: to floor three, the studio (a button on the wall under its floor sign, not a path)",
+      "tag": "b3",
+      "colour": "#3f8f86",
+      "cells": [
+        "-292,479"
+      ]
+    },
+    "U": {
+      "label": "Stairs",
+      "tag": "roof",
+      "colour": "#a97c50",
+      "cells": [
+        "-297,478",
+        "-297,479",
+        "-298,478",
+        "-298,479",
+        "-299,478",
+        "-299,479"
+      ]
+    },
+    "V": {
+      "label": "Stairs to floor two",
+      "tag": "fl2",
+      "colour": "#a97c50",
+      "cells": [
+        "-297,480",
+        "-297,481",
+        "-298,480",
+        "-298,481",
+        "-299,480",
+        "-299,481"
+      ]
+    },
+    "L": {
+      "label": "Stairwell landing",
+      "colour": "#efe2c8",
+      "cells": [
+        "-301,478",
+        "-301,479",
+        "-301,480",
+        "-300,478",
+        "-300,479",
+        "-300,480",
+        "-300,481",
+        "-296,478",
+        "-296,479",
+        "-296,480",
+        "-296,481",
+        "-295,478",
+        "-295,479",
+        "-295,480",
+        "-295,481"
+      ],
+      "tag": ""
+    },
+    "H": {
+      "label": "Ladder to the roof",
+      "tag": "",
+      "colour": "#6b4f2a",
+      "cells": [
+        "-301,481"
+      ]
+    }
+  },
+  "notes": [
+    "Chair to cue page: round the desk's east end, never across it: east past the guest places, north to z 486, then west along the step row (z 485) to (-297, 485), facing the page on the back of the monitor.",
+    "The step row (z 485) is oak stairs between the white floor and the lower wooden floor. Cross it one block at a time.",
+    "The desk front along z 486 is partial blocks: not a path, even though the game reports it as walk-through.",
+    "Balcony: west along z 485, through the arch at x -301.",
+    "The balcony's edge is a row of wooden slabs, a half step you can stand on; the glass railing is beyond it. Two lanterns hang high on each side of the arch; their invisible light blocks (type 3855) read in a few squares but block nothing.",
+    "The north room (top left) has never been walked; the purple blocks are modded furniture still unnamed."
+  ],
+  "colours": {
+    "h": "#5d7a3a",
+    "w": "#4a90c8",
+    "F": "#e07b39"
+  },
+  "rounded": {
+    "-294,487": "se:0.5"
+  },
+  "partial": {
+    "-299,486": "s",
+    "-298,486": "s",
+    "-297,486": "s",
+    "-296,486": "s",
+    "-298,488": "n:0.5",
+    "-293,487": "s:0.5",
+    "-290,487": "s:0.5",
+    "-289,487": "s:0.5",
+    "-294,488": "e:0.5",
+    "-294,489": "e:0.5"
+  },
+  "key_groups": [
+    {
+      "title": "Where you can be",
+      "chars": [
+        ".",
+        ",",
+        "_",
+        "~",
+        "E",
+        "S",
+        "g",
+        "G",
+        "U",
+        "V",
+        "L",
+        "H"
+      ]
+    },
+    {
+      "title": "Things to use",
+      "chars": [
+        "P",
+        "c",
+        "b"
+      ]
+    },
+    {
+      "title": "In the way",
+      "chars": [
+        "#",
+        "^",
+        "D",
+        "h",
+        "?",
+        "w",
+        "F"
+      ]
+    }
+  ],
+  "key_hide": [
+    " ",
+    "1",
+    "2",
+    "3",
+    "V"
+  ],
+  "pdf_notes": false,
+  "lines": [
+    [
+      -299,
+      480,
+      -295.8,
+      480
+    ],
+    [
+      -299,
+      480,
+      -299,
+      482
+    ]
+  ],
+  "posts": [
+    [
+      -295.8,
+      480,
+      0.4
+    ]
+  ],
+  "compass": {
+    "x": -306.0,
+    "z": 477.5,
+    "size": 3.0
+  }
+}

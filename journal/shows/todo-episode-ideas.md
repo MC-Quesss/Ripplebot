@@ -30,3 +30,20 @@ A notebook for the producer: questions the journal cannot answer yet, any of whi
 ## From the void crystal episode
 - **The reconstructor village**: its exact name off the waystone, where it lies, and what else is in the engineer's house.
 - **Waystones of Oceanside**: which ones are activated, and which villages they stand in.
+
+## From the quantum suit episode
+- **The MTAC, the whole story**: Mike Tomlin, the hotel, the pool, the coffee machines, the basement pump, and what its MFSU runs ([[../places/mtac]]). Promised on air.
+- **The rest of the Twilight Forest**: the Minoshroom, the Hydra, the Knight Phantoms, the Ur-Ghast, the Snow Queen; which ones the suit helped with.
+- **Iridium**: where the expeditions found it, and how much sits raw in the stockpile.
+- **The terraformer**: what the ice palace looked like while it ran, and why it stopped.
+- **Side by side**: night-vision goggles against the quantum helmet; bronze against silver helmets.
+- **The biogas surplus**: what the full chest at the Library well could become, if anything.
+
+## Next episode: connections (producer's topic)
+
+Where the materials we use really come from: follow each thing back along its chain.
+
+- **Birch → charcoal → the jingle trains.** The bee cabin's birch grove and north furnace make the charcoal that fuels the jingle train line.
+- **Sugar cane → cane blocks → paper → the producer's cue pages.** The cane by the bee cabin ends up as the printouts on the studio desk.
+- Other chains worth tracing on air: wheat → plantballs → the hopper → biogas; potatoes → the hopper and the kitchen; coffee beans → the Culinary Generator → the coffee machine.
+- **Two fuels for two lines**: charcoal (grows back) for the busy jingle trains; coal coke for the ice palace subway, because real coal is either carbon fibre or coke and the coke oven is slow. See [[../engineering/railways]].

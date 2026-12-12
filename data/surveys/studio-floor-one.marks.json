@@ -1,0 +1,184 @@
+{
+  "title": "Studio, lobby",
+  "types": {
+    "2179": "#",
+    "159": "#",
+    "20": "#",
+    "2325": "#",
+    "266": "#",
+    "251": "#",
+    "1946": "~",
+    "2182": "#"
+  },
+  "cells": {
+    "-296,489": "#",
+    "-292,489": "#",
+    "-294,481": "F"
+  },
+  "legend": {
+    "#": "Wall / window",
+    "~": "Arch or doorway (walk-through)",
+    "F": "Fibre cable",
+    "d": "Front door"
+  },
+  "colours": {
+    "F": "#e07b39"
+  },
+  "spots": {
+    "E": {
+      "label": "Elevator",
+      "tag": "lift",
+      "colour": "#7fd1c7",
+      "cells": [
+        "-291,479",
+        "-290,479",
+        "-291,480",
+        "-290,480",
+        "-291,481",
+        "-290,481"
+      ]
+    },
+    "1": {
+      "label": "Lift button 1: to floor one, the lobby (a button on the wall under its floor sign, not a path)",
+      "tag": "b1",
+      "colour": "#3f8f86",
+      "cells": [
+        "-292,481"
+      ]
+    },
+    "2": {
+      "label": "Lift button 2: to floor two, the kitchen (a button on the wall under its floor sign, not a path)",
+      "tag": "b2",
+      "colour": "#3f8f86",
+      "cells": [
+        "-292,480"
+      ]
+    },
+    "3": {
+      "label": "Lift button 3: to floor three, the studio (a button on the wall under its floor sign, not a path)",
+      "tag": "b3",
+      "colour": "#3f8f86",
+      "cells": [
+        "-292,479"
+      ]
+    },
+    "U": {
+      "label": "Stairs",
+      "tag": "fl2",
+      "colour": "#a97c50",
+      "cells": [
+        "-297,478",
+        "-297,479",
+        "-298,478",
+        "-298,479",
+        "-299,478",
+        "-299,479"
+      ]
+    },
+    "V": {
+      "label": "Stairs to the basement",
+      "tag": "bsmt",
+      "colour": "#a97c50",
+      "cells": [
+        "-297,480",
+        "-297,481",
+        "-298,480",
+        "-298,481",
+        "-299,480",
+        "-299,481"
+      ]
+    },
+    "L": {
+      "label": "Stairwell landing",
+      "colour": "#efe2c8",
+      "cells": [
+        "-301,478",
+        "-301,479",
+        "-301,480",
+        "-300,478",
+        "-300,479",
+        "-300,480",
+        "-300,481",
+        "-296,478",
+        "-296,479",
+        "-296,480",
+        "-296,481",
+        "-295,478",
+        "-295,479",
+        "-295,480",
+        "-295,481",
+        "-301,481"
+      ],
+      "tag": ""
+    }
+  },
+  "lines": [
+    [
+      -299.2,
+      480,
+      -295.8,
+      480
+    ]
+  ],
+  "posts": [
+    [
+      -295.8,
+      480,
+      0.4
+    ],
+    [
+      -299.2,
+      480,
+      0.4
+    ]
+  ],
+  "key_groups": [
+    {
+      "title": "Where you can be",
+      "chars": [
+        ".",
+        ",",
+        "_",
+        "~",
+        "d",
+        "E",
+        "U",
+        "V",
+        "L"
+      ]
+    },
+    {
+      "title": "In the way",
+      "chars": [
+        "#",
+        "F",
+        "^"
+      ]
+    }
+  ],
+  "key_hide": [
+    " ",
+    "1",
+    "2",
+    "3",
+    "V"
+  ],
+  "pdf_notes": false,
+  "compass": {
+    "x": -306.0,
+    "z": 477.5,
+    "size": 3.0
+  },
+  "outside": [
+    [
+      -307,
+      477,
+      -303,
+      480
+    ]
+  ],
+  "halfround": {
+    "-296,489": "s",
+    "-292,489": "s"
+  }
+}

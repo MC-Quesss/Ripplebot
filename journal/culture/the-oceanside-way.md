@@ -42,6 +42,12 @@ This page holds the culture's sayings and the habits that come from them. It gro
 - **Clear waste tidily.** Extra drones, combs and saplings that cannot be used go to one out-of-the-way spot, never where someone works.
 - **Quiet hours.** At night the bots go quiet and spend nothing until morning.
 
+### Keep it raw
+Materials stay as close to their raw state as they can. Raw is compact (an ore often macerates into two), some things can never be uncrafted, and leaving it raw is leaving more than you take. A chest of raw iridium is not a shortage; it is every possible thing it could become. When everything you need is already made and named, there is nothing more to make.
+
+### Build from what is plentiful
+Choose the material the world gives you most of. Bronze, because copper and tin run deep and bronze already runs the railway; silver, because nothing else here wants it. Charcoal is the fuel and coal is saved, because coal is worth more as carbon plates.
+
 ## Related
 
 [[../shows/the-mine-club|THE MINE CLUB]], whose mission is this page, told on air. [[../places/bee-cabin]], [[../procedures/apiary-tending]].
