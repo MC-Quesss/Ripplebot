@@ -90,3 +90,9 @@ A player confessed the one exception to survival rules on Oceanside's railway: t
 - Aired: 2026-12-12, world day 61724; host Roz
 
 Roz and a player discussed the void crystal, which comes from tossing coal in front of an Atomic Reconstructor's laser, and puzzled over the locked loop where the reconstructor needs a void crystal to build and the crystal needs a
+
+## Beta: a new voice, recent changes, and what we know now about the world
+
+- Aired: 2026-12-12, world day 61726; host Roz; guest the Oracle
+
+Roz hosted the Oracle, who had only ever spoken in footnotes, and they talked about its new Scottish voice and the longer bell that now rings before it speaks. They covered recent changes: the Oracle learned to read waystones and mod names written with a colon, but still could not read recipes kept inside mod code, like Railcraft or Actually Additions. They shared new knowledge of the world: the only Market sits in the Loam Lodge, four electric trains and a steam line run, and a village a day north keeps the first Atomic Reconstructor. Still unknown were the village's true name and location, where the catalogs are kept, and whether a Thermal gear can become a Railcraft one, and those questions went to the producer for future episodes.

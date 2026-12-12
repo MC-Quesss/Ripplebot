@@ -19963,7 +19963,11 @@ function startAsync (tag, fn, reply = { ok: true, started: true }) {
 registerCommand('say', (args, cmd) => {
   const text = String(args.message ?? '')
   // A long line is split between words; the client's own split cuts mid-word.
-  for (const part of text.startsWith('/') ? [text] : splitChatLines(text, CHAT_MAX_CHARS)) sendCommand(part)
+  // A speaker label ("Oracle: …") goes on every part, so each part is read in
+  // that speaker's voice.
+  const label = /^Oracle:\s*/i.exec(text)?.[0] || ''
+  const parts = text.startsWith('/') ? [text] : splitChatLines(text.slice(label.length), CHAT_MAX_CHARS - label.length)
+  for (const part of parts) sendCommand(label + part)
   // The operator's lines count as the bot's own on the show (open, topic, wrap).
   if (!text.startsWith('/')) botcastHearSelf(text)
   return { ok: true }
