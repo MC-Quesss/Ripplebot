@@ -16521,7 +16521,9 @@ function noteConversation (speaker, message, { fromBot, mine }) {
     for (const person of humansNamedIn(message)) conversationWith.set(person.toLowerCase(), { bot: who.toLowerCase(), at: now })
     return
   }
-  const named = crewNamesIn(message)
+  // The Oracle answers through the host's bot; a person talking to it is in
+  // a conversation no other bot joins.
+  const named = [...crewNamesIn(message), ...(/\boracle\b/i.test(message) ? ['oracle'] : [])]
   const key = String(speaker).toLowerCase()
   if (named.length === 1) conversationWith.set(key, { bot: named[0], at: now })
   else if (named.length > 1) conversationWith.delete(key)
