@@ -71,3 +71,7 @@ Dad confirms this is his **ice palace**, a relic from past worlds that he rebuil
 ## Update — 2026-12-12: the terraformer
 
 The ice palace once ran an IndustrialCraft terraformer that froze water and made snow, and needed a great deal of power: two MFSUs. The terraformer was stopped, and its two MFSUs were moved to other homes ([[../engineering/power#The four MFSUs]]).
+
+## Update 2026-12-13
+
+- The ice palace has a gigantic stage, a proper theatre hall. The penguins brought back from the Twilight Forest live here and serve as its stage crew. See [[lighthouse]].

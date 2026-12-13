@@ -39,3 +39,8 @@ trophies, the Lich and the Snow Queen, stand on fence posts at the lighthouse's 
 - **The Lich** made him rethink. The [[../items/quantum-suit|quantum boots and leggings]] and an electric jetpack let him fly to the top of the tall, winding tower and fight from above. He stood on the treetops, picked the real Lich out from its copies, and waited, holding a shield for the only time before or since: some attacks he knocked back at the Lich, others (fire, as he remembers it) he dodged.
 - **The labyrinths** came next, and with them the night-vision and zoom helmets made in the [[lighthouse]] smeltery.
 - The suit was built before any of this, and went with him throughout.
+
+## Update 2026-12-13
+
+- The Twilight Forest was part of the reason this modpack was chosen: IC2 was the requirement, and the Twilight Forest came along because it sounded fun. Exploring turned into collecting its blocks and creatures.
+- The best find: the **penguins**. They now live in the [[ice-castle|ice palace]] and serve as the stage crew of its theatre hall.

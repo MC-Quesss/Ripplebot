@@ -41,3 +41,16 @@ Related: [[natura-trees]] (Natura saplings: no genes, but a height rule), [[../p
 ## Update — 2026-10-24: a warm cross
 
 Quesss built a second pine and balsam fir cross in **BoP meadow (id 69)**, north-west of the farmhouse: [[../places/meadow-bee-cross]]. The mod jar defines meadow with **temperature 0.4 and rainfall 0.7** (`BiomeGenMeadow` constants), which passes the Extra Trees 0–2 gate. So the **pine × balsam fir → silver fir** mutation (10%) can happen there. The BoP config and jar are in the local FTB instance at `~/Library/Application Support/.ftba/instances/oceanside/`.
+
+## Fruit-tree line to the Date Palm (TreeDefinition bytecode, read 2026-12-13)
+
+| Result | Parents |
+|---|---|
+| Lime | Birch × Oak |
+| Cherry | Lime × Oak, or Lime × Birch |
+| Papaya | Jungle × Cherry |
+| Date Palm (wood type "Palm") | Jungle × Papaya |
+
+- The bee cabin cross was first built to breed this line for palm wood; the [[../places/cedar-and-papaya-houses|papaya house]] came from it too. Forestry mutations have no climate check, so the snowy cove was no obstacle here.
+- Biomes O' Plenty has a separate palm (its own palm door); not the same tree.
+

@@ -15,3 +15,7 @@ Dad's first two houses in **Oceanside**, after the [[mud-hut|Loam Lodge]] and th
 - Both stand on the **northern shore of Oceanside**. The **subway** runs underneath them to the
   llama farm (where spawn trains arrive). See [[spawn-station]].
 - Story notes: [[../stories/where-it-all-began-notes]].
+
+## Update 2026-12-13
+
+- The papaya wood came from Forestry tree breeding on the way to the Date Palm (palm wood for an anchor door), at the cross that later became the bee cabin bee cross. See [[../recipes/forestry-tree-mutations]] and [[lighthouse]].

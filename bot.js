@@ -3162,6 +3162,9 @@ async function pathTo (pt, range = 1, waitMs = 15000) {
   // Exit-first: a bot inside any place with one way in and out leaves by
   // that way before walking anywhere outside it (ENCLOSED_PLACES).
   await leaveEnclosedPlacesFor(pt)
+  // From the chair at the studio desk, out round the desk's east end first:
+  // left to itself the pathfinder tries to go through the desk.
+  if (inStudioChair() && !inStudioChair({ x: pt.x + 0.5, y: pt.y, z: pt.z + 0.5 })) await officeLeaveDesk(abortGen)
   // Gangplank rule: on and off the Bleu de Paris only by the
   // gangplank corridor, like the cabin bedroom.
   if (!gangplankBusy) {
@@ -18162,17 +18165,34 @@ async function officeCollectCuePage (myGen) {
 // From floor three or the lobby out to the ground in front of the doors.
 // From a seat at the desk out round its east end, the way it was reached:
 // the pathfinder left to itself vaults the desk.
+function inStudioChair (p = bot.entity?.position) {
+  return !!p && p.y >= 79.5 && p.y < 81 && p.x < -295.5 && p.x > -299 && p.z > 488 && p.z < 489.3
+}
+let officeLeavingDesk = false
 async function officeLeaveDesk (myGen) {
-  const p = bot.entity.position
-  if (p.x < -295.5 && p.x > -299 && p.z > 488 && p.z < 489.3) {
-    await ghostWalk(myGen, OFFICE.chairs, Math.PI, 'z', 489.4, 'gte', 2500)
-  }
-  if (p.x < -294 && p.z > 486.5) {
-    for (const wp of [...OFFICE.deskWalk].reverse()) {
-      await pathTo(wp, 0, 15000)
-      checkAbort(myGen)
+  if (officeLeavingDesk) return
+  officeLeavingDesk = true
+  try {
+    const p = bot.entity.position
+    if (inStudioChair(p)) {
+      // The turn out of the chair does not always take at the first try:
+      // try it a few times before giving up.
+      for (let attempt = 1; ; attempt++) {
+        try { await ghostWalk(myGen, OFFICE.chairs, Math.PI, 'z', 489.4, 'gte', 2500); break } catch (e) {
+          if (e instanceof AbortError || attempt >= 3) throw e
+          logEvent('office', `out of the chair, try ${attempt}: ${e.message}`)
+          await sleep(1000)
+          checkAbort(myGen)
+        }
+      }
     }
-  }
+    if (p.x < -294 && p.z > 486.5 && p.y >= 79.5 && p.y < 81) {
+      for (const wp of [...OFFICE.deskWalk].reverse()) {
+        await pathTo(wp, 0, 15000)
+        checkAbort(myGen)
+      }
+    }
+  } finally { officeLeavingDesk = false }
 }
 
 async function officeLeave (myGen) {
@@ -18400,6 +18420,7 @@ try { botcastBank = JSON.parse(fs.readFileSync(BOTCAST_BANK_FILE, 'utf8')) } cat
 const BOTCAST_BURST_MS = 2500
 const BOTCAST_ORDER_REFLEXES = new Set(['stop', 'stand_down', 'follow', 'walk_home', 'walk_to_office'])
 const BOTCAST_BOOKING_MS = 45 * 60_000      // a booking nobody takes up lapses
+const CUE_PAGE_HOLD_MS = 30 * 60_000        // a cue page in hand holds the host at the desk this long
 const BOTCAST_BOOKING_WAIT_MS = 10 * 60_000 // in the studio, how long to wait for the host
 // The jingle buttons on the studio desk: west runs the train that plays the
 // show's jingle (episode open and close), east marks a segment.
@@ -18877,15 +18898,18 @@ async function recordEpisode (show) {
   const topic = show.hostTopic || [...show.usedTopics].map(id => botcastBank.topics?.find(t => t.id === id)?.title).filter(Boolean).join('; ') || 'open conversation'
   const head = `${show.episode ? `Episode ${show.episode}` : 'Beta'}: ${topic}`
   const aired = `${new Date(show.startedAt).toISOString().slice(0, 10)}, world day ${bot.time?.day ?? '?'}; host ${host}${guests.length ? `; guests ${guests.join(', ')}` : ''}`
+  // A longer episode gets a longer retelling, so its later segments fit.
+  const retellLines = Math.min(10, Math.max(4, Math.ceil(show.transcript.length / 8)))
+  const retellSentences = retellLines <= 4 ? '2 to 4' : `${Math.ceil(retellLines / 2)} to ${retellLines}`
   const opts = {
     system: `You keep the archive of ${botcastBank.show || 'THE MINE CLUB'}, a botcast on a Minecraft farm server, in a public journal.`,
     exemplars: [],
     context: [
       `The show that just went off air (${head}):\n${show.transcript.join('\n')}`,
-      'Retell what this episode covered in 2 to 4 plain sentences, past tense, for future episodes to refer back to: the topics, the stories told, anything promised for next time. Quote no one. Name only the bots Roz, Muse and Private; anyone else is "a listener" or "a player".',
+      `Retell what this episode covered in ${retellSentences} plain sentences, past tense, for future episodes to refer back to. Cover the whole episode in order, from the opening to the wrap, including every later segment and change of subject, not only the start: the topics, the stories told, anything promised for next time. Quote no one. Name only the bots Roz, Muse and Private; anyone else is "a listener" or "a player".`,
     ].join('\n\n'),
-    lines: 4,
-    maxChars: 500,
+    lines: retellLines,
+    maxChars: retellLines * 220,
   }
   let summary = null
   try {
@@ -19425,10 +19449,15 @@ function guestWaitingAtDesk () {
   return Object.values(bot.entities).some(e => e !== bot.entity && e.type === 'player' && Math.abs(e.position.y - 80) < 1.5 &&
     [OFFICE.guestSeat, OFFICE.guestSeat2].some(g => Math.hypot(e.position.x - g.x, e.position.z - g.z) < 0.7))
 }
+// Anyone else in the studio on floor three: the host keeps them company.
+function studioHasCompany () {
+  return Object.values(bot.entities).some(e => e !== bot.entity && e.type === 'player' && e.position &&
+    Math.abs(e.position.y - 80) < 1.5 && e.position.x >= -307 && e.position.x <= -288 && e.position.z >= 477 && e.position.z <= 490)
+}
 function studioIdleBlockers (wait = studioIdleWaitMs()) {
   const now = Date.now()
   const blockers = {
-    task: taskBusy(), show: broadcastUnderway(), guest: guestWaitingAtDesk(), bedtime: isBedtime(), night: !bot.time?.isDay,
+    task: taskBusy(), show: broadcastUnderway(), guest: guestWaitingAtDesk(), company: studioHasCompany(), bedtime: isBedtime(), night: !bot.time?.isDay,
     follow: !!followTarget, signal: studioSignal.busy, traversal: officeTraversalBusy,
     spoke: now - lastSaidAt < wait, operator: now - lastOperatorAt < wait,
     jingle: now - (jingleHeard.selfPressAt || 0) < wait,
@@ -19497,7 +19526,9 @@ const CULINARY_CHECK_MS = 60_000
 const CULINARY_RECHECK_MS = 75_000 // a bean burns in about a minute
 const CULINARY_MAX_BEANS = 4 // per look
 const CULINARY_MAX_LOOKS = 40
-const culinary = { lastAt: 0, busy: false }
+const culinary = { lastAt: 0, busy: false, fullUntil: 0 }
+// A full machine is left alone this long before the next look.
+const CULINARY_FULL_BACKOFF_MS = 15 * 60_000
 async function feedCulinaryGenerator () {
   if (!packCount(COFFEE_BEAN_TYPE)) return { ok: false, error: 'no coffee beans on hand' }
   const task = beginTask('culinary', 'coffee for the generator')
@@ -19516,13 +19547,14 @@ async function feedCulinaryGenerator () {
       // Nothing to add on a second look: the bean is still waiting.
       if (looks > 1 && r.added === 0) { full = true; break }
       if (!r.fuel) break // the beans ran out mid-look
-      // The wait between looks gives way at once to bedtime, a show or the signal.
-      const stopWaiting = () => isBedtime() || broadcastUnderway() || studioSignal.busy
+      // The wait between looks gives way at once to a stop, bedtime, a show or the signal.
+      const stopWaiting = () => abortGen !== task.myGen || isBedtime() || broadcastUnderway() || studioSignal.busy
       for (let waited = 0; waited < CULINARY_RECHECK_MS && !stopWaiting(); waited += 1000) await sleep(1000)
       checkAbort(task.myGen)
       if (stopWaiting() || officeZone() !== 'two') break
     }
     logEvent('culinary', `${looks} look${looks === 1 ? '' : 's'}, added ${added} bean${added === 1 ? '' : 's'}${full ? '; the machine is full' : ''}; ${packCount(COFFEE_BEAN_TYPE)} on hand`)
+    if (full && added === 0) culinary.fullUntil = Date.now() + CULINARY_FULL_BACKOFF_MS
     return { ok: true, looks, added, full, onHand: packCount(COFFEE_BEAN_TYPE) }
   } catch (e) {
     if (!(e instanceof AbortError)) logEvent('culinary', `stopped: ${e.message}`)
@@ -19556,7 +19588,7 @@ async function culinaryLook () {
 }
 setInterval(() => {
   if (!officeIsMine() || culinary.busy || !rawState.spawned || !bot.entity || bot.isSleeping) return
-  if (officeZone() !== 'two' || Date.now() - culinary.lastAt < CULINARY_CHECK_MS) return
+  if (officeZone() !== 'two' || Date.now() - culinary.lastAt < CULINARY_CHECK_MS || Date.now() < culinary.fullUntil) return
   if (taskBusy() || broadcastUnderway() || isBedtime() || followTarget || officeTraversalBusy || studioIdle.busy) return
   if (Date.now() - lastOperatorAt < STUDIO_IDLE_MS || !packCount(COFFEE_BEAN_TYPE)) return
   culinary.busy = true
@@ -21330,7 +21362,12 @@ setInterval(() => {
     high.set(key, { n: e.count, lowSince: 0 })
     if (first || spentPrintouts.has(key)) continue
     logEvent('printout', `new page in slot ${e.slot}: "${e.page.title || 'untitled'}" | ${e.page.lines.filter(l => l.trim()).join(' | ').slice(0, 300)}`)
-    if (cuePageGuests(e.page).length) noteCuePageGuests(e.page)
+    if (cuePageGuests(e.page).length) {
+      noteCuePageGuests(e.page)
+      // A cue page in hand means a show is about to start: the host stays
+      // at the desk (no kitchen errands) until it opens or the wait lapses.
+      if (officeIsMine() && !botcastLive()) studioSession = { host: NICKNAME || bot.username, at: Date.now(), ms: CUE_PAGE_HOLD_MS }
+    }
   }
 }, 2000)
 registerCommand('activate_entity', (args, cmd) => {
@@ -21400,7 +21437,15 @@ registerCommand('take_from_frame', async (args) => {
     : itemFramesNear(bot.entity.position, radius).sort((a, b) => a.position.distanceTo(bot.entity.position) - b.position.distanceTo(bot.entity.position))[0]
   if (!frame) return { ok: false, error: `no item frame within ${radius}` }
   if (args?.dry) return { ok: true, frame: { id: frame.id, x: frame.position.x, y: frame.position.y, z: frame.position.z }, holds: frameItem(frame), metadata6: frame.metadata?.[6] ?? null }
-  try { return await takeFromFrame(frame) } catch (e) { return { ok: false, error: e.message } }
+  try {
+    // The studio's notes frame is taken from the step in front of it, reached
+    // round the desk; tapped from the chair, the page falls out of reach.
+    if (officeZone() === 'three' && frame === studioCueFrame()) {
+      await officeLeaveDesk(abortGen)
+      await pathTo(STUDIO_CUE_SPOT, 0, 8000)
+    }
+    return await takeFromFrame(frame)
+  } catch (e) { return { ok: false, error: e.message } }
 })
 registerCommand('activate_block', (args, cmd) => {
   // args: { x, y, z } — right-click the block at those absolute coords.

@@ -72,3 +72,19 @@ Where the materials we use really come from: follow each thing back along its ch
 ## From the "how Oceanside began" episode
 - **The lighthouse years** (saved by the guest for its own episode): the furnace wall, the move to IC2 power and the end of the charcoal furnaces, the tree journey, the Twilight Forest, and how the road led from the lighthouse to the farm ([[../places/lighthouse]]).
 - **The Loam Lodge as an industrial museum**: what the oil is for, what the refinery makes, and the trade stations ([[../places/mud-hut]]).
+
+## From the "Sydney's own character" episode
+- **The ski race result**: the two guests' battle on the slopes, to be reported on the show.
+- **A tour of the Willow tree room**: the caller's favourite room in her house; Roz has never seen it.
+- **Sydney's character, built**: a girl by the sea; follow up once she has a home in Oceanside.
+
+## From the lighthouse-years / Lightning Round episode
+- ~~The lighthouse years, still to tell~~: told in part two (IC2, the palm-wood tree journey, the Twilight Forest).
+- **The ice palace theatre**: a gigantic stage and theatre hall in the ice palace, with penguins as the stage crew. Who built it, and has anything been performed there?
+- **Pirates**: promised on air; the sailboat moored at the lighthouse is a natural start.
+- **The papaya house**: built from the wood bred on the way to the Date Palm. What is it used for?
+- **How the producer got from the lighthouse to the farm**: still untold.
+- Open question: the Oracle said the anchor-door palm was the Biomes O' Plenty one before correcting to Forestry's Date Palm. Which door is the anchor door, exactly (Forestry palm door)? Check in the jar or by looking.
+- **The Lightning Round as a regular segment**: ten quick questions, one at a time, marked with the segment button. The caller asked for "random things" next time.
+- **Bake-off**: cinnamon roll versus egg tart.
+- **Boat or minecart?** The one Lightning Round question left unanswered.

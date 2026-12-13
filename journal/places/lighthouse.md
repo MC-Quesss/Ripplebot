@@ -67,3 +67,8 @@ The smeltery addition was built when the Twilight Forest's underground labyrinth
 - **Why a lighthouse:** a love of minecart mechanics. Lighthouses were built in earlier worlds too, with **detector rails** beside the lamps so the lamps light as a cart passes. The frozen beach felt like the right landscape, and it looks its best with the vineyard in front.
 - Before the lighthouse came backpacks, tools and exploring by boat from the [[mud-hut|Loam Lodge]].
 - **"Three lifetimes" here:** the furnace-wall build; the move to **IC2 power**, which ended the charcoal furnaces; the **tree journey**; and the [[twilight-forest|Twilight Forest]]. The road from here to the farm is a story saved for its own episode.
+- **The furnace-wall years** (The Mine Club, 2026-12-13): smelting the stone with eight furnaces at once had a calm, steady rhythm to it.
+- **IC2 lifetime**: began with tin and six rubber trees; the first machines were a macerator and a furnace (a macerator turns one ore into two crushed ore, so two ingots). Macerators are a must in every game here.
+- **Tree lifetime**: Forestry palm (Date Palm) wood for an anchor door, for the sailboat moored here. The same breeding gave the wood for the [[cedar-and-papaya-houses|papaya house]] and the cross that later became the [[bee-cabin]] bee cross ([[../recipes/forestry-tree-mutations]]).
+- **Twilight Forest lifetime**: part of the modpack choice from the start; the penguins brought back now live in the [[ice-castle|ice palace]], stage crew of its theatre hall.
+
