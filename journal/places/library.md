@@ -7,6 +7,8 @@ confirmed: true
 
 # The Library
 
+Floor plans, block by block: [[library-ground-floor]] and [[library-second-floor]].
+
 The next big project after the [[ice-castle|ice palace]], and the start of Dad's **exploration of
 magic** (Dad, 2026-10-30; Roz has not visited, no coordinates).
 

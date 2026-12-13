@@ -279,6 +279,18 @@
       {
         "text": "The {activity} won't {onItsOwn}, I'm told. Out I go.",
         "weight": "charm + patience"
+      },
+      {
+        "text": "The journey of a thousand miles begins with a single step. Oh my, I do hope this one isn't that long.",
+        "weight": "charm + patience"
+      },
+      {
+        "text": "Fortune favours the bold, they say. I shall settle for fortune favouring the careful. Out I go.",
+        "weight": "charm + focus"
+      },
+      {
+        "text": "A stitch in time saves nine, I'm told. A step outside saves... well, I'm sure it saves something.",
+        "weight": "patience + charm"
       }
     ],
     "retry": [

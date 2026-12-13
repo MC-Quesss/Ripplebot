@@ -4,8 +4,9 @@
 // file), recipes (assets/<modid>/recipes/*.json) and how many there are. It
 // also reads IndustrialCraft 2, which keeps its names in
 // assets/ic2/lang_ic2/en_us.properties and its crafting recipes in
-// assets/ic2/config/shaped_recipes.ini and shapeless_recipes.ini. It never
-// guesses: with no record, it says so.
+// assets/ic2/config/shaped_recipes.ini and shapeless_recipes.ini, and Ender
+// IO, which keeps its recipes in XML under assets/enderio/config/recipes/. It
+// never guesses: with no record, it says so.
 //
 // The jars are read with the system's unzip, read-only, from ORACLE_MODS_DIR
 // (default: the Oceanside instance's mods folder on this Mac). The index is
@@ -127,6 +128,8 @@ async function readJar (jar) {
     found.push({ mod, items })
   }
   if (entries.includes(IC2_LANG)) found.push(await readIc2(file, jar, meta))
+  const eio = found.find(f => f.mod.modid === 'enderio')
+  if (eio && entries.some(e => e.startsWith(EIO_RECIPE_DIR))) await readEnderIo(file, entries, eio.mod)
   return found
 }
 
@@ -164,8 +167,92 @@ function build () {
 }
 
 // ── Words ────────────────────────────────────────────────────────────────
+// ── Ender IO ─────────────────────────────────────────────────────────────
+// Recipes are XML files in assets/enderio/config/recipes/ (its examples/
+// folder holds optional variants a server may copy in, so it is not read).
+// Each <recipe> holds one of <crafting> (a grid or a shapeless list),
+// <alloying> (the Alloy Smelter), <sagmilling> (the SAG Mill) or
+// <enchanting> (the Enchanter: so many of an item per level of an
+// enchantment). An ingredient names an alias from aliases.xml (DARK_STEEL),
+// an ore dictionary entry (ingotIron) or an item id (minecraft:book).
+const EIO_RECIPE_DIR = 'assets/enderio/config/recipes/'
+const EIO_MACHINES = { alloying: 'Alloy Smelter', sagmilling: 'SAG Mill' }
+const xmlAttr = (tag, name) => (new RegExp(`\\b${name}="([^"]*)"`).exec(tag) || [])[1]
+async function readEnderIo (file, entries, mod) {
+  const files = entries.filter(e => e.startsWith(EIO_RECIPE_DIR) && e.endsWith('.xml') && !e.slice(EIO_RECIPE_DIR.length).includes('/'))
+  const aliases = new Map()
+  const recipes = []
+  for (const f of files) {
+    const text = (await unzip(['-p', file, f])).replace(/<!--[\s\S]*?-->/g, '')
+    for (const a of text.matchAll(/<alias\b[^>]*>/g)) aliases.set(xmlAttr(a[0], 'name'), xmlAttr(a[0], 'item'))
+    for (const m of text.matchAll(/<recipe\b([^>]*)>([\s\S]*?)<\/recipe>/g)) {
+      if (/\bdisabled="true"/.test(m[1])) continue
+      const kind = /<(crafting|alloying|sagmilling|enchanting)\b/.exec(m[2])?.[1]
+      if (!kind) continue
+      const inputs = [...m[2].matchAll(/<(?:item|input)\b[^>]*>/g)]
+        .map(t => ({ name: xmlAttr(t[0], 'name'), amount: Number(xmlAttr(t[0], 'amount') || 1) })).filter(i => i.name)
+      if (kind === 'enchanting') {
+        const ench = xmlAttr(/<enchantment\b[^>]*>/.exec(m[2])?.[0] || '', 'name')
+        if (ench && inputs.length) recipes.push({ kind, enchantment: ench, inputs })
+        continue
+      }
+      // Sure outputs only: a SAG Mill's chance drops are extras.
+      const outputs = [...m[2].matchAll(/<output\b[^>]*>/g)]
+        .filter(t => !xmlAttr(t[0], 'chance') || Number(xmlAttr(t[0], 'chance')) >= 1)
+        .map(t => ({ name: xmlAttr(t[0], 'name'), amount: Number(xmlAttr(t[0], 'amount') || 1) })).filter(o => o.name)
+      if (outputs.length && inputs.length) recipes.push({ kind, inputs, outputs })
+    }
+  }
+  mod.eio = { aliases, recipes }
+  mod.recipeCount = recipes.length
+}
+// An Ender IO ingredient in words: aliases first (the last of a list, the
+// plain one: "ingotConstructionAlloy,ingotIron" is iron), then ids, then the
+// ore dictionary.
+function eioName (mod, spec) {
+  let s = String(spec).replace(/^(?:oredict|item|block):/, '')
+  if (mod.eio.aliases.has(s)) s = mod.eio.aliases.get(s).split(',').pop().replace(/^(?:oredict|item|block):/, '')
+  if (s.includes(':')) {
+    const [modid, id] = s.split(':')
+    return index.idToName.get(`${modid}:${id}`.toLowerCase())?.toLowerCase() || id.replace(/^(?:item|block)_/, '').replace(/_/g, ' ')
+  }
+  // Ender IO's own ore entries ("itemMachineChassi", "gearDark") carry its
+  // item names: "item_material.machine_chassi" is Industrial Machine Chassis.
+  const snake = s.replace(/^item(?=[A-Z])/, '').replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase()
+  if (snake.length > 3) {
+    for (const [key, name] of index.idToName) if (key.startsWith('enderio:') && (key.endsWith(`.${snake}`) || key.endsWith(`:${snake}`))) return name.toLowerCase()
+    for (const [key, name] of index.idToName) if (key.startsWith('enderio:item_material.') && key.includes(snake)) return name.toLowerCase()
+  }
+  return oreWords(s)
+}
+function eioRecipe (mod, item) {
+  const display = item.display.toLowerCase()
+  const r = mod.eio.recipes.find(x => x.outputs?.some(o => `${o.name}`.toLowerCase() === `enderio:${item.id}` || eioName(mod, o.name) === display))
+  if (!r) return null
+  const counts = new Map()
+  for (const i of r.inputs) { const n = eioName(mod, i.name); if (n) counts.set(n, (counts.get(n) || 0) + i.amount) }
+  const out = r.outputs.find(o => `${o.name}`.toLowerCase() === `enderio:${item.id}` || eioName(mod, o.name) === display)
+  return { text: listWords([...counts].map(([name, n]) => plural(name, n))), names: [...counts.keys()], count: out?.amount || 1, machine: EIO_MACHINES[r.kind] || null }
+}
+// The Enchanter recipe for an enchantment named in a line ("looting",
+// "fire protection"), longest names first.
+function eioEnchantIn (text) {
+  const mod = index.mods.find(m => m.eio)
+  if (!mod) return null
+  const low = String(text).toLowerCase()
+  const hits = mod.eio.recipes.filter(r => r.kind === 'enchanting')
+    .map(r => ({ r, words: r.enchantment.replace(/^.*:/, '').replace(/_/g, ' ') }))
+    .filter(h => new RegExp(`\\b${h.words}\\b`).test(low))
+    .sort((a, b) => b.words.length - a.words.length)
+  if (!hits.length) return null
+  const { r, words } = hits[0]
+  const per = listWords(r.inputs.map(i => plural(eioName(mod, i.name), i.amount)))
+  return `In the Ender IO Enchanter, a ${words} book takes a book and quill, lapis lazuli (more for each level) and ${per} for each level, plus experience.`
+}
 const ORE_PREFIX = { plate: w => `${w} plate`, ingot: w => `${w} ingot`, nugget: w => `${w} nugget`, dust: w => `${w} dust`, gem: w => w, block: w => `${w} block`, plank: () => 'planks', log: () => 'log' }
 function oreWords (ore) {
+  // HarvestCraft's "listAllheavycream" is any heavy cream.
+  if (/^listAll[a-z]/.test(ore)) return String(ore).slice(7).replace(/s$/, '')
   const parts = String(ore).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(' ')
   const [head, ...rest] = parts
   const tail = rest.join(' ')
@@ -175,6 +262,10 @@ function oreWords (ore) {
   // IndustrialCraft's names for the circuit ore entries.
   if (head === 'circuit') return tail === 'basic' ? 'electronic circuit' : tail ? `${tail} circuit` : 'circuit'
   if (head === 'enderpearl') return 'ender pearl'
+  // "ballMud" is a mud ball.
+  if (head === 'ball') return tail ? `${tail} ball` : 'ball'
+  if (head === 'item' && rest[0] === 'skull') return 'mob head'
+  if (head === 'item') return tail || head
   if (['crop', 'food', 'tool', 'seed', 'slimeball'].includes(head)) return tail || head
   if (ORE_PREFIX[head]) return ORE_PREFIX[head](tail)
   return parts.join(' ')
@@ -192,7 +283,7 @@ function ingredientName (ing) {
 // Materials counted as they are, not as pieces: "3 obsidian", "4 wool".
 const UNCOUNTED = new Set(['obsidian', 'wool', 'glass', 'sand', 'gravel', 'redstone', 'clay', 'string', 'leather', 'paper', 'sugar', 'gunpowder', 'flint', 'cobblestone'])
 function plural (word, n) {
-  if (n === 1 || UNCOUNTED.has(word) || /dust$/.test(word)) return `${n} ${word}`
+  if (n === 1 || UNCOUNTED.has(word) || /(?:dust|powder|quartz|lazuli)$/.test(word)) return `${n} ${word}`
   if (/s$/.test(word)) return `${n} ${word}`
   if (/(ch|sh|x)$/.test(word)) return `${n} ${word}es`
   if (/[^aeiou]y$/.test(word)) return `${n} ${word.slice(0, -1)}ies`
@@ -250,6 +341,7 @@ async function findRecipe (item) {
   const mod = index.mods.find(m => m.modid === item.modid && m.jar === item.jar)
   if (!mod) return null
   if (mod.ic2Recipes) return ic2Recipe(mod, item)
+  if (mod.eio) return eioRecipe(mod, item)
   const id = item.id.replace(/^.*\./, '')
   const files = mod.recipeFiles.filter(f => path.basename(f, '.json').toLowerCase().includes(id))
   const constants = files.length ? await recipeConstants(mod) : null
@@ -347,6 +439,7 @@ async function checkSentence (text) {
 function article (word) { return /^[aeiou]/i.test(word) ? 'An' : 'A' }
 // When several mods have an item of that name, the answer says whose it is.
 function recipeSentence (item, r) {
+  if (r.machine) return `In Ender IO's ${r.machine}, ${article(item.display).toLowerCase()} ${item.display.toLowerCase()} is made from ${r.text}${r.count > 1 ? `, and makes ${r.count}` : ''}.`
   const mod = item.sayMod ? index.mods.find(m => m.modid === item.modid && m.jar === item.jar) : null
   if (mod) return `In ${mod.name}, ${article(item.display).toLowerCase()} ${item.display.toLowerCase()} is made from ${r.text}${r.count > 1 ? `, and makes ${r.count}` : ''}.`
   return `${article(item.display)} ${item.display.toLowerCase()} is made from ${r.text}${r.count > 1 ? `, and makes ${r.count}` : ''}.`
@@ -363,13 +456,14 @@ async function answer (text, recent = []) {
   if (mod && /\b(?:who|made|maker|author|wrote)\b/.test(low) && mod.authors.length) {
     return `${mod.name} was made by ${listWords(mod.authors)}.`
   }
+  if (/\benchant/.test(low)) { const e = eioEnchantIn(text); if (e) return e }
   for (const line of [text, ...recent.slice().reverse()]) {
     for (const item of itemsIn(line)) {
       const r = await recipeFor(item)
       if (r) return recipeSentence(item, r)
     }
   }
-  return 'The Oracle has no record of that.'
+  return eioEnchantIn(text) || 'The Oracle has no record of that.'
 }
 
 // A history note for a show whose topic names a mod.

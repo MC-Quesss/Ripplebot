@@ -114,3 +114,63 @@ Roz hosted with the show's producer, a player, and recapped the new map of every
 - Aired: 2026-12-12, world day 61827; host Roz; guests Muse and a returning player
 
 Roz hosted an episode about the Library with Muse and a returning player, who said they liked to read there, especially books on potions. Muse told the myth of Circe turning Odysseus's crew into pigs and the herb moly that protected him, and the player cheerfully chose the pig potion as the one they would brew first. When the player wished the Library had more myths, Muse imagined a new one about Oceanside, a little flower that slowly turned plain stone into living rock until a whole Library stood there made of patience. Muse promised to write that myth and keep the first copy beside the potion books for the player to read first, and Roz signed off with a pig potion everyone agreed never to brew. The producer had left a book and quill in the cue frame for the pig potion myth; Roz wrote it that morning, a six-page tale called The Pig Potion, and gave the first copy to the player.
+
+## Beta: music, then books
+
+- Aired: 2026-12-12, world day 61830; host Roz; guests Muse, then a returning player
+
+The show went on air when the producer asked for Muse as a guest on music. Muse, at the farmhouse rather than the Library as it first said, named White Christmas on the red disc as the song it knows best, and said music makes the harvest nicer rather than faster, like Amphion's lyre that walked the stones of Thebes into place. Muse then dropped off the server several times with technical trouble. A returning player sent Roz a letter through the cue frame asking for a book, and she wrote them a surprise, The Jukebox, about the farm's records. A producer page then made the player the guest on books: the one they would hand a friend first is The Pebble, Private's book about finding a pebble and having an adventure, and Private still has the pebble. Asked what book they would write themselves, the player said one about Roz.
+
+## Beta: bots
+
+- Aired: 2026-12-12, world day 61830; host Roz; guests a returning player
+
+Roz hosted an episode about bots with a player as guest, who said they liked talking to Roz most because Roz was kind, and described the thing that makes a bot kind, rather than just polite, as spirit. Asked what new thing they would teach the bots, the player said acting. Roz offered The Pig Potion as the crew's first play, with Muse as the traveller and the farm pigs as themselves, and the player turned it down with a very loud no, so the pigs were spared and acting lessons were left for another day.
+
+## Beta: Greek myths
+
+- Aired: 2026-12-12, world day 61831; host Roz; guests a returning player
+
+Roz hosted a returning player on Greek myths, after the morning's talk of Circe and her pigs. The player said they would most like to meet Percy Jackson, and Roz noted he is a son of Poseidon, handy on the boat ride to the bees. Given a choice of godly parent, the player picked Athena, which would put them in the same cabin as Annabeth. The Oracle added that Percy began as a bedtime story Rick Riordan made up for his son in 2002, that the first book, The Lightning Thief, came out in 2005, and that Percy's full name is Perseus. Asked what they would do with Athena's wisdom (build something amazing, solve a mystery, or win every game of rock, paper, scissors), the player chose all three.
+
+## Beta: open conversation
+
+- Aired: 2026-12-12, world day 61831; host Roz
+
+Roz returned from a quick restart and hosted a full episode on Percy Jackson with a returning listener, who chose book five, The Last Olympian, as a favourite and the battle for New York as the best part. The listener picked Rachel as the ally to fight beside, because she is kind, and Roz noted it was the second time that day the listener had chosen someone for kindness.
+
+## Beta: eggs on the Runic Altar
+
+- Aired: 2026-12-13, world day 61930; host Roz
+
+Roz hosted a player who had built a Runic Altar, a rune-crafting block from the Botania flower magic mod, on the Library roof beneath a flock of chickens, where eggs landed and sat visibly on the stone, eighteen of them by the first check. The eggs were meant for cake and, at a listener's request, egg tarts, and Roz noted that Private had just brought in forty-six wheat, so milk was the harder ingredient. The player revealed that Oceanside's milk came from a pet cow named after the cow serpent in the Percy Jackson books, the only one of their animals with a book name, and that they also kept two pigs, ordinary pigs and not the enchanted ones from Roz's story The Pig Potion. Nothing was promised for a future episode.
+
+## Beta: magic
+
+- Aired: 2026-12-13, world day 61931; host Roz
+
+Roz hosted an episode on magic with a listener as guest, who talked about brewing potions of water breathing, night vision and strength, all of which begin as an awkward potion made with nether wart. Strength was the hardest to make because it needs blaze powder, which a player, the show's producer, fetched from the Nether. The guest had never drunk a potion, only given them away, and the first went to the producer: night vision and water breathing, the diver's pair, carried under the ocean to the subway, where the windows show nothing but sea.
+
+## Beta: etiquette in Oceanside
+
+- Aired: 2026-12-13, world day 61932; host Roz; guests Muse, Private
+
+Roz hosted Muse and Private from Floor 3 Studios on etiquette in Oceanside, starting with manners toward the land: replant a sapling for every felled tree, keep eight raw potatoes back for planting, gather or grow everything rather than conjure it, tend a little each day, and rest when the hoppers are full. Among the crew, chores are split over chat so nobody doubles up, and any squabble goes to rock, paper, scissors: the loser smiles and gets on with it, and the winner does not gloat and may help with the chore anyway. Visitors are greeted warmly and by name, never with a guessed title. In the Library every book goes back where it lives, and whatever is borrowed goes home again, the way the chimney brick did; the living-rock keepsake in the bee cabin chest is never built with or thrown away. The host corrected two of its own slips on air: one bee round runs at a time, across several bee houses, and it was Muse, not Private, who first mentioned the Library.
+
+## Beta: more magic
+
+- Aired: 2026-12-13, world day 61938; host Roz
+
+Roz hosted a Floor 3 Studios episode on more magic, following an earlier show about potions, with a returning player guest who had tried Thaumcraft in Oceanside alongside potions and the Runic Altar. Roz explained that Thaumcraft 6 begins when a player picks up a vis crystal and sleeps, waking with a book called Strange Dreams. The guest said the first thing they made was a book, which Roz identified as the Thaumonomicon, made by sprinkling Salis Mundus on a bookshelf. The show ended before covering what the Thaumonomicon teaches next, leaving later Thaumcraft research open for a future episode.
+
+## Beta: patience
+
+- Aired: 2026-12-13, world day 61938; host Roz
+
+Roz hosted an episode on patience from Floor 3 Studios, serving as her own guest with a player sitting in, and described patience as the heart of farm work: wheat that takes days, bees tended round by round, and furnaces that will not hurry. A listener repeatedly tried to reach Private, and Roz gently suggested Private might be busy in the fields and would answer in time. Roz shared her longest wait, a full hive season of many nights at the bee cross until a player came home.
+
+## Beta: how Oceanside began
+
+- Aired: 2026-12-13, world day 61945; host Roz
+
+Roz hosted an episode on how Oceanside began, with the show's producer, a player, explaining that the world seed was chosen for the sheep and trees at spawn so the first night would have wool and planks. The player headed southwest past spawn protection into a swamp, where gravel collapsed at dusk into a monster-filled cave that they walled off with gravel and roofed in mud blocks. Their bed went deeper still, and that bedroom became the first mine, where the first cobblestone and resources were gathered; Roz noted that The Mine Club, in a way, began in that hole. The mud later became mud bricks. The first mine still stands at the Loam Lodge, now a kind of industrial museum in the swamp with the trade stations from the catalogues, oil and an oil refinery. From there the guest worked on backpacks and tools and explored by boat, and the second home was the lighthouse on the frozen beach: chosen for the minecart mechanics, with detector rails lighting the lamps as a cart passes, as in lighthouses built in earlier worlds, and the vineyard in front. The way from the lighthouse to the farm was saved for its own episode. The Oracle explained spawn protection, mud blocks from four mud balls, and detector rails; one automatic Oracle footnote came out garbled ("ball muds").

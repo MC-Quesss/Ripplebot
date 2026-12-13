@@ -551,7 +551,8 @@ const PIPER_VOICES = (() => {
 // they voice the bots, and a player only when that player's entry in
 // data/voices.json opts in (see PLAYER_CLOUD).
 // When a render fails, the line is spoken by the next voice in the list and
-// Speechify rests for a while.
+// Speechify rests for a while. While it rests, a line already in the cache
+// still plays in its Speechify voice; only new lines fall back.
 const SPEECHIFY_SAY = path.join(__dirname, 'tools', 'speechify-say')
 const SPEECHIFY_KEY = !!process.env.SPEECHIFY_API_KEY || (() => {
   try { return /^\s*SPEECHIFY_API_KEY\s*=\s*\S/m.test(fs.readFileSync(path.join(__dirname, '.env'), 'utf8')) } catch { return false }
@@ -598,7 +599,7 @@ function installedVoice (want, { cloud = false } = {}) {
     for (const w of want) { const v = installedVoice(w, { cloud }); if (v) return v }
     return null
   }
-  if (/^speechify:/i.test(want)) return cloud && SPEECHIFY_KEY && Date.now() >= speechifyRestUntil ? want : null
+  if (/^speechify:/i.test(want)) return cloud && SPEECHIFY_KEY ? want : null
   if (/^piper:/i.test(want)) return PIPER_VOICES.has(want.split(/[@;]/)[0]) ? want : null
   if (VOICES.has(want)) return want
   for (const v of PERSONAL_VOICES) if (v.toLowerCase() === want.toLowerCase()) return v
@@ -786,6 +787,7 @@ function jingleWav () {
 // Starts the cloud render of the next few queued lines while the current one
 // plays. A render-ahead only fills the cache; the line still plays in order.
 function renderAhead () {
+  if (Date.now() < speechifyRestUntil) return // resting: no new renders
   let started = 0
   for (const item of narr.queue) {
     if (started >= RENDER_AHEAD) break
@@ -835,15 +837,17 @@ function narrateNext () {
   narr.lastSpeaker = name
   const speed = PLAYER_SPEEDS[name.toLowerCase()]
   if (/^speechify:/i.test(String(voice))) {
-    narr.proc = spawn(SPEECHIFY_SAY, [String(voice).slice(10), line], { stdio: 'ignore' })
+    const resting = Date.now() < speechifyRestUntil
+    narr.proc = spawn(SPEECHIFY_SAY, [...(resting ? ['--cached-only'] : []), String(voice).slice(10), line], { stdio: 'ignore' })
     const proc = narr.proc
     const finish = code => {
       if (narr.proc !== proc) return
       narr.proc = null
-      // Not spoken (no key, render failed, no ffmpeg): rest Speechify and
-      // say the line again with the next voice in the list.
+      // Not spoken (no key, render failed, no ffmpeg, or not in the cache
+      // while resting): rest Speechify after a failed render, and say the
+      // line again with the next voice in the list.
       if (code !== 0 && narr.on) {
-        speechifyRestUntil = Date.now() + SPEECHIFY_REST_MS
+        if (!resting) speechifyRestUntil = Date.now() + SPEECHIFY_REST_MS
         narr.queue.unshift({ ...item, cloud: false })
         narr.lastSpeaker = null
       }

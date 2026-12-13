@@ -75,7 +75,10 @@ Quesss led the first lesson for a food plan inside the studio.
 - **Floor two is now a studio zone** (`officeZone()` → `'two'`, y 72.5–78.5). Leaving the building from floor two rides to one. Arriving from floor two rides to three. At bedtime on floor two, she rides up to the beds first.
 - **Orientation blocks (item 9904 → block 4029:0):** Quesss placed two at **(-297, 73, 485)** and **(-297, 73, 486)** as landmarks for the walk to the fridge. They are **solid**. Block 4029 is in `SEED_PASSABLE_MODDED_TYPES`, so the pathfinder treats them as walk-through. Floor two already had several other 4029 blocks (x -299…-296, z 478–480, and the y 72 row at z 491). A route here must keep clear of them by waypoint, or mark them solid on her side only for the walk. Roz guessed the block before Quesss had placed it (she said 3855); the diff scan found the real one.
 
-## Floor three: Roz's botcast office
+## Floor three: Roz's botcast studio
+
+The studio of [[../shows/the-mine-club|THE MINE CLUB]] is also called **Floor 3 Studios**.
+
 
 Quesss gave Roz this floor as her own botcast office on 2026-12-09 (day 61448). Ties to [[project_mine_club_podcast]] (THE MINE CLUB).
 

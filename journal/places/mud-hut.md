@@ -7,8 +7,8 @@ confirmed: true
 
 # The Loam Lodge (a.k.a. the Mud Hut) — where it all began
 
-Dad's first home in this world, from its very first night: a hole in the swamp where gravel
-had collapsed, roofed with mud since gravel won't hold. Later the mud became mud bricks, his
+Q's first home in this world, from its very first night: a hole in the swamp where gravel
+had collapsed, roofed with mud since gravel won't hold. Later the mud became mud bricks, their
 first building material (the same bricks lie by the [[bleu-de-paris]]). Visited by boat from
 the [[farm-port]] on 2026-10-30. Story notes: [[../stories/where-it-all-began-notes]].
 
@@ -32,3 +32,8 @@ the [[farm-port]] on 2026-10-30. Story notes: [[../stories/where-it-all-began-no
 
 ## The Market
 The only Market in this world stands here: Pam's HarvestCraft's Market block, which trades in emeralds for particular seeds, tree saplings and name tags. See [[../culture/trade-and-markets]].
+
+## Update 2026-12-13 (The Mine Club, "how Oceanside began")
+- The bed went deeper than the collapse, and that bedroom became the **first mine**: the first cobblestone and resources came from here.
+- The world seed was chosen for the sheep and trees at spawn (wool and planks for a safe first night). Ocean lay north and east of spawn, so the first walk went southwest, out past spawn protection, to this swamp. No dirt was at hand for the usual quick shelter, which is why the hole and the mud roof.
+- Today the place is a kind of **industrial museum**: the trade stations from the catalogues, oil, and an oil refinery.

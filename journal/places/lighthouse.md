@@ -7,7 +7,7 @@ confirmed: false
 
 # The Lighthouse
 
-Dad's **second home**, after the [[mud-hut|Loam Lodge]]. It began as a bare frozen beach on the
+Q's **second home**, after the [[mud-hut|Loam Lodge]]. It began as a bare frozen beach on the
 northwest corner of the land that now holds the [[meadow-bee-cross|bee cross]] and the
 [[bee-cabin]]. The first bee cross stood here. Toured 2026-10-30
 ([[../stories/where-it-all-began-notes]]).
@@ -62,3 +62,8 @@ Two electric locomotives run in the subway, powered by the tunnel's bio-diesel g
 ## Update — 2026-12-12: the smeltery and the goggles
 
 The smeltery addition was built when the Twilight Forest's underground labyrinths came up, after the Lich. There Dad forged gold casts and made Construct's Armory helmets in bronze and silver, one with night-vision goggles and one with zoom ([[../items/quantum-suit]]). The lighthouse also holds one of Oceanside's four MFSUs ([[../engineering/power#The four MFSUs]]).
+
+## Update 2026-12-13 (The Mine Club, "how Oceanside began")
+- **Why a lighthouse:** a love of minecart mechanics. Lighthouses were built in earlier worlds too, with **detector rails** beside the lamps so the lamps light as a cart passes. The frozen beach felt like the right landscape, and it looks its best with the vineyard in front.
+- Before the lighthouse came backpacks, tools and exploring by boat from the [[mud-hut|Loam Lodge]].
+- **"Three lifetimes" here:** the furnace-wall build; the move to **IC2 power**, which ended the charcoal furnaces; the **tree journey**; and the [[twilight-forest|Twilight Forest]]. The road from here to the farm is a story saved for its own episode.

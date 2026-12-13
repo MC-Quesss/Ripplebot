@@ -3,6 +3,7 @@
 //
 //   tools/speechify-say <voice> <text>
 //   tools/speechify-say --render-only <voice> <text>   render into the cache, do not play
+//   tools/speechify-say --cached-only <voice> <text>   play only from the cache, never render
 //
 // <voice> is the part after "speechify:" in a voice setting:
 //   imogen_32                       a Speechify voice id
@@ -16,7 +17,8 @@
 // tools/speechify/cache/, so a repeated line is played from disk and billed
 // once. The key comes from SPEECHIFY_API_KEY in the environment or in the
 // repo's .env; it is never printed. Exit codes: 0 spoken, 2 no key,
-// 3 the render failed, 4 ffmpeg is needed and missing, 5 playback failed.
+// 3 the render failed, 4 ffmpeg is needed and missing, 5 playback failed,
+// 6 not in the cache (--cached-only).
 'use strict'
 const fs = require('fs')
 const path = require('path')
@@ -68,6 +70,29 @@ function ssml (text, { ssmlPitch, rate, style }) {
   return `<speak><break time="${LEAD_IN_MS}ms"/>${body}</speak>`
 }
 
+// The credit ledger, data/speechify-credits.json: since the credit was last
+// topped up, how many lines and characters were rendered, the last render,
+// and when the account first answered 402 (out of credit). A render that
+// succeeds after a 402 starts a new period. Rendering never waits on it.
+const LEDGER = path.join(ROOT, 'data', 'speechify-credits.json')
+function noteCredit (ok, chars = 0) {
+  try {
+    let l = {}
+    try { l = JSON.parse(fs.readFileSync(LEDGER, 'utf8')) } catch {}
+    const now = new Date().toISOString()
+    if (ok) {
+      if (l.outAt || !l.since) {
+        if (l.outAt) l.history = [...(l.history || []), { since: l.since, outAt: l.outAt, lines: l.lines, chars: l.chars }]
+        Object.assign(l, { since: now, outAt: null, lines: 0, chars: 0 })
+      }
+      l.lines = (l.lines || 0) + 1
+      l.chars = (l.chars || 0) + chars
+      l.lastRenderAt = now
+    } else if (!l.outAt) l.outAt = now
+    fs.writeFileSync(LEDGER, JSON.stringify(l, null, 2) + '\n')
+  } catch {}
+}
+
 async function render (key, s, text, out) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
@@ -78,10 +103,15 @@ async function render (key, s, text, out) {
       body: JSON.stringify({ input: ssml(text, s), voice_id: s.voiceId, model: MODEL, output_format: `mp3_${RATE}_128`, options: { loudness_normalization: true } }),
       signal: controller.signal,
     })
-    if (!res.ok) { process.stderr.write(`speechify ${res.status}\n`); return false }
+    if (!res.ok) {
+      if (res.status === 402) noteCredit(false)
+      process.stderr.write(`speechify ${res.status}\n`)
+      return false
+    }
     const data = await res.json()
     if (!data.audio_data) return false
     fs.writeFileSync(out, Buffer.from(data.audio_data, 'base64'))
+    noteCredit(true, text.length)
     return true
   } catch (e) {
     process.stderr.write(`speechify: ${e.message}\n`)
@@ -103,8 +133,10 @@ function postProcess (ffmpeg, src, out, s) {
 
 async function main () {
   const args = process.argv.slice(2)
-  const renderOnly = args[0] === '--render-only'
-  if (renderOnly) args.shift()
+  const flags = new Set()
+  while (/^--/.test(args[0] || '')) flags.add(args.shift())
+  const renderOnly = flags.has('--render-only')
+  const cachedOnly = flags.has('--cached-only')
   const [spec, text] = args
   if (!spec || !text) { process.stderr.write('usage: speechify-say <voice> <text>\n'); return 2 }
   const key = apiKey()
@@ -119,6 +151,7 @@ async function main () {
   const raw = path.join(CACHE, `${id}.mp3`)
   const final = needsPost ? path.join(CACHE, `${id}-p${s.pitch}-s${s.speed}.mp3`) : raw
   if (!fs.existsSync(final)) {
+    if (cachedOnly) return 6
     if (!fs.existsSync(raw)) {
       const tmp = `${raw}.${process.pid}.part` // a render-ahead may be writing the same line
       if (!(await render(key, s, text, tmp))) { fs.rmSync(tmp, { force: true }); return 3 }

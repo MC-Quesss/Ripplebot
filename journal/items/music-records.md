@@ -244,3 +244,14 @@ Not yet seen live. Each bot needs a pull and restart.
 - Side fix: the cabin table's craft waits up to 1.5 s for its output, not one check at 250 ms. First pass after the restart crafted 8 cane blocks (19:47Z).
 
 Not yet seen live (Roz is at the bee cove, away from the jukebox).
+
+## Update 2026-12-13: jukeboxes, redstone and dispensers (read from the mod jars)
+
+- **Redstone does not stop a jukebox.** In this pack the jukebox is vanilla 1.12: no redstone input. A song ends when the disc finishes or the disc is taken out by hand. A comparator reads a jukebox that holds a disc.
+- **Chests and hoppers do not feed a jukebox.** Vanilla 1.12 jukeboxes take nothing from a chest on top or a hopper.
+- **Quark's "Dispenser records" is on** (config `automation`). A dispenser facing a jukebox always puts its disc in and takes the jukebox's disc back into its own slot: a swap (Quark's `DispenserRecords$BehaviourRecord`, read from the jar's bytecode). The new disc starts at once and cuts off the song that was playing. Facing anything else, it throws the disc out like any item.
+- So a dispenser playlist works: three discs and a pulse each time a song ends rotate them, and the played disc comes home to the dispenser. Q built a working prototype this way. The catch is that nothing stops a song early.
+- **An off switch, not yet tried:** retrack one disc in the Oceanside resource pack to a few seconds of silence. Swapped in, it ends the playing song and brings that disc back.
+- A studio jukebox on floor two (the kitchen) is being planned.
+
+Related: [[../places/studio-floor-two]]

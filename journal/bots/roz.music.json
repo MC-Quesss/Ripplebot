@@ -160,58 +160,58 @@
     ]
   },
   "botania_gaia1": {
-    "timesHeard": 268,
-    "lastHeardDay": 61828,
-    "lastHeardAt": "2026-12-12T22:30:21.991Z",
+    "timesHeard": 318,
+    "lastHeardDay": 61942,
+    "lastHeardAt": "2026-12-13T18:56:26.997Z",
     "notes": [],
     "memories": [
       {
-        "day": 61711,
-        "snap": "daytime; during harvest_potatoes_rc"
+        "day": 61927,
+        "snap": "daytime; during bee_round; put on by someone else"
       },
       {
-        "day": 61714,
+        "day": 61929,
+        "snap": "daytime; during voyage; put on by someone else"
+      },
+      {
+        "day": 61931,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 61718,
-        "snap": "daytime; put on by someone else"
+        "day": 61940,
+        "snap": "daytime; during culinary; put on by someone else"
       },
       {
-        "day": 61722,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 61828,
+        "day": 61942,
         "snap": "daytime; during culinary; put on by someone else"
       }
     ]
   },
   "botania_gaia2": {
-    "timesHeard": 196,
-    "lastHeardDay": 61734,
-    "lastHeardAt": "2026-12-12T05:42:16.250Z",
+    "timesHeard": 231,
+    "lastHeardDay": 61935,
+    "lastHeardAt": "2026-12-13T17:39:39.953Z",
     "notes": [],
     "memories": [
       {
-        "day": 61714,
+        "day": 61927,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 61717,
+        "day": 61928,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 61720,
+        "day": 61930,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 61723,
-        "snap": "dusk; put on by someone else"
+        "day": 61934,
+        "snap": "daytime; during culinary; put on by someone else"
       },
       {
-        "day": 61734,
-        "snap": "daytime; during walk_route; put on by someone else"
+        "day": 61935,
+        "snap": "daytime; during culinary; put on by someone else"
       }
     ]
   },

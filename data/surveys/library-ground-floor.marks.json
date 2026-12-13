@@ -1,0 +1,72 @@
+{
+  "title": "Library, ground floor",
+  "types": {
+    "3273": "#",
+    "4037": "#",
+    "1306": "#",
+    "2267": "#",
+    "1571": "#",
+    "253": "#",
+    "2437": "#",
+    "4114": "#",
+    "570": "d"
+  },
+  "legend": {
+    "#": "Wall / window / solid block",
+    "d": "Door"
+  },
+  "spots": {
+    "F": {
+      "label": "Gazing at the fire: usual spot",
+      "tag": "F1",
+      "colour": "#e2572b",
+      "cells": [
+        "-354,506"
+      ]
+    },
+    "G": {
+      "label": "Fire spot 2 (a second bot)",
+      "tag": "F2",
+      "colour": "#f08a5d",
+      "cells": [
+        "-357,506"
+      ]
+    },
+    "H": {
+      "label": "Fire spot 3",
+      "tag": "F3",
+      "colour": "#f08a5d",
+      "cells": [
+        "-351,506"
+      ]
+    },
+    "J": {
+      "label": "Fire spot 4",
+      "tag": "F4",
+      "colour": "#f08a5d",
+      "cells": [
+        "-355,508"
+      ]
+    },
+    "S": {
+      "label": "Foot of the stairs",
+      "tag": "stairs",
+      "colour": "#7fd1c7",
+      "cells": [
+        "-355,498"
+      ]
+    },
+    "E": {
+      "label": "Just inside the east door",
+      "tag": "in",
+      "colour": "#2f7fd8",
+      "cells": [
+        "-336,501"
+      ]
+    }
+  },
+  "notes": [
+    "The lobby and the living-rock floor (x -361\u2026-351) stand one block higher than the east wing and the strip in front of the hearth (shown as ',').",
+    "Bots come in by the east door, walk to a free spot in front of the hearth, then on to the foot of the stairs."
+  ]
+}

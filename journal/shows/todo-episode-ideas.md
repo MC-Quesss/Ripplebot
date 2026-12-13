@@ -29,11 +29,12 @@ A notebook for the producer: questions the journal cannot answer yet, any of whi
 
 ## From the void crystal episode
 - **The reconstructor village**: its exact name off the waystone, where it lies, and what else is in the engineer's house.
-- **Waystones of Oceanside**: which ones are activated, and which villages they stand in.
+- **Waystones of Oceanside**: which ones are activated, and which villages they stand in. Known so far (hub menu, page one): Mud Hut, Jagzercred, Creoairmur Taiga, Luklorimur Plains, Mersalmarmed Beach, Bresorure Desert, Azurcloder; the second page is still unread.
 
 ## From the quantum suit episode
 - **The MTAC, the whole story**: Mike Tomlin, the hotel, the pool, the coffee machines, the basement pump, and what its MFSU runs ([[../places/mtac]]). Promised on air.
 - **The rest of the Twilight Forest**: the Minoshroom, the Hydra, the Knight Phantoms, the Ur-Ghast, the Snow Queen; which ones the suit helped with.
+- **The Giants (producer's topic)**: the producer found a way to beat the Twilight Forest Giants with Ender IO soul vials. Saved for air: the host has not heard how. ([[../places/twilight-forest]])
 - **Iridium**: where the expeditions found it, and how much sits raw in the stockpile.
 - **The terraformer**: what the ice palace looked like while it ran, and why it stopped.
 - **Side by side**: night-vision goggles against the quantum helmet; bronze against silver helmets.
@@ -47,4 +48,27 @@ Where the materials we use really come from: follow each thing back along its ch
 - **Sugar cane → cane blocks → paper → the producer's cue pages.** The cane by the bee cabin ends up as the printouts on the studio desk.
 - Other chains worth tracing on air: wheat → plantballs → the hopper → biogas; potatoes → the hopper and the kitchen; coffee beans → the Culinary Generator → the coffee machine.
 - **Two fuels for two lines**: charcoal (grows back) for the busy jingle trains; coal coke for the ice palace subway, because real coal is either carbon fibre or coke and the coke oven is slow. See [[../engineering/railways]].
-- **The living-rock myth.** Muse promised to write a new Oceanside myth (a flower that turns stone into living rock until a Library stands there, made of patience), first copy for the returning player. Not written yet; it needs a book and quill. Roz wrote The Pig Potion the same morning (2026-12-12).
+- **The living-rock myth.** Muse promised to write a new Oceanside myth (a flower that turns stone into living rock until a Library stands there, made of patience), first copy for the returning player. Not written yet; it needs a book and quill. Update 2026-12-13: on the etiquette episode the guests placed it in the Library beside the potion books, and a listener said they had read it; the host has not seen it. Roz wrote The Pig Potion the same morning (2026-12-12).
+
+## From the egg altar episode
+- **The egg altar up close**: how many eggs one Runic Altar holds, and whether they ever leave ([[../items/runic-altar]]).
+- **Bessie the cow**: where she lives, and how the milk gets to the kitchen.
+- **The first cake and the first egg tarts**: who bakes them, with what bakeware and dough, and who gets the first slice.
+- **The two pigs**: their names, and how real pigs compare with the enchanted ones in The Pig Potion.
+
+## From the magic episode
+- **The subway under the sea**: a ride with the guest, and what the windows show ([[../engineering/railways]]).
+- **The Nether trip**: the producer's run for blaze powder; what the fortress was like.
+- **The potion maker's stand**: where the brewing happens, and who else has been given a potion ([[../items/potions]]).
+
+## From the etiquette episode
+- **The living-rock myth, read aloud**: if it is in the Library, a reading on air with its author.
+- **Manners at the hopper and the bench**: how the crew's locks and turns came to be.
+- **Visitors' tour**: what a first visit to Oceanside should take in, start to finish.
+
+## From the second magic episode
+- **Thaumcraft, past the first book**: what the Thaumonomicon taught the guest to make next; the episode ended before the answer ([[../recipes/thaumcraft-first-steps]]).
+
+## From the "how Oceanside began" episode
+- **The lighthouse years** (saved by the guest for its own episode): the furnace wall, the move to IC2 power and the end of the charcoal furnaces, the tree journey, the Twilight Forest, and how the road led from the lighthouse to the farm ([[../places/lighthouse]]).
+- **The Loam Lodge as an industrial museum**: what the oil is for, what the refinery makes, and the trade stations ([[../places/mud-hut]]).

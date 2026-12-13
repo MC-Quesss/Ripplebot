@@ -231,6 +231,10 @@ def chrome():
     sys.exit('no Chrome or Chromium found to print the PDF')
 
 
+# Printable height of an A4 landscape page with 12 mm margins, in CSS pixels.
+PAGE_H_PX = (210 - 24) / 25.4 * 96 - 30  # less a little slack, so nothing spills to a second page
+
+
 def cmd_pdf(name, page=None, preview=None):
     survey, marks = load(name)
     lines = grid_from_md(page) if page else build_grid(survey, marks)[0]
@@ -241,7 +245,9 @@ def cmd_pdf(name, page=None, preview=None):
     leg = legend_for(chars, marks)
     C, left, top = 34, 70, 90
     w, h = left + W * C + 30, top + len(rows) * C + 20
-    svg = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" font-family="Helvetica, Arial">']
+    # A plan taller than the A4 landscape page is scaled down to fit on it.
+    k = min(1, PAGE_H_PX / h)
+    svg = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w * k:.0f}" height="{h * k:.0f}" viewBox="0 0 {w} {h}" font-family="Helvetica, Arial">']
     title = marks.get('title', name.replace('-', ' '))
     svg.append(f'<text x="{left}" y="34" font-size="22" font-weight="bold">{html.escape(title)}: floor plan</text>')
     svg.append(f'<text x="{left}" y="58" font-size="13" fill="#555">North is up. One square = one block at standing height '
@@ -347,7 +353,7 @@ def cmd_pdf(name, page=None, preview=None):
     # map's bottom edge: "Key" sits on the title's baseline (y 34, so the top
     # pad is 34 less a 22px line's ascent) and its last line ends on the map's
     # bottom wall, with the groups spread evenly between.
-    fit = '' if notes else (f'.leg {{ box-sizing: border-box; height: {top + len(rows) * C}px; padding-top: 17px; '
+    fit = '' if notes else (f'.leg {{ box-sizing: border-box; height: {(top + len(rows) * C) * k:.0f}px; padding-top: 17px; '
                             'display: flex; flex-direction: column; justify-content: space-between; }\n'
                             '.leg h3 { font-size: 22px; line-height: 22px; margin: 0 !important; }\n'
                             '.grp .k:last-child { margin-bottom: 0; }\n')

@@ -1,0 +1,55 @@
+{
+  "title": "Library, second floor",
+  "types": {
+    "3273": "#",
+    "424": "#",
+    "3854": "#",
+    "2267": "#",
+    "253": "#",
+    "2950": "B",
+    "2114": "B",
+    "4037": "#",
+    "4114": "#"
+  },
+  "legend": {
+    "#": "Wall / railing / solid block",
+    "B": "Shelf row (thought to be bookshelves; unconfirmed)"
+  },
+  "spots": {
+    "K": {
+      "label": "Looking at the books: usual spot",
+      "tag": "B1",
+      "colour": "#2e9d5b",
+      "cells": [
+        "-344,500"
+      ]
+    },
+    "L": {
+      "label": "Books spot 2 (a second bot)",
+      "tag": "B2",
+      "colour": "#6cc08b",
+      "cells": [
+        "-344,503"
+      ]
+    },
+    "M": {
+      "label": "Books spot 3",
+      "tag": "B3",
+      "colour": "#6cc08b",
+      "cells": [
+        "-344,506"
+      ]
+    },
+    "T": {
+      "label": "Top of the stairs (landing)",
+      "tag": "land",
+      "colour": "#7fd1c7",
+      "cells": [
+        "-348,497"
+      ]
+    }
+  },
+  "notes": [
+    "Bots climb the two-wide stair at z 496\u2013497 to the landing, then walk to a free spot in the aisle between the shelf rows (x -345\u2026-343), facing east."
+  ]
+}

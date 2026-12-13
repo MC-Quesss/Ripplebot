@@ -2605,7 +2605,18 @@ async function yieldTaskForOrder (order) {
   clearControlStates()
   const until = Date.now() + 8000
   while (taskBusy() && Date.now() < until) await sleep(100)
-  return taskBusy() ? `I could not put down ${String(current).replace(/_/g, ' ')}. Say stop, then ask again.` : null
+  // A task that does not answer the abort in time is put down by force, as
+  // the ctl stop does, so the order never waits on a second "stop".
+  if (taskBusy() && activeTask.name === current) {
+    logEvent('task', `force-stopped: ${current} (did not yield to: ${order})`)
+    activeTask.name = null
+    activeTask.detail = null
+    activeTask.startedAt = null
+    activeTask.sleeping = false
+    bot.pathfinder.setGoal(null)
+    clearControlStates()
+  }
+  return null
 }
 function beginTask (name, detail = null, { busyLine = null } = {}) {
   const gate = startTask(name, detail)
@@ -3960,6 +3971,32 @@ async function mountNearestBoat (radius = 8, { preferId = null } = {}) {
   return !!bot.vehicle
 }
 
+// A boat that has drifted off its mooring: swim straight out to it (the
+// tread-water reflex keeps her afloat) and climb in.
+async function boardDriftedBoat (radius = 16) {
+  const near = () => bot.entity.position
+  const boat = Object.values(bot.entities)
+    .filter(e => e !== bot.entity && e.name === 'boat' && e.position.distanceTo(near()) <= radius)
+    .sort((a, b) => a.position.distanceTo(near()) - b.position.distanceTo(near()))[0]
+  if (!boat) return false
+  treadWaterEnabled = true
+  for (let i = 0; i < 3 && boat.position.distanceTo(near()) > 2; i++) {
+    const dx = boat.position.x - near().x
+    const dz = boat.position.z - near().z
+    const yaw = Math.atan2(-dx, -dz)
+    await bot.look(yaw, 0, true)
+    // Along the longer axis, stopping short of the hull.
+    const axis = Math.abs(dx) >= Math.abs(dz) ? 'x' : 'z'
+    const d = axis === 'x' ? dx : dz
+    await walkUntilAxis({ axis, target: boat.position[axis] - Math.sign(d) * 1.5, direction: d > 0 ? 'gte' : 'lte', maxMs: 15000, maintainYaw: yaw })
+  }
+  if (boat.position.distanceTo(near()) > 3) return false
+  await bot.activateEntity(boat)
+  await sleep(500)
+  if (bot.vehicle) lastBoardedBoatId = boat.id
+  return !!bot.vehicle
+}
+
 // Leaving the Bleu de Paris: gangplank → grass landing → the paddle boat we came
 // in → farm port. Legs are the ones paddled out that day, reversed.
 // The east bank has a bridge at z≈550, x -231…-229, with modded 2147/4029
@@ -4818,6 +4855,9 @@ const BEE_BIRCH_TREES = [ // soilY = the block the trunk stands on; stand = wher
   { trunk: { x: -436, z: 263 }, soilY: 64, stand: { x: -435, y: 65, z: 262 }, plantStand: { x: -435, y: 65, z: 264 } },
   { trunk: { x: -423, z: 247 }, soilY: 65, stand: { x: -424, y: 66, z: 246 }, plantStand: { x: -424, y: 66, z: 248 } }, // north of the cane field
   { trunk: { x: -431, z: 255 }, soilY: 65, stand: { x: -430, y: 66, z: 254 }, plantStand: { x: -430, y: 66, z: 256 } }, // west of the cane field
+  { trunk: { x: -409, z: 251 }, soilY: 67, stand: { x: -410, y: 68, z: 250 }, plantStand: { x: -410, y: 68, z: 252 } }, // on the bee cross
+  { trunk: { x: -399, z: 251 }, soilY: 67, stand: { x: -400, y: 68, z: 250 }, plantStand: { x: -400, y: 68, z: 252 } }, // on the bee cross
+  { trunk: { x: -409, z: 261 }, soilY: 67, stand: { x: -410, y: 68, z: 260 }, plantStand: { x: -410, y: 68, z: 262 } }, // on the bee cross
 ]
 const BIRCH_META = 2
 const CHARCOAL_META = 1
@@ -6098,7 +6138,10 @@ async function runBeeVoyageHome ({ force = false } = {}) {
       checkAbort(myGen)
       // A boat moored on the west side never shows from the hives — look from here.
       voyageNote(`dock end at ${voyagePosStr()}, boarding`)
-      if (!await mountNearestBoat(4, { preferId: lastBoardedBoatId })) throw new Error('no boat at the bee dock')
+      if (!await mountNearestBoat(4, { preferId: lastBoardedBoatId })) {
+        voyageNote(`no boat at the dock end, looking for one adrift`)
+        if (!await boardDriftedBoat(16)) throw new Error('no boat at the bee dock')
+      }
       voyageNote(`boarded boat ${bot.vehicle?.id ?? '?'}`)
     }
     pilotSync()
@@ -7953,6 +7996,15 @@ function orderNautilusCCW (tiles) {
 // Walking pattern: counter-clockwise nautilus from the SE corner. It
 // minimizes
 // total walking distance and keeps the bot near each drop it generates.
+// Crop tiles cut back to young plants (right-click harvest replants in place).
+// Read after the pass, not right after each click: the server's block update
+// arrives a moment after the click, so an immediate read still sees it ripe.
+function countReplanted (positions, crop) {
+  return positions.filter(p => {
+    const b = bot.blockAt(new Vec3(p.x, p.y, p.z))
+    return b && b.name === crop && (b.metadata ?? 7) < 7
+  }).length
+}
 async function runHarvestRightClick ({ half = 'all', user, autoDeposit = null, keepSeeds = false, skipDeposit = false } = {}) {
   const task = beginTask('harvest', half, { busyLine: BUSY_LINE })
   if (!task.allowed) return
@@ -8019,6 +8071,7 @@ async function runHarvestRightClick ({ half = 'all', user, autoDeposit = null, k
 
       let activated = 0
       let harvested = 0
+      const cut = []
       for (let i = 0; i < fieldWheat.length; i++) {
         const pos = fieldWheat[i]
         try { await pathTo({ x: pos.x, y: pos.y, z: pos.z }, 1, 5000) }
@@ -8030,10 +8083,7 @@ async function runHarvestRightClick ({ half = 'all', user, autoDeposit = null, k
         try {
           await bot.activateBlock(before)
           activated++
-          if (wasMature) {
-            const after = bot.blockAt(new Vec3(pos.x, pos.y, pos.z))
-            if (after && after.name === 'wheat' && (after.metadata ?? 7) < 7) harvested++
-          }
+          if (wasMature) cut.push(pos)
         } catch (e) { logEvent('harvest-rc', `activate fail ${pos.x},${pos.z}: ${e.message}`) }
 
         if ((i + 1) % 10 === 0) {
@@ -8046,6 +8096,7 @@ async function runHarvestRightClick ({ half = 'all', user, autoDeposit = null, k
           if (sustainRpsInterruptPending()) {
             logEvent('harvest-rc', `RPS challenge waiting at tile ${i + 1}/${fieldWheat.length} — pausing ${fieldHalf}`)
             sustainState.pendingWork.add(fieldHalf.replace('-field', ''))
+            harvested = countReplanted(cut, 'wheat')
             return { activated, harvested, rpsBail: true }
           }
           if (autoSleepEnabled && isBedtime()) {
@@ -8056,6 +8107,8 @@ async function runHarvestRightClick ({ half = 'all', user, autoDeposit = null, k
           }
         }
       }
+      await sleep(300) // the last click's block update
+      harvested = countReplanted(cut, 'wheat')
       logEvent('harvest-rc', `${fieldHalf}: activated=${activated} harvested=${harvested}`)
 
       logEvent('harvest-rc', `${label}: activated=${activated} harvested=${harvested} — sweeping`)
@@ -10679,7 +10732,7 @@ async function runHarvestPotatoesRightClick ({ user, then = null, maxTiles = Inf
       .filter(it => it.name === 'potato').reduce((s, it) => s + it.count, 0)
 
     let activated = 0
-    let harvested = 0
+    const cut = []
     for (let i = 0; i < ordered.length; i++) {
       const pos = ordered[i]
       try { await pathTo({ x: pos.x, y: pos.y, z: pos.z }, 1, 5000) }
@@ -10691,10 +10744,7 @@ async function runHarvestPotatoesRightClick ({ user, then = null, maxTiles = Inf
       try {
         await bot.activateBlock(before)
         activated++
-        if (wasMature) {
-          const after = bot.blockAt(new Vec3(pos.x, pos.y, pos.z))
-          if (after && after.name === 'potatoes' && (after.metadata ?? 7) < 7) harvested++
-        }
+        if (wasMature) cut.push(pos)
       } catch (e) { logEvent('harvest-potato-rc', `activate fail ${pos.x},${pos.z}: ${e.message}`) }
 
       if ((i + 1) % 10 === 0) {
@@ -10709,6 +10759,8 @@ async function runHarvestPotatoesRightClick ({ user, then = null, maxTiles = Inf
         }
       }
     }
+    await sleep(300) // the last click's block update
+    const harvested = countReplanted(cut, 'potatoes')
     logEvent('harvest-potato-rc', `activated=${activated} harvested=${harvested}`)
 
     // Full-coverage sweep over the same boustrophedon. Drops can land on the
@@ -11171,11 +11223,24 @@ const LIBRARY_EAST_INSIDE = { x: -336, y: 65, z: 501 }   // concrete just inside
 const LIBRARY_FIRE_SPOT = { x: -354, y: 65, z: 506 }     // in front of the hearth
 const LIBRARY_FIRE_LOOK = { yaw: 2.82, pitch: -0.15 }
 const LIBRARY_STAIRS_FOOT = { x: -355, y: 66, z: 498 }   // living rock beside the stairs
-const LIBRARY_BOOKS_SPOT = { x: -344, y: 70, z: 500 }    // aisle between the upstairs shelves
 const LIBRARY_BOOKS_LOOK = { yaw: -Math.PI / 2, pitch: 0.1 }
 const LIBRARY_LANDING = { x: -348, y: 70, z: 497 }       // top of the stairs
 const LIBRARY_DOOR_Z = 501.5                             // the east door's centre line
 const LIBRARY_DWELL_MS = 30_000                          // per stop: fire, books
+// Standing room at the two stops, for when more than one bot is there: the
+// open strip in front of the hearth (z 506–508) and the upstairs aisle
+// between the shelves (x -345…-343). The first of each list is the usual
+// spot. Each bot starts from its own place in the list (crew names in order)
+// and takes the first spot nobody is standing on, so two bots arriving
+// together do not pick the same one. The fire watchers face the hearth.
+const LIBRARY_FIRE_SPOTS = [
+  { x: -354, y: 65, z: 506 }, { x: -357, y: 65, z: 506 }, { x: -351, y: 65, z: 506 }, { x: -355, y: 65, z: 508 },
+]
+const LIBRARY_FIRE_CENTRE = { x: -355.5, z: 510.5 }
+const LIBRARY_BOOKS_SPOTS = [
+  { x: -344, y: 70, z: 500 }, { x: -344, y: 70, z: 503 }, { x: -344, y: 70, z: 506 },
+]
+const LIBRARY_SPOT_TAKEN_R = 1.2
 const LIBRARY_AUTO_FIRST_TICK = 1000                     // morning window for automatic starts
 const LIBRARY_AUTO_LAST_TICK = 4000
 const LIBRARY_SKIP_STOPS_TICK = 8000                     // past this, no more stops: straight home
@@ -11315,6 +11380,22 @@ async function libraryWalkHome (m) {
   m.step(what)
 }
 
+// The first free standing spot, starting from this bot's own place among
+// the crew so that bots arriving together spread out.
+function libraryStandingSpot (spots) {
+  const crew = [...KNOWN_BOT_NAMES].sort()
+  const me = crew.indexOf(String(NICKNAME || bot.username).toLowerCase())
+  const order = spots.map((_, i) => spots[(i + Math.max(me, 0)) % spots.length])
+  const taken = (s) => Object.values(bot.entities).some(e => e !== bot.entity && e.type === 'player' &&
+    Math.hypot(e.position.x - (s.x + 0.5), e.position.z - (s.z + 0.5)) < LIBRARY_SPOT_TAKEN_R &&
+    Math.abs(e.position.y - s.y) < 2)
+  return order.find(s => !taken(s)) || order[0]
+}
+// Yaw and pitch for looking from a standing block toward a point.
+function lookToward (from, to, pitch = 0) {
+  return { yaw: Math.atan2(-(to.x - (from.x + 0.5)), -(to.z - (from.z + 0.5))), pitch }
+}
+
 // From anywhere inside the Library to the gravel outside the east door:
 // down the stairs if upstairs, else off the stairs' foot to the fireplace,
 // then out by the door.
@@ -11388,8 +11469,9 @@ async function runLibraryWander ({ user = null, auto = false } = {}) {
     await leg(Math.PI / 2, 'x', -335.5, 'lte', 4000, stage)
 
     stage = 'walking to the fireplace'
-    await reach(LIBRARY_FIRE_SPOT, 0, 1.0, stage)
-    if (!late()) await dwell(LIBRARY_FIRE_LOOK, 'gazing at the fire')
+    const fireSpot = libraryStandingSpot(LIBRARY_FIRE_SPOTS)
+    await reach(fireSpot, 0, 1.0, stage)
+    if (!late()) await dwell(fireSpot === LIBRARY_FIRE_SPOTS[0] ? LIBRARY_FIRE_LOOK : lookToward(fireSpot, LIBRARY_FIRE_CENTRE, LIBRARY_FIRE_LOOK.pitch), 'gazing at the fire')
 
     if (!late()) {
       // The proven climb: sneak onto the stairs' centre line at the foot,
@@ -11410,7 +11492,8 @@ async function runLibraryWander ({ user = null, auto = false } = {}) {
       if (bot.entity.position.y < 69.5) throw new Error(`${stage}: not on the landing (y ${bot.entity.position.y.toFixed(2)})`)
 
       stage = 'walking to the books'
-      await reach(LIBRARY_BOOKS_SPOT, 1, 1.6, stage, 10000)
+      const booksSpot = libraryStandingSpot(LIBRARY_BOOKS_SPOTS)
+      await reach(booksSpot, booksSpot === LIBRARY_BOOKS_SPOTS[0] ? 1 : 0, booksSpot === LIBRARY_BOOKS_SPOTS[0] ? 1.6 : 1.0, stage, 10000)
       if (!late()) await dwell(LIBRARY_BOOKS_LOOK, 'looking at the books')
 
       stage = 'coming down the stairs'
@@ -15180,7 +15263,7 @@ function skipperSlip (username, commandName) {
 // "studio" are the same place): a movement verb, then the place in the same
 // sentence. "Come" counts only as "come (up/over) to", so "come on the mine
 // club" stays an invite.
-const WALK_TO_STUDIO_RE = /\b(?:go|goto|walk|head|travel|run|visit|set\s*off|make\s+your\s+way|come\s+(?:up\s+|over\s+|down\s+)?to|meet\s+(?:me|us|them))\b(?![^.!?]{0,30}\bfrom\s+(?:the|your)\s+(?:office|studio)\b)[^.!?]{0,30}\b(?:office|studio|mine\s+club)\b/i
+const WALK_TO_STUDIO_RE = /\b(?:go|goto|walk|head|travel|run|visit|set\s*off|make\s+your\s+way|come\s+(?:up\s+|over\s+|down\s+)?to|meet\s+(?:me|us|them))\b(?![^.!?]{0,30}\bfrom\s+(?:the|your)\s+(?:office|studio)\b)[^.!?]{0,30}\b(?:office|studios?|mine\s+club)\b/i
 // "Who is keeping the fire going?", "are you on fire duty?", "is anyone
 // tending the fire?". The fire itself must be the duty: "gazing at the fire"
 // or "tending the bees" is not a question about it.
@@ -17436,7 +17519,9 @@ async function walkToStudioFromBees () {
   if (beeState.active) stopKeepBees('called to the studio')
   const settle = Date.now() + 15_000
   while (taskBusy() && Date.now() < settle) await sleep(250)
-  const home = await runBeeVoyageHome()
+  // The hour was checked when the call was accepted; finishing the round
+  // can carry the start past the voyage limit, and the call still stands.
+  const home = await runBeeVoyageHome({ force: true })
   if (!home.ok) return { ok: false, error: `the voyage home stopped: ${home.error}` }
   const no = await officeVisitRefusal()
   if (no) return { ok: false, error: no }
@@ -17973,10 +18058,45 @@ function cuePageGuests (page) {
   return line.split(/\s*(?:,|&|\band\b)\s*/i).map(w => w.trim()).filter(w => /^[A-Za-z0-9_]+$/.test(w))
 }
 const joinNames = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] || '')
+// The same guest on note after note is no surprise: from the second note in a
+// row naming the same guest(s) (with no more than GUEST_STREAK_GAP_MS between
+// notes), the reveal is matter-of-fact.
+const SAME_GUEST_LINES = [
+  (g, many) => `${g} ${many ? 'are' : 'is'} the guest again.`,
+  g => `${g} again.`,
+  (g, many) => `Same guest${many ? 's' : ''} as before: ${g}.`,
+]
+const GUEST_STREAK_GAP_MS = 6 * 3600_000
+const guestStreak = { key: null, count: 0, at: 0 }
+function noteGuestStreak (guests) {
+  const key = guests.map(g => g.toLowerCase()).sort().join(',')
+  const now = Date.now()
+  if (key && key === guestStreak.key && now - guestStreak.at <= GUEST_STREAK_GAP_MS) guestStreak.count++
+  else { guestStreak.key = key; guestStreak.count = 1 }
+  guestStreak.at = now
+  return guestStreak.count
+}
+// Each cue page counts once, however it reached the pack (the summons, or a
+// page taken from the frame by hand): the pack watcher and the spoken note
+// both report it, and a page already counted within CUE_PAGE_COUNTED_MS is
+// not counted again.
+const CUE_PAGE_COUNTED_MS = 60_000
+const countedCuePage = { text: null, at: 0 }
+function noteCuePageGuests (page) {
+  const text = page.lines.join('\n')
+  if (countedCuePage.text === text && Date.now() - countedCuePage.at < CUE_PAGE_COUNTED_MS) return guestStreak.count
+  countedCuePage.text = text; countedCuePage.at = Date.now()
+  return noteGuestStreak(cuePageGuests(page))
+}
 function producerNoteSpoken (page) {
   const guests = cuePageGuests(page)
+  const streak = noteCuePageGuests(page)
   if (!guests.length) return pickOne(PRODUCER_NOTE_LINES)
-  return `${pickOne(PRODUCER_NOTE_LINES)} ${pickOne(GUEST_REVEAL_LINES)(joinNames(guests), guests.length > 1)}`
+  // The host named as the guest: someone else is to host, and she says so in her own voice.
+  const mine = new Set([NICKNAME, bot.username].filter(Boolean).map(n => n.toLowerCase()))
+  if (guests.every(g => mine.has(g.toLowerCase()))) return `${pickOne(PRODUCER_NOTE_LINES)} I am the guest today, it seems. Who is hosting?`
+  const reveal = streak >= 2 ? SAME_GUEST_LINES : GUEST_REVEAL_LINES
+  return `${pickOne(PRODUCER_NOTE_LINES)} ${pickOne(reveal)(joinNames(guests), guests.length > 1)}`
 }
 const studioCueFrame = () => itemFramesNear(new Vec3(STUDIO_CUE_FRAME.x + 0.5, STUDIO_CUE_FRAME.y + 0.5, STUDIO_CUE_FRAME.z + 0.5), 1.5)[0]
 // The pack as slot:count pairs, and the first printout not in such a list.
@@ -18235,7 +18355,7 @@ async function officeSleep () {
 // Why an office walk should not start now, or null if it can. Last of all
 // it puts down any task in hand: asking for the walk is the order to stop.
 async function officeVisitRefusal () {
-  if (officeZone() === 'three') return 'I am already in my office.'
+  if (officeZone() === 'three') return 'I am already in the studio.'
   if (!bot.time?.isDay || isBedtime()) return 'Too dark to walk to the studio now. I will go in the morning.'
   const p = bot.entity?.position
   if (!p) return 'I do not know where I am yet.'
@@ -18288,11 +18408,16 @@ let botcastBooking = null // { host, madeAt, arrivedAt, tries }
 // A show in the making: on air, or a guest booked for it (the green room
 // before the jingle). Every bot that hears the booking knows, not only the
 // guest, so no bot's field report breaks into the broadcast.
-let studioSession = null // { host, at }
+let studioSession = null // { host, at, ms? }
+// The studio host's own lines around a show (answering the desk signal,
+// reading a note from the frame, a book request) make studio time too: for
+// STUDIO_PREP_MS the other bots answer only lines that name them.
+const STUDIO_PREP_MS = 5 * 60_000
+const STUDIO_PREP_RE = /\b(producer|note in the frame|from the frame|desk signal|signal heard|to the studio|up to floor three|today's guests?|book and quill|a letter from|on floor three)\b/i
 function broadcastUnderway () {
   // The show runs until its closing jingle, not just its wrap line.
   if (botcastLive() || botcastBooking || closingJinglePending()) return true
-  if (studioSession && Date.now() - studioSession.at <= BOTCAST_BOOKING_MS) return true
+  if (studioSession && Date.now() - studioSession.at <= (studioSession.ms || BOTCAST_BOOKING_MS)) return true
   studioSession = null
   return false
 }
@@ -18404,7 +18529,14 @@ let greenRoomBusy = false
 function greenRoomHears (username, message) {
   const b = botcastBooking
   if (!b || !b.arrivedAt || brainMode === 'helm') return false
-  if (String(username).toLowerCase() !== String(b.host).toLowerCase()) return false
+  if (String(username).toLowerCase() !== String(b.host).toLowerCase()) {
+    // A fellow guest's banter is part of the room, but only the host's lines
+    // get an answer: guests never chat past the host.
+    if (!looksLikeBot(username)) return false
+    b.banter = b.banter || []
+    b.banter.push(`<${username}> ${message}`)
+    return true
+  }
   b.lastHostAt = Date.now()
   b.banter = b.banter || []
   b.banter.push(`<${username}, the host> ${message}`)
@@ -18442,6 +18574,12 @@ async function greenRoomLine (b) {
   ].filter(Boolean).join('\n\n')
   const line = await showVoiceLine(context, 220, 'green room voice')
   if (!line || botcastBooking !== b || botcastLive()) return
+  // The listeners hear the banter through the narrator: let it catch up first.
+  await waitForNarration(30000)
+  if (botcastBooking !== b || botcastLive()) return
+  // The host has spoken again since: the talk has moved on, so this answer
+  // is dropped rather than said late.
+  if ((b.lastHostAt || 0) > heardAt) { logEvent('botcast', 'green room: the host moved on, reply dropped'); return }
   // No singing before the show, and nothing over a jingle pressed meanwhile.
   if (/[♪♫]/.test(line)) { logEvent('botcast', `green room: held a song for the show: ${line}`); return }
   if (jingleSince(heardAt)) { logEvent('botcast', 'green room: the jingle started, reply dropped'); return }
@@ -18455,6 +18593,9 @@ function hearOffAir ({ username, message, fromBot, cue, namesMe, canGuest }) {
   // Among the crew only the studio's own host opens or books a show: a guest's
   // "glad to be on The Mine Club, Roz" is no invite.
   if (fromBot && String(username).toLowerCase() !== OFFICE_OWNER) return false
+  if (fromBot && !cue && STUDIO_PREP_RE.test(message) && !(studioSession && !studioSession.ms)) {
+    studioSession = { host: username, at: Date.now(), ms: STUDIO_PREP_MS }
+  }
   if (!cue && greenRoomHears(username, message)) return true
   if (cue === 'book') {
     studioSession = { host: username, at: Date.now() }
@@ -18513,6 +18654,7 @@ function queueBotcastLine (username, message, namesMe) {
     if (!botcast?.me) return
     const lines = botcast.pending.splice(0)
     botcast.timer = null
+    const queuedAt = Date.now()
     const solo = botcast.otherGuests.size === 0
     const spokenTo = lines.some(l => l.namesMe || (solo && (/\?/.test(l.message) || BOTCAST_RE.ask.test(l.message))))
     if (!spokenTo) { logEvent('botcast', 'not spoken to; listening'); return }
@@ -18529,7 +18671,7 @@ function queueBotcastLine (username, message, namesMe) {
     const guests = [bot.username, ...botcast.otherGuests].map(n => String(n).toLowerCase()).sort()
     const wait = fromHost && guests.length > 1 ? guests.indexOf(String(bot.username).toLowerCase()) * BOTCAST_GUEST_TURN_MS : 0
     if (wait) logEvent('botcast', `two guests: my turn in ${wait / 1000}s`)
-    ;(wait ? sleep(wait) : Promise.resolve()).then(() => { if (botcast?.me) return botcastGuestReply(lines) }).catch(e => logEvent('botcast', `reply failed: ${e.message}`))
+    ;(wait ? sleep(wait) : Promise.resolve()).then(() => { if (botcast?.me) return botcastGuestReply(lines, queuedAt) }).catch(e => logEvent('botcast', `reply failed: ${e.message}`))
   }, BOTCAST_BURST_MS)
 }
 
@@ -18743,7 +18885,7 @@ async function recordEpisode (show) {
       'Retell what this episode covered in 2 to 4 plain sentences, past tense, for future episodes to refer back to: the topics, the stories told, anything promised for next time. Quote no one. Name only the bots Roz, Muse and Private; anyone else is "a listener" or "a player".',
     ].join('\n\n'),
     lines: 4,
-    maxChars: 240,
+    maxChars: 500,
   }
   let summary = null
   try {
@@ -18751,7 +18893,9 @@ async function recordEpisode (show) {
     summary = c.hasKey ? await claude.generateStory(opts) : (localOff() ? null : await llm.generateStory(opts))
   } catch (e) { logEvent('botcast', `archive summary failed: ${e.message}`) }
   const players = Object.keys(bot.players || {}).filter(n => !crew(n))
-  let text = (summary || []).join(' ')
+  // A line cut off at the length limit ends at its last whole sentence.
+  const wholeSentences = line => /[.!?]["')\]]?$/.test(line.trim()) ? line.trim() : (line.trim().match(/^.*[.!?]["')\]]?(?=\s|$)/s)?.[0] || '')
+  let text = (summary || []).map(wholeSentences).filter(Boolean).join(' ')
   for (const p of players) text = text.replace(new RegExp(`\\b${p.replace(/[^A-Za-z0-9_]/g, '')}\\b`, 'gi'), 'a player')
   try {
     fs.mkdirSync(path.dirname(BOTCAST_ARCHIVE), { recursive: true })
@@ -18832,10 +18976,14 @@ async function showVoiceLine (context, maxChars, what = 'voice') {
     return null
   }
 }
-async function botcastGuestLine (situation) {
+async function botcastGuestLine (situation, { since = 0 } = {}) {
   if (quietMode || !botcast?.me) return false
   const line = await showVoiceLine(onAirContext(situation), 240)
   if (!line || !botcast?.me) return false
+  await waitForNarration(30000)
+  if (!botcast?.me) return false
+  // An answer the host has moved past is dropped rather than said late.
+  if (since && botcast.lastHostAt > since) { logEvent('botcast', 'the host moved on; answer dropped'); return false }
   if (!say(line, { onAir: true })) return false
   lastExpressiveAt = Date.now()
   logEvent('botcast', `on air: ${line}`)
@@ -18925,7 +19073,7 @@ async function singOnAir (req) {
   lastExpressiveAt = Date.now()
 }
 
-async function botcastGuestReply (lines) {
+async function botcastGuestReply (lines, since = 0) {
   if (!botcast?.me) return
   botcast.turns++
   const heard = lines.map(l => l.message).join(' ')
@@ -18945,7 +19093,7 @@ async function botcastGuestReply (lines) {
     others.length ? `Other topics you could offer if the host asks: ${others.join('; ')}.` : null,
     botcast.otherGuests.size ? `You share the show with another guest (${[...botcast.otherGuests].join(', ')}). If they have just answered (see the show so far), do not say the same thing again: add something of your own, or agree in a few words.` : null,
     'Answer what was just said in one or two short sentences (at most about 230 characters), in your own voice. If the host asks for a topic or a story, tell one small vignette from your notes in your own words. Use only the facts in the notes, the journal, past episodes and what you know of this world: invent no people, places or events. No lists, no stage directions, no quoting other players. Do not repeat anything you already said on this show.',
-  ].filter(Boolean).join('\n\n')))
+  ].filter(Boolean).join('\n\n')), { since })
 }
 
 function startGuestSpot (message) {
@@ -19231,7 +19379,9 @@ async function answerStudioSignal (which, by) {
   if (!fromBees) abortGen++
   followTarget = null; followEntity = null; followChainPos = 0
   sustainPause('walk_route')
-  say(fromBees ? 'Signal heard. I will finish with the bees, sail home, and walk up to the studio.' : studioSignalLine('setOff'))
+  // Already up on floor three: just cross to the desk, with nothing to announce.
+  if (fromBees) say('Signal heard. I will finish with the bees, sail home, and walk up to the studio.')
+  else if (officeZone() !== 'three') say(studioSignalLine('setOff'))
   logEvent('jingle', `answering the studio signal (${which} button${by ? `, ${by}` : ''}) from ${posStr(bot.entity.position)}`)
   try {
     studioCuePage = null
@@ -19366,9 +19516,11 @@ async function feedCulinaryGenerator () {
       // Nothing to add on a second look: the bean is still waiting.
       if (looks > 1 && r.added === 0) { full = true; break }
       if (!r.fuel) break // the beans ran out mid-look
-      await sleep(CULINARY_RECHECK_MS)
+      // The wait between looks gives way at once to bedtime, a show or the signal.
+      const stopWaiting = () => isBedtime() || broadcastUnderway() || studioSignal.busy
+      for (let waited = 0; waited < CULINARY_RECHECK_MS && !stopWaiting(); waited += 1000) await sleep(1000)
       checkAbort(task.myGen)
-      if (isBedtime() || broadcastUnderway() || studioSignal.busy || officeZone() !== 'two') break
+      if (stopWaiting() || officeZone() !== 'two') break
     }
     logEvent('culinary', `${looks} look${looks === 1 ? '' : 's'}, added ${added} bean${added === 1 ? '' : 's'}${full ? '; the machine is full' : ''}; ${packCount(COFFEE_BEAN_TYPE)} on hand`)
     return { ok: true, looks, added, full, onHand: packCount(COFFEE_BEAN_TYPE) }
@@ -20373,6 +20525,14 @@ registerCommand('botcast', (args) => {
 // show's jingle, at the open and the close) or east (a segment marker).
 // The studio fridge run: floor two, take food, eat, back. args.take (default 32).
 registerCommand('studio_fridge', (args) => runStudioFridge({ take: Number(args?.take) || STUDIO_FRIDGE_TAKE, user: 'ctl' }))
+// Answer the studio signal again from where she stands, as if the button had
+// been pressed: the walk up and the cue page. For a summons that stopped on
+// the way. args: { which?, by? }
+registerCommand('answer_signal', (args) => {
+  studioSignal.at = 0
+  answerStudioSignal(args?.which || 'west', args?.by || null).catch(e => logEvent('jingle', `answer_signal failed: ${e.message}`))
+  return { ok: true }
+})
 // The last desk-button press heard, and how many since launch.
 registerCommand('jingle_heard', () => ({ ok: true, count: jingleHeard.count, last: jingleHeard.last ? { ...jingleHeard.last, agoSec: Math.round((Date.now() - jingleHeard.last.at) / 1000) } : null }))
 // The narrator (ripple, on this machine) reads the show aloud a little behind
@@ -21144,16 +21304,33 @@ function spendPrintouts () {
     logEvent('printout', `spent: "${e.page.title || 'untitled'}" (${e.count}) goes out with the trash`)
   }
 }
+// A page is new when the pack holds more of it than it has held lately. A
+// container window can hide pages from the pack for a while and then show
+// them again; the most of each page seen stays in force for
+// PRINTOUT_FORGET_MS after the count drops, so pages coming back into view
+// are not new.
+const PRINTOUT_FORGET_MS = 10 * 60_000
 setInterval(() => {
   if (!rawState.spawned || !bot.inventory) return
   const pages = printoutsInPack()
-  const before = printoutCounts.byKey
-  printoutCounts.byKey = new Map([...pages].map(([k, e]) => [k, e.count]))
+  const first = !printoutCounts.byKey
+  const high = printoutCounts.byKey || new Map() // key → { n, lowSince }
+  printoutCounts.byKey = high
+  const now = Date.now()
   for (const key of spentPrintouts) if (!pages.has(key)) spentPrintouts.delete(key)
-  if (!before) return
+  for (const [key, h] of high) {
+    const n = pages.get(key)?.count || 0
+    if (n >= h.n) continue
+    if (!h.lowSince) h.lowSince = now
+    else if (now - h.lowSince > PRINTOUT_FORGET_MS) { if (n) { h.n = n; h.lowSince = 0 } else high.delete(key) }
+  }
   for (const [key, e] of pages) {
-    if (e.count <= (before.get(key) || 0) || spentPrintouts.has(key)) continue
+    const h = high.get(key)
+    if (h && e.count <= h.n) { if (e.count === h.n) h.lowSince = 0; continue }
+    high.set(key, { n: e.count, lowSince: 0 })
+    if (first || spentPrintouts.has(key)) continue
     logEvent('printout', `new page in slot ${e.slot}: "${e.page.title || 'untitled'}" | ${e.page.lines.filter(l => l.trim()).join(' | ').slice(0, 300)}`)
+    if (cuePageGuests(e.page).length) noteCuePageGuests(e.page)
   }
 }, 2000)
 registerCommand('activate_entity', (args, cmd) => {

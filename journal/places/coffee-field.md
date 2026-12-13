@@ -38,7 +38,7 @@ Right-click a ripe plant. It replants itself (back to stage 0) and drops beans, 
 
 **Live, 2026-11-08 04:31–04:34Z: four automatic runs**, all 12 plants each time. The bean counts were 31, 30, 30 and 28, all stored; the seeds were tossed. The chest click gives a "Server rejected transaction" each time, but the beans still move. `quickMoveType` now tolerates that and counts by the drop in the pack. The first run threw on it and skipped the seed toss and the walk home.
 
-**The 20–30 s re-ripening was Quesss fertilizing the plants** during the test (he said so, 2026-11-08). It is not the normal growth rate. The watcher was paused briefly and is back on. Rapid back-to-back runs are expected whenever someone is fertilizing.
+**The 20–30 s re-ripening was Quesss fertilizing the plants** during the test (they said so, 2026-11-08). It is not the normal growth rate. The watcher was paused briefly and is back on. Rapid back-to-back runs are expected whenever someone is fertilizing.
 
 **Natural growth (no fertilizer), first cycle:** harvested at 04:34Z, then 2/12 ripe at 04:59Z, 7/12 at 05:20Z, 8/12 at 05:31Z and 10/12 at 05:39Z. So it takes **about 65 minutes of real time to reach the 10-plant trigger**, about six game days with the nights skipped. The automatic run at 05:39Z went cleanly with nobody watching: 10 plants, 29 beans stored, 20 seeds tossed, back inside in 23 s. The benign chest rejection was logged and handled.
 
