@@ -2835,7 +2835,7 @@ const ROUTINE_ITEMS = new Set([
 // Trash is thrown at the discard spot for wherever the bot is, then she walks
 // away before the pickup delay runs out (dropped at her feet, she picks it
 // straight back up). At the farm, and anywhere within HOME_RADIUS of it, that
-// is the coffee-seed spot at the potato patch edge; at the bee cove (cabin,
+// is the middle of the farm pond; at the bee cove (cabin,
 // cross and dock) it is behind the bee cabin. Anywhere else the trash stays in
 // the pack until the next visit to one of the two.
 async function discardTrash () {
@@ -2850,27 +2850,36 @@ async function discardTrash () {
   logEvent('trash', `kept ${trash().reduce((n, i) => n + i.count, 0)} trash: no discard spot here`)
   return { ok: true, skipped: 'no discard spot here; kept for the next farm or bee cabin visit' }
 }
-// Throw east from the coffee-seed spot, then walk west to the coffee stand,
-// clear of where the stacks land.
+// The farm pond (water x -293..-288, z 580..588) takes the farm's trash:
+// thrown west from the potato rows on its east shore, high enough to land
+// mid-pond, where no harvest walk passes. Then a walk north to the coffee
+// stand, clear of the water.
+const FARM_POND_THROW = { x: -286, y: 63, z: 584 } // potato row, two blocks east of the water
+const FARM_POND_THROW_PITCH = 0.7 // radians up: a longer arc carries the stack past the shore
 async function throwAtFarmDiscard (pick) {
   const startDeaths = deathCount
   try {
     if (insideHouse()) {
-      await runGoOutside('the discard spot')
+      await runGoOutside('the pond')
       if (deathCount > startDeaths) throw new Error('died leaving the house')
     }
-    await pathTo(COFFEE_DISCARD, 1, 12000)
+    await pathTo(FARM_POND_THROW, 0, 15000)
     const p = bot.entity.position
-    if (Math.hypot(p.x - COFFEE_DISCARD.x - 0.5, p.z - COFFEE_DISCARD.z - 0.5) > 2.5) throw new Error(`did not reach the discard spot (${posStr(p)})`)
-    await bot.look(-Math.PI / 2, 0, true)
+    if (Math.hypot(p.x - FARM_POND_THROW.x - 0.5, p.z - FARM_POND_THROW.z - 0.5) > 1.5) throw new Error(`did not reach the pond shore (${posStr(p)})`)
+    await bot.look(Math.PI / 2, FARM_POND_THROW_PITCH, true)
     await sleep(250)
     let n = 0
     for (const it of pick()) {
-      try { await bot.tossStack(it); n += it.count; logEvent('trash', `threw ${it.count}× ${it.name} at the farm discard spot`) }
+      try { await bot.tossStack(it); n += it.count; logEvent('trash', `threw ${it.count}× ${it.name} into the farm pond`) }
       catch (e) { logEvent('trash', `toss fail ${it.name}: ${e.message}`) }
     }
-    await pathTo(COFFEE_STAND, 0, 6000)
-    if (deathCount > startDeaths) throw new Error('died at the discard spot')
+    await sleep(1200)
+    // Where the stacks came down, for the log: in the water is x -293..-288.
+    const landed = Object.values(bot.entities).filter(e => e.name === 'item' && e.position && e.position.distanceTo(p) < 8)
+      .map(e => `${e.position.x.toFixed(1)},${e.position.z.toFixed(1)}`)
+    if (landed.length) logEvent('trash', `landed at ${landed.slice(0, 6).join(' ')}${landed.length > 6 ? ` (+${landed.length - 6})` : ''}`)
+    await pathTo(COFFEE_STAND, 0, 10000)
+    if (deathCount > startDeaths) throw new Error('died at the pond')
     return { ok: true, dumped: n }
   } catch (e) {
     logEvent('trash', `farm discard stopped: ${e.message}`)
@@ -13219,30 +13228,17 @@ async function _runShearSheep () {
   await clearHand()
 }
 
-// Bake bread. Two-stage Pam's HarvestCraft recipe driven by raw inventory-
-// window clicks because the ingredients and tools all report as `unknown` in
-// mineflayer's item registry.
-//
-// Kitchen chest (-266, 67, 569) slot layout (persistent convention).
-// Single 27-slot chest (3 rows x 9 cols). Was a 54-slot double chest at
-// (-267, 67, 569) until the left half was removed 2026-05-30 — that renumbered
-// every slot below and shifted the chest block one east, so the coords moved too.
-//    7 = "pot" — salt-making station, user-managed; DO NOT TOUCH (not in CHEST_SLOTS).
-//                Moved 0 → 6 (2026-05-30), then 6 → 7 (2026-08-08).
-//    8 = bakeware            (reusable, returns here after craft)
-//   16 = fresh water         (user keeps topped up)
-//   17 = mixing bowl         (reusable, returns here after craft)
-//   18 = iron ingots
-//   24 = bread               (finished-loaf storage)
-//   25 = salt                (user keeps topped up; moved from slot 7 on 2026-08-08)
-//   26 = wheat flour         (user keeps topped up)
+// Kitchen chest (-266, 67, 569): a single 27-slot chest (3 rows x 9 cols).
+// It holds the record collection (RECORD_HOME_SLOTS), baked potatoes for food
+// safety, and iron ingots for new shears (slot 18). Vanilla items are found by
+// name scan; only the iron and the discs have fixed slots.
 //
 // Bot inventory slot-index convention (mineflayer): main 9-35, hotbar 36-44.
 // In the player's own window, these map to window slots 9-44 unchanged;
 // slots 0-4 are the result + 2x2 craft grid.
 const KITCHEN_CHEST = HARVEST_WAYPOINTS.kitchen_chest
 const CHEST_APPROACH_POS = { x: -267, y: 65, z: 570 }
-const CHEST_SLOTS = { water: 16, salt: 25, flour: 26, bowl: 17, bakeware: 8, iron: 18 }
+const CHEST_SLOTS = { iron: 18 }
 
 async function openChest () {
   await ensureInsideHouse()
@@ -13293,34 +13289,6 @@ async function depositToChestSlot (invSlot, chestSlot) {
   }
 }
 
-// Mode controls which stages runBake performs:
-//   'both'  — full pipeline (default): mix dough + bake bread
-//   'dough' — only mix dough; deposit it to chest slot 21
-//   'bread' — only bake bread; pull dough from chest slot 21
-// ---- Bake-routine helpers ----
-//
-// These are shared between dough, bread, and combined flows. Design notes:
-//
-// - **Single-click crafting, not shift-click.** Shift-click on a modded recipe
-//   result desyncs mineflayer's slot tracker badly — ingredients stay visible
-//   in the grid even after the server consumes them, finished products land
-//   in invisible inventory slots, and subsequent clicks hit ghost state. A
-//   single click picks up one craft into cursor; we drop it into a real inv
-//   slot the server and client both agree on; repeat. Slower but 100% sync'd.
-//
-// - **Clear grid BEFORE starting.** A previous aborted run may have left items
-//   in slots 0-4 of the player inventory. If we just plow ahead, they'll get
-//   overwritten or spill on window close. `sweepCraftGridToInv` handles this.
-//
-// - **Pre-flight chest validation.** Before any craft, we verify exact slot
-//   contents: 22/23/24 have ingredients with count ≥ N, 25 holds bowl (count=1),
-//   26 holds bakeware (count=1). If anything's wrong, we chat a specific error
-//   and abort before touching anything.
-//
-// - **Explicit slot positions per stage.** Dough needs 4 specific inv slots
-//   for flour/salt/water/bowl. Bread needs 2 slots for dough/bakeware. The
-//   slots are constants and we assert they're empty before staging.
-
 // Sweep any items in craft grid (window slots 0-4) of the player inventory
 // back to the first empty main-inv slot each. Call this at routine start AND
 // in the finally block. Grid contents spill to the ground when the inv closes.
@@ -13339,53 +13307,6 @@ async function sweepCraftGridToInv () {
     try { await twoClick(gridSlot, dest) }
     catch (e) { logEvent('bake', `sweep twoClick fail slot ${gridSlot}: ${e.message}`) }
   }
-}
-
-// Move any items currently in the requested slots out to the first empty
-// slot elsewhere. Preserves their presence in inventory — just relocates.
-// Use this instead of failing when a reserved slot is occupied.
-async function evacuateSlots (slots, context) {
-  for (const src of slots) {
-    if (!bot.inventory.slots[src]) continue
-    // Find an empty destination that ISN'T one of our other reserved slots.
-    let dest = -1
-    for (let s = 9; s <= 44; s++) {
-      if (slots.includes(s)) continue
-      if (!bot.inventory.slots[s]) { dest = s; break }
-    }
-    if (dest < 0) {
-      throw new Error(`[${context}] can't evacuate slot ${src} — no free space`)
-    }
-    try {
-      await twoClick(src, dest)
-    } catch (e) {
-      throw new Error(`[${context}] evacuate ${src}→${dest} failed: ${e.message}`)
-    }
-  }
-}
-
-// Read kitchen chest and validate required slot contents. `needs` is an array
-// of { chestSlot, minCount, role }. Throws with a specific error if anything
-// is missing or wrong. Returns a map of role → count so the caller can size
-// the batch.
-async function validateKitchenState (needs) {
-  const counts = {}
-  const win = await openChest()
-  try {
-    for (const req of needs) {
-      const it = win.slots[req.chestSlot]
-      if (!it) {
-        throw new Error(`${req.role} missing from chest slot ${req.chestSlot}`)
-      }
-      if (it.count < req.minCount) {
-        throw new Error(`${req.role} at slot ${req.chestSlot} has only ${it.count} (need ${req.minCount})`)
-      }
-      counts[req.role] = it.count
-    }
-  } finally {
-    win.close()
-  }
-  return counts
 }
 
 // Take one crafted output from the result slot into the first empty inv slot.
@@ -13414,265 +13335,6 @@ async function takeOneCraft () {
     await sleep(300)
   }
   return dest
-}
-
-async function runBake (mode = 'both') {
-  const task = beginTask('bake', mode, { busyLine: BUSY_LINE })
-  if (!task.allowed) return
-  try {
-    // -- 1. Move near the chest so clicks reach (pathfinder safe indoors). --
-    await ensureInsideHouse()
-    bot.pathfinder.setGoal(new goals.GoalNear(
-      CHEST_APPROACH_POS.x, CHEST_APPROACH_POS.y, CHEST_APPROACH_POS.z, 1,
-    ))
-    for (let i = 0; i < 20; i++) {
-      await sleep(500)
-      if (!bot.pathfinder.isMoving()) break
-    }
-
-    // -- 2. Sweep any leftover items in the 2x2 craft grid. A prior aborted
-    //       run may have left tools/ingredients there; they'll spill on
-    //       window close if we don't rescue them first.
-    await sweepCraftGridToInv()
-    await sleep(300)
-
-    // -- 3. Pre-flight validation — read kitchen chest and assert every slot
-    //       we'll touch has what we expect. Fail fast with a specific error.
-    let batchSize = 0
-    {
-      const needs = []
-      if (mode === 'dough' || mode === 'both') {
-        needs.push(
-          { chestSlot: CHEST_SLOTS.flour, minCount: 1, role: 'flour' },
-          { chestSlot: CHEST_SLOTS.salt,  minCount: 1, role: 'salt' },
-          { chestSlot: CHEST_SLOTS.water, minCount: 1, role: 'water' },
-          { chestSlot: CHEST_SLOTS.bowl,  minCount: 1, role: 'bowl' },
-        )
-      }
-      if (mode === 'bread' || mode === 'both') {
-        needs.push({ chestSlot: CHEST_SLOTS.bakeware, minCount: 1, role: 'bakeware' })
-      }
-      if (mode === 'bread') {
-        needs.push({ chestSlot: CHEST_SLOTS.dough, minCount: 1, role: 'dough' })
-      }
-      const counts = await validateKitchenState(needs)
-      if (mode === 'dough' || mode === 'both') {
-        batchSize = Math.min(counts.flour, counts.salt, counts.water, 64)
-      } else if (mode === 'bread') {
-        batchSize = counts.dough
-      }
-    }
-
-    logEvent('bake-bread', `${mode === 'dough' ? 'mixing' : 'baking'} up to ${batchSize}`)
-
-    // Shared state: where the dough ends up (either from mix stage or pulled
-    // from chest slot 21 in bread-only mode).
-    let doughSlot = -1
-
-    // ==============================================================
-    //  DOUGH STAGE — load 4 ingredients in the 2x2, craft one at a
-    //  time, stack outputs in an inventory slot. Never shift-click.
-    // ==============================================================
-    if (mode === 'dough' || mode === 'both') {
-      // Dedicated inv slots for each ingredient + bowl. Kept explicit so we
-      // know exactly which window slots to click. Recipe is symmetric, so
-      // positional assignment in the grid doesn't matter.
-      const INV_FLOUR = 9, INV_SALT = 10, INV_WATER = 11, INV_BOWL = 12
-      const INV_DOUGH = 14  // where crafted dough stacks up
-      await evacuateSlots([INV_FLOUR, INV_SALT, INV_WATER, INV_BOWL, INV_DOUGH], 'dough-stage')
-
-      // Pull all ingredients + bowl in ONE chest open (fewer window-id swaps).
-      {
-        const win = await openChest()
-        try {
-          const containerSize = win.slots.length - 36
-          const winFor = (s) => containerSize + (s - 9)
-          for (const [chestSlot, invSlot] of [
-            [CHEST_SLOTS.flour, INV_FLOUR],
-            [CHEST_SLOTS.salt,  INV_SALT],
-            [CHEST_SLOTS.water, INV_WATER],
-            [CHEST_SLOTS.bowl,  INV_BOWL],
-          ]) {
-            if (!win.slots[chestSlot]) throw new Error(`chest slot ${chestSlot} empty at dough stage`)
-            await twoClick(chestSlot, winFor(invSlot))
-          }
-        } finally {
-          win.close()
-        }
-      }
-      await sleep(600)  // let window-close settle
-
-      // Load the 2x2 grid.
-      await twoClick(INV_FLOUR, 1)
-      await twoClick(INV_SALT, 2)
-      await twoClick(INV_WATER, 3)
-      await twoClick(INV_BOWL, 4)
-      await sleep(500)
-
-      // Shift-click the result slot to batch-craft all doughs at once. On
-      // this modded server, shift-click triggers Pam's HarvestCraft to run
-      // the recipe against the full stacks in the grid — consuming N of
-      // each ingredient and producing N dough. Single-click doesn't trigger
-      // batch crafting (confirmed 2026-05-13).
-      //
-      // The downside: mineflayer's slot tracker desyncs — it still shows
-      // the grid full and the result empty. We work around that by
-      // explicitly sweeping the grid after, and relying on the in-game
-      // outcome being correct.
-      await bot.clickWindow(0, 0, 1)  // shift-click result slot
-      await sleep(900)
-      logEvent('bake', `dough shift-clicked batch=${batchSize}`)
-
-      // Sweep any residue from the grid (if bowl survived, or partial dough).
-      // Without this, anything in grid slots 1-4 spills to the ground when
-      // the inventory window closes.
-      await sweepCraftGridToInv()
-      await sleep(400)
-
-      // Force a state resync by opening the chest. Mineflayer's slot tracker
-      // lies after shift-click on modded recipes — opening a container pulls
-      // fresh state from the server so we can actually see the dough stack
-      // and any returned bowl.
-      let bowlSlot = -1
-      doughSlot = -1
-      {
-        const win = await openChest()
-        try {
-          const containerSize = win.slots.length - 36
-          for (let invSlot = 9; invSlot <= 44; invSlot++) {
-            const wi = containerSize + (invSlot - 9)
-            const it = win.slots[wi]
-            if (!it || it.name !== 'unknown') continue
-            if (it.count === 1 && bowlSlot < 0) bowlSlot = invSlot
-            else if (it.count >= 2 && doughSlot < 0) doughSlot = invSlot
-          }
-        } finally {
-          win.close()
-        }
-      }
-      if (doughSlot < 0) throw new Error('no dough found after mix stage')
-      await sleep(500)
-
-      // Return mixing bowl BEFORE pulling bakeware so we never hold both.
-      if (bowlSlot >= 0) {
-        try { await depositToChestSlot(bowlSlot, CHEST_SLOTS.bowl) }
-        catch (e) { logEvent('bake', `couldn't return bowl: ${e.message}`) }
-        await sleep(400)
-      }
-
-      // If we're only mixing, stash the dough to chest slot 21 and stop.
-      if (mode === 'dough') {
-        try { await depositToChestSlot(doughSlot, CHEST_SLOTS.dough) }
-        catch (e) { logEvent('bake', `couldn't stash dough: ${e.message}`) }
-        const doughCount = bot.inventory.slots[doughSlot]?.count || 'some'
-        logEvent('bake-bread', `dough mixed: ${doughCount} stashed in slot 21`)
-        logEvent('bake', `dough done`)
-        return
-      }
-    }
-
-    // ==============================================================
-    //  BREAD STAGE — dough + bakeware → bread. Single-click crafting
-    //  just like dough stage.
-    // ==============================================================
-
-    // If we skipped the dough stage, pull dough from chest slot 21.
-    if (mode === 'bread') {
-      const INV_DOUGH = 14
-      await evacuateSlots([INV_DOUGH], 'bread-stage/dough-pull')
-      {
-        const win = await openChest()
-        try {
-          const containerSize = win.slots.length - 36
-          if (!win.slots[CHEST_SLOTS.dough]) throw new Error('no dough in chest slot 21')
-          await twoClick(CHEST_SLOTS.dough, containerSize + (INV_DOUGH - 9))
-        } finally {
-          win.close()
-        }
-      }
-      await sleep(600)
-      doughSlot = INV_DOUGH
-    }
-
-    // Pull bakeware into a dedicated slot.
-    const INV_BAKE = 13
-    const INV_BREAD_OUT = 15  // where finished bread stacks up
-    await evacuateSlots([INV_BAKE, INV_BREAD_OUT], 'bread-stage')
-    {
-      const win = await openChest()
-      try {
-        const containerSize = win.slots.length - 36
-        if (!win.slots[CHEST_SLOTS.bakeware]) throw new Error('bakeware missing from chest slot 26')
-        await twoClick(CHEST_SLOTS.bakeware, containerSize + (INV_BAKE - 9))
-      } finally {
-        win.close()
-      }
-    }
-    await sleep(600)
-
-    // Load dough (cell 1) + bakeware (cell 2) into the 2x2 grid.
-    await twoClick(doughSlot, 1)
-    await twoClick(INV_BAKE, 2)
-    await sleep(500)
-
-    // Shift-click the result to batch-craft all breads (same reason as dough).
-    await bot.clickWindow(0, 0, 1)
-    await sleep(900)
-    logEvent('bake', `bread shift-clicked`)
-
-    // Sweep residue from the grid — bakeware may or may not have survived.
-    await sweepCraftGridToInv()
-    await sleep(400)
-
-    // Force resync via chest open so we can see the bread + bakeware.
-    {
-      const win = await openChest()
-      try { /* just opening is enough to force a state pull */ }
-      finally { win.close() }
-    }
-    await sleep(500)
-
-    const bakewareLeft = bot.inventory.items().find(i => i.name === 'unknown' && i.count === 1)
-    if (bakewareLeft) {
-      try { await depositToChestSlot(bakewareLeft.slot, CHEST_SLOTS.bakeware) }
-      catch (e) { logEvent('bake', `couldn't return bakeware: ${e.message}`) }
-      await sleep(400)
-    }
-
-    let deposited = 0
-    try {
-      const b = blockAtPos(KITCHEN_CHEST)
-      const win = await bot.openContainer(b)
-      try {
-        const breads = bot.inventory.items().filter(i => i.name === 'bread')
-        for (const it of breads) {
-          if (deposited >= 64) break
-          const take = Math.min(it.count, 64 - deposited)
-          try {
-            await win.deposit(it.type, it.metadata, take)
-            deposited += take
-          } catch (_) { break }
-        }
-      } finally { win.close() }
-    } catch (e) {
-      logEvent('bake', `bread stash skip: ${e.message}`)
-    }
-
-    const breadOnHand = bot.inventory.items().filter(i => i.name === 'bread').reduce((s, i) => s + i.count, 0)
-    const breadTotal = deposited + breadOnHand
-    logEvent('bake-bread', `done: ${breadTotal} bread, ${deposited} stashed, ${breadOnHand} on hand`)
-    logEvent('bake', `bread=${breadTotal} stashed=${deposited} onhand=${breadOnHand}`)
-  } catch (e) {
-    logEvent('bake-error', e.message)
-    logEvent('bake-bread', `failed: ${e.message}`)
-  } finally {
-    // Last-chance cleanup — sweep grid before exiting. Anything left in the
-    // 2x2 (or result slot) will fall on the ground when the next window
-    // event closes the inventory.
-    try { await sweepCraftGridToInv() } catch (_) {}
-    task.end()
-    bot.pathfinder.setGoal(null)
-  }
 }
 
 // Foods this server actually lets the bot eat, best-first. NEVER includes wheat
@@ -13746,7 +13408,7 @@ async function runStashUnknown () {
   const invStart = containerSlotCount
   // Record home slots stay free for their own discs: a disc goes to its home
   // slot when that is empty, and nothing else is placed in any home slot.
-  const homes = new Set(Object.values(RECORD_HOME_SLOTS))
+  const homes = recordHomeSet()
   const unknownInvSlots = []
   for (let i = invStart; i < win.slots.length; i++) {
     if (isStashableUnknown(win.slots[i])) unknownInvSlots.push(i)
@@ -14104,19 +13766,26 @@ async function runStashAll () {
 
 // ── Jukebox ─────────────────────────────────────────────────────────────────
 const JUKEBOX = { x: -274, y: 64, z: 565 }
-// Each record's assigned home slot in the kitchen chest: columns 4-6 of the
-// three rows (slots 3-5, 12-14, 21-23). A returning disc goes back to ITS
-// slot, not just any home slot. Records are NOT junk.
+// Each record's assigned home slot in the kitchen chest: columns 5-9 of the
+// top two rows (slots 4-8 and 13-17). A returning disc goes back to ITS slot,
+// not just any home slot. Records are NOT junk.
 const RECORD_HOME_SLOTS = {
-  botania_gaia2:  3,
-  record_chirp:   4,
+  botania_gaia2:  4,
   record_far:     5,
-  botania_gaia1:  12,
-  record_blocks:  13,
-  record_cat:     14,
-  record_stal:    21,
-  record_mall:    22,
-  record_strad:   23,
+  record_wait:    6,
+  record_chirp:   7,
+  record_mall:    8,
+  botania_gaia1:  13,
+  record_blocks:  14,
+  record_cat:     15,
+  record_stal:    16,
+  record_strad:   17,
+}
+// Slots kept free for records still to come: the third row under the discs.
+const RECORD_SPARE_HOME_SLOTS = [22, 23, 24, 25, 26]
+// Every slot that only a disc may take: each record's home plus the spares.
+function recordHomeSet () {
+  return new Set([...Object.values(RECORD_HOME_SLOTS), ...RECORD_SPARE_HOME_SLOTS])
 }
 
 // Modded discs report the item name 'unknown', so they are told apart by item
@@ -14443,7 +14112,7 @@ const ROOM_MAKER_ITEMS = ['wheat_seeds', 'wheat', 'poisonous_potato', 'stick', '
 async function makeRoomInChestWindow (win) {
   const n = win.slots.length - 36
   if (win.slots.slice(n).some(it => !it)) return true
-  const homes = new Set(Object.values(RECORD_HOME_SLOTS))
+  const homes = recordHomeSet()
   let free = -1
   for (let j = 0; j < n; j++) if (!win.slots[j] && !homes.has(j)) { free = j; break }
   if (free < 0) { logEvent('jukebox', 'pack full and no free chest slot to make room'); return false }
@@ -15149,7 +14818,7 @@ async function returnRecordToChest (recordName) {
   // goes to an empty slot that is no other disc's home, so every disc's place
   // stays free for it.
   const homeSlot = RECORD_HOME_SLOTS[recordName]
-  const homes = new Set(Object.values(RECORD_HOME_SLOTS))
+  const homes = recordHomeSet()
   let destSlot = (homeSlot != null && homeSlot < containerSlotCount && !win.slots[homeSlot]) ? homeSlot : -1
   if (destSlot < 0) {
     for (let j = 0; j < containerSlotCount; j++) {
@@ -15279,7 +14948,7 @@ const FIRE_DUTY_ASK_RE = /\b(?:who(?:'s|\s+is)?|are\s+you|is\s+anyone|anyone)\b.
 const QUESTION_GUARDED_RULES = new Set([
   'night_watch', 'follow', 'nueve_reinas', 'stop_bees', 'tend_bees', 'empty_saplings',
   'walk_to_igloo', 'walk_home', 'walk_to_library', 'walk_to_office', 'stash-all',
-  'exit_boat', 'shear_sheep', 'bake', 'harvest-coffee', 'harvest-potato', 'keep_fire', 'stop',
+  'exit_boat', 'shear_sheep', 'harvest-coffee', 'harvest-potato', 'keep_fire', 'stop',
 ])
 const QUESTION_OPEN_RE = /^(?:do|does|did|is|are|was|were|how|what|why|when|where|who|which)(?:'[a-z]+)?\b/i
 function matchedAsQuestion (text, pattern) {
@@ -15727,8 +15396,14 @@ const CHAT_HANDLERS = [
       const shown = packItems.slice(0, 3)
       for (const it of packItems.slice(3)) if (isRecordItem(it)) shown.push(it)
       const items = shown.map(i => `${i.count}× ${itemLabel(i)}`)
+      const rest = packItems.length - shown.length
+      if (rest > 0) items.push(`and ${rest} more stack${rest === 1 ? '' : 's'}`)
+      // How full the pack is, so "is your inventory full?" gets a true answer.
+      const free = bot.inventory.emptySlotCount()
+      const total = packItems.length + free
+      const fill = free === 0 ? ` My pack is full: all ${total} slots.` : ` ${packItems.length} of ${total} slots in use.`
       if (!items.length) say(pickLine(withPersonaSlot(INVENTORY_EMPTY, 'inventoryEmpty')))
-      else say(pickLine(withPersonaSlot(INVENTORY_LINES, 'inventory'), { items: items.join(', ') }))
+      else say(pickLine(withPersonaSlot(INVENTORY_LINES, 'inventory'), { items: items.join(', ') }) + fill)
     },
   },
   {
@@ -15741,20 +15416,6 @@ const CHAT_HANDLERS = [
         if (e.name === 'AbortError') return
         logEvent('shear-error', e.message)
         say(`Can't shear: ${e.message}`)
-      })
-    },
-  },
-  {
-    name: 'bake',
-    pattern: /\b(bake|make)\b.*\bbread\b/i,
-    handler: (_user) => {
-      // If there's dough in the chest already, just do the bread stage.
-      // Otherwise run the full pipeline. We decide at invocation time by
-      // reading bot.currentWindow later; for now always full pipeline — the
-      // dough-stage mode check will find the dough if present and skip mix.
-      runBake('both').catch(e => {
-        logEvent('bake-error', e.message)
-        say(`Bake aborted: ${e.message}`)
       })
     },
   },
@@ -15942,7 +15603,7 @@ const CHAT_RELEVANCE_MIN = Math.max(0, parseInt(process.env.CHAT_RELEVANCE_MIN |
 // the task in hand first (yieldTaskForOrder), so the order is never refused as
 // "busy" with something the person did not ask for.
 const ORDER_INTENTS = new Set([
-  'harvest_wheat', 'go_to_field', 'harvest_potatoes', 'bake_potatoes', 'bake_bread', 'mix_dough',
+  'harvest_wheat', 'go_to_field', 'harvest_potatoes', 'bake_potatoes',
   'stash_wheat', 'unjam_hopper', 'stash_unknown', 'stash_junk', 'deposit_items', 'stash_eggs',
   'go_outside', 'go_inside', 'enter_pen', 'leave_pen', 'shear_sheep', 'go_to_bee_cabin', 'look_in_chest',
 ])
@@ -16029,8 +15690,6 @@ const CHAT_INTENTS = {
     hint: 'bake/cook/roast raw potatoes in the furnace',
     run: (user) => { abortGen++; return runBakePotatoes({ user }) },
   },
-  bake_bread: { hint: 'bake bread (mixes dough first if needed)', run: () => runBake('both') },
-  mix_dough: { hint: 'mix wheat into dough and bake into bread', run: () => runBake('both') },
   stash_wheat: { hint: 'deposit carried wheat into the hopper', run: () => runStashWheat() },
   // Before 2026-10-03 the un-jam ran only from fire duty / idle wander, so a
   // bot asked "unclog the hopper" could only talk about it (Muse, that day).
@@ -17220,6 +16879,22 @@ bot.on('chat', (username, message) => {
 })
 bot.on('whisper', (username, message) => {
   logEvent('whisper', `<${username}> ${message}`)
+})
+
+// A record starting in any jukebox in earshot arrives as world event 1010 with
+// the disc's item id as data (0 = the music stopped). Players see "Now Playing"
+// drawn by their own client from that same event, so this is how the bot learns
+// the song by name. Item ids it cannot name are logged so they can be added.
+let lastHeardSong = null // { record, title, itemId, pos, at }
+bot._client.on('world_event', (p) => {
+  if (p.effectId !== 1010) return
+  const pos = p.location ? `${p.location.x}, ${p.location.y}, ${p.location.z}` : '?'
+  if (!p.data) { logEvent('music', `the music stopped at ${pos}`); return }
+  const regName = bot.registry?.items?.[p.data]?.name
+  const record = (regName && regName.startsWith('record_')) ? regName : (MODDED_RECORD_TYPES[p.data] || null)
+  const title = record ? recordInfo(record).title : null
+  lastHeardSong = { record, title, itemId: p.data, pos, at: Date.now() }
+  logEvent('music', title ? `now playing at ${pos}: ${title}` : `now playing at ${pos}: unknown disc (item ${p.data})`)
 })
 
 // /me action messages don't fire the 'chat' event — they arrive via 'messagestr'
@@ -19477,6 +19152,26 @@ function studioIdleHolds () {
   }
   return { waitS: wait / 1000, summoned: studioIdle.summoned, busy: studioIdle.busy, sinceS: studioIdle.since ? Math.round((now - studioIdle.since) / 1000) : null, holds }
 }
+// The kitchen's music button plays a song from the machine beside the
+// jukebox; no record is handled. Coming down to rest after a show it hosted
+// or guested on, the bot sometimes presses it: once per show at most, and
+// only while the show is recent.
+const KITCHEN_MUSIC_BUTTON = { x: -291, y: 74, z: 488 }
+const KITCHEN_MUSIC_CHANCE = 0.5
+const KITCHEN_MUSIC_AFTER_SHOW_MS = 30 * 60_000
+let kitchenMusicForWrap = 0 // botcastWrappedAt of the show the button was last considered for
+async function maybeKitchenMusic () {
+  if (!botcastWrappedWasMine || !botcastWrappedAt || kitchenMusicForWrap === botcastWrappedAt) return
+  if (Date.now() - botcastWrappedAt > KITCHEN_MUSIC_AFTER_SHOW_MS) return
+  kitchenMusicForWrap = botcastWrappedAt
+  if (Math.random() >= KITCHEN_MUSIC_CHANCE) return
+  const b = blockAtPos(KITCHEN_MUSIC_BUTTON)
+  if (!b || b.name === 'air') return
+  try {
+    await bot.activateBlock(b)
+    logEvent('office', 'pressed the kitchen music button after the show')
+  } catch (e) { logEvent('office', `kitchen music button: ${e.message}`) }
+}
 async function goIdleToFloorTwo () {
   const task = beginTask('studio-idle', 'down to floor two')
   if (!task.allowed) return
@@ -19486,6 +19181,7 @@ async function goIdleToFloorTwo () {
     await officeRide(task.myGen, 'three', 'two')
     await pathTo(STUDIO_IDLE_SPOT, 0, 10000)
     logEvent('office', `idle: waiting on floor two at ${posStr(bot.entity.position)}`)
+    await maybeKitchenMusic()
   } catch (e) {
     if (!(e instanceof AbortError)) logEvent('office', `idle walk to floor two stopped: ${e.message}`)
   } finally {
@@ -19593,6 +19289,46 @@ setInterval(() => {
   if (Date.now() - lastOperatorAt < STUDIO_IDLE_MS || !packCount(COFFEE_BEAN_TYPE)) return
   culinary.busy = true
   feedCulinaryGenerator().finally(() => { culinary.busy = false })
+}, 30_000)
+
+// Pack clutter the studio's owner carries down to the farm discard spot:
+// trash (spent cue pages among it), bee drones, Forestry saplings and every
+// vanilla sapling but birch. While it waits in the studio with nothing on,
+// it makes the trip once enough clutter has gathered or the pack is nearly
+// full: down the road to the farm, throw, and back up to the studio.
+const isPackClutter = (it) => isTrash(it) || it.type === BEE_DRONE_TYPE || it.type === FORESTRY_SAPLING_TYPE ||
+  (it.name === 'sapling' && it.metadata !== BIRCH_META)
+const STUDIO_CLUTTER_MIN_SLOTS = 6 // this many slots of clutter make a trip
+const STUDIO_CLUTTER_FREE_MIN = 4 // so does any clutter once free slots are down to this
+const STUDIO_CLUTTER_GAP_MS = 60 * 60_000 // trips are at least this far apart
+const studioClutter = { lastAt: 0, busy: false }
+function studioClutterDue () {
+  const clutter = bot.inventory.items().filter(isPackClutter).length
+  if (!clutter) return false
+  return clutter >= STUDIO_CLUTTER_MIN_SLOTS || bot.inventory.emptySlotCount() <= STUDIO_CLUTTER_FREE_MIN
+}
+async function runStudioClutterTrip () {
+  studioClutter.lastAt = Date.now()
+  const gen = abortGen
+  const startDeaths = deathCount
+  const slots = bot.inventory.items().filter(isPackClutter).length
+  logEvent('clutter', `${slots} slot${slots === 1 ? '' : 's'} of clutter: walking to the farm to throw it out`)
+  const down = await runChatWalk('farm_to_office', { reverse: true, fromNearest: true }, 'on the way to the farm')
+  if (!down.ok || abortGen !== gen || deathCount > startDeaths) return { ok: false, error: down.error || 'stopped' }
+  const r = await throwAtFarmDiscard(() => bot.inventory.items().filter(isPackClutter))
+  logEvent('clutter', r.ok ? `threw ${r.dumped} at the farm discard spot` : `discard failed: ${r.error}`)
+  if (abortGen !== gen || deathCount > startDeaths || isBedtime()) return r
+  const up = await runChatWalk('farm_to_office', { fromNearest: true }, 'on the way back to the studio')
+  return up.ok ? r : { ok: false, error: up.error }
+}
+setInterval(() => {
+  if (!officeIsMine() || studioClutter.busy || studioIdle.busy || culinary.busy || !rawState.spawned || !bot.entity || bot.isSleeping) return
+  if (!['two', 'three'].includes(officeZone()) || Date.now() - studioClutter.lastAt < STUDIO_CLUTTER_GAP_MS) return
+  if (studioIdleBlockers().length || !studioClutterDue()) return
+  studioClutter.busy = true
+  runStudioClutterTrip()
+    .catch(e => logEvent('clutter', `trip stopped: ${e.message}`))
+    .finally(() => { studioClutter.busy = false })
 }, 30_000)
 
 // The walking road home from here: the one with a leg nearest to us.
@@ -21751,11 +21487,6 @@ registerCommand('eat', (args, cmd) => {
   return eatSomething()
     .then(msg => ({ ok: true, msg, food: bot.food }))
     .catch(e => ({ ok: false, error: e.message }))
-})
-registerCommand('bake', (args, cmd) => {
-  const mode = 'both'
-  startAsync('bake-error', () => runBake(mode))
-  return { ok: true, started: true, mode }
 })
 registerCommand('stash_unknown', (args, cmd) => {
   return startAsync('stash-error', () => runStashUnknown())

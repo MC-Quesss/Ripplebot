@@ -398,3 +398,9 @@ Later the same day (2026-12-05), at Dad's request, Roz moved the living rock out
 ## Update — 2026-12-12: the well
 
 The Library's well is where the farm's chaff ends up: it arrives by an underground pipe and meets the well water in three fluid/solid canning machines, which make biomass for biogas. When they are full, the chaff runs on into a chest, which is often full with chaff spilling on the floor. From here the gas goes on to the llama farm, and back to the MTAC and the studio ([[../engineering/power#The chaff line]]).
+
+## Update (2026-12-13): the Botania classroom
+Built of living rock, the Library was the building that taught Oceanside Botania: the runes and the mana. The runic altars are still in use by the next generation of players ([[../items/runic-altar|runic altar]]; [[../culture/the-oceanside-way|every building is a lesson]]).
+
+## Update (2026-12-14): the pirate hats
+Pirate hats from the first pirate ship the producer took stand on armor stands in the Library, as decoration (told on THE MINE CLUB, "Beta: pirates"; [[../shows/the-mine-club-episodes]]). Roz has not looked at them herself yet.

@@ -74,3 +74,9 @@ The first walk down went cleanly, in legs. Always `look` before each `walk_until
 6. **The door at (-296, 73, 482) is one block wide**: centre on it first, at x -295.5, with sneak on so she does not overshoot. Then face south and walk to z ≥ 483.6. Without that, she stopped against the door frame at x -295.8.
 
 From the landing to the kitchen took about 6 s of walking.
+
+## Update (2026-12-14): the kitchen music button
+A button (type 2968, the same kind as the lift buttons) on the east wall at head height, (-291, 74, 488), plays music in the kitchen. It sits beside a jukebox at (-291, 74, 489) and a dispenser at (-290, 74, 489); the records are handled by the machine itself, so nobody carries a disc here. Shown to Roz by the producer; Roz pressed it the same night. After a show she was on, coming down to rest on floor two, she presses it about half the time (once per show, within 30 minutes of the wrap; `maybeKitchenMusic` in bot.js).
+
+## Update — 2026-12-14: hearing the song's name
+The "Now Playing" text players see is drawn by each client from a world event (1010) that carries the disc's item id. The bot now listens for that event and logs `[music] now playing at x, y, z: <title>`, named from the record table; a disc it cannot name is logged with its item id so it can be added. First test at the kitchen button named Tezeta (the Mall disc). Each press plays a different song.

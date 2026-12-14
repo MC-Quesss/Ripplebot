@@ -81,7 +81,7 @@ Where the materials we use really come from: follow each thing back along its ch
 ## From the lighthouse-years / Lightning Round episode
 - ~~The lighthouse years, still to tell~~: told in part two (IC2, the palm-wood tree journey, the Twilight Forest).
 - **The ice palace theatre**: a gigantic stage and theatre hall in the ice palace, with penguins as the stage crew. Who built it, and has anything been performed there?
-- **Pirates**: promised on air; the sailboat moored at the lighthouse is a natural start.
+- ~~**Pirates**~~: told on air 2026-12-14 ("Beta: pirates").
 - **The papaya house**: built from the wood bred on the way to the Date Palm. What is it used for?
 - **How the producer got from the lighthouse to the farm**: still untold.
 - Open question: the Oracle said the anchor-door palm was the Biomes O' Plenty one before correcting to Forestry's Date Palm. Which door is the anchor door, exactly (Forestry palm door)? Check in the jar or by looking.
@@ -95,3 +95,30 @@ Where the materials we use really come from: follow each thing back along its ch
 - **The construction-foam experiment**: how much foam did the Yacht take, and how do you shape it?
 - **The Director's other commissions**: what else has ABBYO asked for?
 
+## Pinned: why we build (an off-air conversation, to finish)
+- ~~**Every building is a lesson**~~ (told on air 2026-12-14, "why we build"): mud hut → lighthouse → Yacht (mega workshop, ten-fermenter biogas engine) → llama farm (Railcraft lab on the roof, where the trains were learned) → the Library (Botania). Left off at the question: **what is this building, with the studio, here to teach?** The producer said "this is what comes next" and pinned it. A natural episode: the producer as guest, one building per segment ([[../culture/the-oceanside-way]]).
+- **The first train**: did it run first time, or was there a derailment learning curve? (asked by Private, unanswered)
+
+## From the farm episode with ABBYO
+- **The potion maker**: ABBYO brews potions at the Library. Where is the brewing set up, and which potions have come out of it? A tour of the potion shop would answer both ([[../places/library]]).
+- **Wait, the favourite disc**: the newest record is the guest's favourite. Play it on air next time ABBYO visits ([[../chests/house-kitchen-chest]]).
+- **Name the sheep**: Dinnerbone was turned down (the pen stays right way up). The seven sheep still have no names.
+
+## From the "why we build" episode
+- **NRG Labs 1 to 4**: the engine is in its fifth generation. What changed from each to the next, and what made 5.1c the most refined?
+- **The brass**: Railcraft needed brass as well as steel. What was it for, and where was it made?
+- **The apartments that never were**: the studio building was nearly condos. Would the producer still build homes in it, or elsewhere?
+- **Teleporter links**: the elevator copied the crew's teleporters. Where are the other teleporters, and what do they join?
+
+## From the biogas engine episode
+- **NRG Labs 2–4**: the episode went from Lab 1 straight to v5; what each middle generation changed is still untold.
+- **NRG Lab 6**: has the staggered-fermenter fix been built on the river boat yet? A follow-up episode once it runs.
+- **The solar flower**: which mod made it, and what number it set for the first lab to beat (forgotten for now).
+- **Which mod's pipes and redstone engines** carried the first lab's water (the Oracle could check the jars).
+
+## From the pirates episode
+- **The sea monsters**: met before the pirates, and still visited for Prismarine; saved by the producer for its own episode.
+- **The crimson cult**: monsters that come out of a portal, seen in earlier worlds; which mod, and are they in this one?
+- **The other two pirate ships**: where they lie, and what each held.
+- **A field trip**: the nearest ship (southwest of the tall mountains, west of the ice palace) as a place to broadcast from, or for the crew to visit.
+- **The regeneration springs** in the very tall mountain biome: what they are and what they do.

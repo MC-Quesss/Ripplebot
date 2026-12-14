@@ -27,3 +27,8 @@ Story notes: [[../stories/where-it-all-began-notes]].
 - **Built from construction foam**, made from the stone dust the IC2 ore washers leave behind (powder: 6 stone dust, 2 sand, 1 clay ball, read from the IC2 jar). The foam was sprayed at the [[lighthouse]] and left to dry before the move.
 - **Why there:** early Oceanside was a gravel sandbar with two stilt houses (guest houses, nobody lived in them), and the Yacht took the opening on the west side of the little gravel beach.
 
+## Update (2026-12-13, later): a mega workshop
+The Yacht was a level up from the lighthouse: the first mega workshop, with a ten-fermenter biogas engine of its own. Each building after it became a classroom for one of the modpack's mods ([[../culture/the-oceanside-way|every building is a lesson]]).
+
+## Update (2026-12-14): pirate banners
+Pirate banners from a plundered pirate ship hang off the back of the Yacht's sky deck and above the main stairs at the back; another flies from the top of the sailboat's mast at the [[lighthouse]] (THE MINE CLUB, "Beta: pirates"). The pirate ships are Quark's: about one per 4,000 ocean chunks, Overworld only. Three have been found in this world; the nearest is southwest of the very tall mountain biome (the regeneration springs) and west of the [[ice-castle|ice palace]].

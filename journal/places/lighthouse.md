@@ -72,3 +72,5 @@ The smeltery addition was built when the Twilight Forest's underground labyrinth
 - **Tree lifetime**: Forestry palm (Date Palm) wood for an anchor door, for the sailboat moored here. The same breeding gave the wood for the [[cedar-and-papaya-houses|papaya house]] and the cross that later became the [[bee-cabin]] bee cross ([[../recipes/forestry-tree-mutations]]).
 - **Twilight Forest lifetime**: part of the modpack choice from the start; the penguins brought back now live in the [[ice-castle|ice palace]], stage crew of its theatre hall.
 
+## Update (2026-12-14): NRG Lab 5.1c and the Railcraft ovens
+The lighthouse workshop holds **NRG Lab 5.1c**, the fifth and most refined generation of the biogas engine; the "c" is for "sea", because it is under the ocean. When Railcraft arrived, the larger ovens (coke ovens and blast furnaces, for steel) were built here rather than at the llama farm, because there was room beside the engine. The first NRG Lab was in another world, also in a snow biome ([[../engineering/power]]; [[llama-farm]]).

@@ -19,3 +19,9 @@ coordinates). Mostly **construction foam and jungle wood**.
 
 ## Trains
 Two electric locomotives run above the llama farm, and the steam line runs from here to the [[mud-hut]]. See [[../engineering/railways]].
+
+## Update (2026-12-13): the Railcraft lab on the roof
+Below, the llama farm does its everyday duty: wheat, and a home for the llamas. On its roof is a lab built for Railcraft, and that lab is where Oceanside learned to make trains. Like each building since the Yacht, it was a classroom for one mod ([[../culture/the-oceanside-way|every building is a lesson]]).
+
+## Update (2026-12-14): what the roof lab holds
+The Railcraft lab took the lighter machines: the rolling machine and the concrete maker. A small loop track on the roof is still there and runs the lights around the front. Railcraft also needed a lot of steel and new things like brass; the heavy ovens for that went to the [[lighthouse]], beside NRG Lab 5.1c.

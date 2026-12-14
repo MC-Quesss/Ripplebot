@@ -42,3 +42,7 @@ Driven by `runBake('dough' | 'bread' | 'both')`. Inputs are pulled from chest sl
 
 ## Update 2026-12-11
 The note used to say "Bread is not made from wheat". That was wrong: the flour is ground from wheat, so bread comes from wheat one step removed.
+
+## Update (2026-12-14): bread-making retired
+The kitchen chest no longer holds the bread tools or ingredients, and the bots no longer bake bread: the routine and its chat commands were removed. Food safety runs on baked potatoes. Bread already made can still be eaten. See [[../chests/house-kitchen-chest]].
+

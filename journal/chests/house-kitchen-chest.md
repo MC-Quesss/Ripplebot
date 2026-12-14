@@ -4,13 +4,28 @@ name: house_kitchen_chest
 coords: [-266, 67, 569]
 approach_from: [-267, 65, 570]
 approach_range: 1
-purpose: bake_ingredients_and_food
+purpose: records_and_food
 container_size: 27
 double_chest: false
 confirmed: true
 ---
 
 # House Kitchen Chest
+
+> **Current layout (2026-12-14): records, baked potatoes and iron only.** Bread-making
+> is retired: the pot, bakeware, mixing bowl, water, salt, flour and dough are gone
+> from this chest and from the code (`runBake`, the "bake bread" reflex, the
+> `bake_bread`/`mix_dough` intents and the ctl `bake` were removed). The slot tables
+> further down are history.
+>
+> | Slots | Holds |
+> |---|---|
+> | 0, 1, 9 | baked potatoes (food safety; scanned by name) |
+> | 4–8 | Carol of the Bells, Far, Wait, I Will Follow You into the Dark (Chirp), Tezeta (Mall) |
+> | 13–17 | White Christmas, Blocks, Cat, War Pigs (Stal), Harvest Moon (Strad) |
+> | 18 | iron ingots, for new shears (`CHEST_SLOTS.iron`) |
+> | 22–26 | kept free for records still to come (`RECORD_SPARE_HOME_SLOTS`) |
+
 
 Right of [[house-bed]]. Holds the [[../recipes/bread|bread]]-baking ingredients and
 tools (a Pam's HarvestCraft two-stage recipe), plus iron, bread, and baked potatoes.
@@ -74,7 +89,7 @@ hardcode a slot index for a vanilla item.
 ### Music records — the one vanilla exception (user, 2026-07-02; per-disc slots 2026-07-03)
 
 Records (`record_*`) are vanilla but **each disc has its own assigned slot** in the
-home block: columns 4–6 of the three rows (slots 3–5, 12–14, 21–23). Mirrors
+home block: columns 4–6 of the three rows (slots 3–5, 12–14, 21–23), then column 7 from the top (slot 6). Mirrors
 `RECORD_HOME_SLOTS` in `bot.js`:
 
 | Slot | Record | Color |
@@ -88,6 +103,18 @@ home block: columns 4–6 of the three rows (slots 3–5, 12–14, 21–23). Mir
 | 21 | War Pigs (Stal) | black |
 | 22 | Tezeta (Mall) | purple |
 | 23 | Harvest Moon (Strad) | white |
+| 6 | Wait | blue |
+
+## Update — 2026-12-14: Wait gets a home
+
+A live read found ten discs. The tenth, Wait (blue), sat in slot 6, at the top of
+column 7 just right of Far, and was given that slot as its permanent home. The
+3×3 block is now the 3×3 plus slot 6. Other contents seen at the same read: baked
+potatoes in slots 0 and 9, bread in 15 and 24, iron in 18, and modded items of
+types 11995 (slot 7), 11105 (slots 16 and 25) and 8186:2 (slot 26). Bakeware and
+the mixing bowl were not in slots 8 and 17.
+
+Superseded the same hour: the chest was re-laid as records in slots 4–8 and 13–17 (see the current layout at the top).
 
 ## Update — 2026-12-12
 

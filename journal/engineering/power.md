@@ -67,7 +67,7 @@ Charcoal is Oceanside's fuel. Coal is saved: it is worth more as carbon plates, 
 
 ## The basement engine's exhaust
 
-The engine's exhaust is the blocks on the north side of the basement hallway's east end, at (-290…-289, 482): type 266:7 at feet height and 4114 above it. (The two blocks at the very end of the hallway, (-288, 61, 483–484), type 502, are not the exhaust.) Two levers on the wall two blocks above head height, at (-290, 64, 483) and (-289, 64, 483), switch on and off the pumps that eject the engine's waste. They are two of the four levers seen under the lobby floor; the other two, at (-290/-289, 64, 479) under the north end of the elevator, switch the pumps that move biogas out of the fermenters into the buffer tanks. Leave them as they are unless asked. It gives off fertilizer as waste. No use has been found for it, so it is discarded the same way as poison potatoes: thrown, and walked away from. The way down is in [[../places/studio-floor-one|the lobby]] notes.
+The engine's exhaust is the blocks on the north side of the basement hallway's east end, at (-290…-289, 482): type 266:7 at feet height and 4114 above it. (The two blocks at the very end of the hallway, (-288, 61, 483–484), type 502, are not the exhaust.) Two levers on the wall two blocks above head height, at (-290, 64, 483) and (-289, 64, 483), switch on and off the pumps that eject the engine's waste. They are two of the four levers seen under the lobby floor; the other two, at (-290/-289, 64, 479) under the north end of the elevator, switch the pumps that move biogas out of the fermenters into the buffer tanks. Leave them as they are unless asked. It gives off fertilizer as waste. No use has been found for it; the pumps eject it and it disappears from the world by itself, so nobody needs to carry it anywhere (corrected on THE MINE CLUB, 2026-12-14). The way down is in [[../places/studio-floor-one|the lobby]] notes.
 
 ## The engine (the studio's basement)
 
@@ -81,3 +81,21 @@ The engine's exhaust is the blocks on the north side of the basement hallway's e
 - The waste comes out at the exhaust in the hallway and is discarded (see above).
 
 The machines and pipes are east of the doorway; the electrical conduits run up the west wall, under the fibre cable at (-294, 481), to the floors above. The survey of the room is `data/surveys/studio-basement.json`. The basement is for authorized personnel only, and it gets no floor plan: these notes are enough. Roz goes down only when asked.
+
+## Update (2026-12-14): why biogas, not solar
+The biogas engine began, in another world, as a search for a steadier supply than solar and wind. Solar takes up a lot of room, and as a main supply it is limiting: trickle-charging MFEs from panels lags badly, and it suits machines that run all the time poorly. An IC2 solar panel makes 1 EU a tick by day only (the solar multiplier in this pack's IC2 config is 1.0), so one panel would need about 111 hours of play, nights included, to fill one empty MFE (4,000,000 EU). A row or two of four panels is still used here and there to supplement. The engine in use now is the fifth generation, NRG Lab 5.1c at the [[../places/lighthouse|lighthouse]].
+
+## The NRG Labs, generation by generation (THE MINE CLUB, 2026-12-14)
+
+Told on the biogas engine episode ([[../shows/the-mine-club-episodes]]):
+
+- **NRG Lab 1** (five worlds ago, snowy biome) was a research facility built to beat a giant solar flower that charged MFSUs. Its parts, in the order the problems were solved:
+  - **Water** for the fluid/solid canning machine: an IC2 pump in the middle of a **3×3 pool** with a BatBox under it. Each source block the pump takes is refilled by the two beside it, so the pool never runs dry. Pumped water moves through fluid pipes, driven by redstone engines.
+  - **Frost**: glowstone in the level under the pool lights the lab and keeps the water from freezing.
+  - **Power for the pump**, separate from the engine's own: one solar panel on the roof, a cable straight down to the BatBox under the pump, in a square building around it.
+  - **Starting the fermenters**: they need heat to make the biogas their heaters burn. Early engines were started with buckets of fuel and biofuel, carried in by hand until the gas flowed.
+- **This world's first engine** is under the [[../places/lighthouse|lighthouse]], the first home and workshop to need power at that scale. A **single electric heater** starts it; it uses about as much power as the gas it helps make, so it is off once the engine runs. Biogas from the lighthouse was then carried by the bucket to start the [[../places/yacht|Yacht]]'s engine.
+- **v5** (the lighthouse, the Yacht and the studio basement all run it): the electric starter; pumps that take the fertilizer out of the fermenters; and a recycler for the engine's own output, powered by a semifluid generator on the biogas line. Fully hands off.
+- **The key to the layout**: fermenters sit on their heaters; the gas is pumped **down past the heaters, then sideways**, which shares it evenly between heater and generator. Pumped straight down, the gas runs past the heaters into the semifluid generators until the heaters go out.
+- **The studio basement** is a v5 squeezed to fit: no room for the recycler, and no room to turn the gas sideways. Instead the fermenters pump **straight into the buffer tanks**, and the gas is drawn from the bottom of the tanks and sent sideways past heater and generator together.
+- **Boats**: no well needed; the pump hangs off the stern into the water and feeds a single canning machine. The [[../places/bleu-de-paris|river boat]] has a four-fermenter engine with the fermenters one block apart; the wooden extraction pipe in each gap pulls from only one of the pair, so it runs as a two-fermenter engine. **NRG Lab 6** idea: stagger the fermenters so each has a pipe of its own. The sailboat at the lighthouse still charges from a single solar panel.

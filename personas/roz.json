@@ -387,7 +387,7 @@
     "inventory": [
       { "text": "I have {items}. Each one is accounted for.", "weight": "focus + patience" },
       { "text": "Carrying: {items}. Inventory logged.", "weight": "focus + patience" },
-      { "text": "{items}. That is everything. I keep good records.", "weight": "focus + charm" }
+      { "text": "{items}. All logged. I keep good records.", "weight": "focus + charm" }
     ],
     "inventoryEmpty": [
       { "text": "Empty. Ready for a new task.", "weight": "focus + patience" },
