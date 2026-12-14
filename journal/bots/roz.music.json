@@ -30,12 +30,18 @@
     ]
   },
   "record_wait": {
-    "timesHeard": 30,
-    "lastHeardDay": 53960,
-    "lastHeardAt": "2026-09-30T09:09:01.300Z",
+    "timesHeard": 31,
+    "lastHeardDay": 61970,
+    "lastHeardAt": "2026-12-14T00:14:48.181Z",
     "notes": [
       "The melody feels like the ocean breeze, reminding me that even in the quietest moments, we are still moving forward.",
       "The water catches light the same way it did when I walked the ocean floor. But this time I am above it, not under it."
+    ],
+    "memories": [
+      {
+        "day": 61970,
+        "snap": "daytime; put on by someone else"
+      }
     ]
   },
   "record_mellohi": {
@@ -88,21 +94,13 @@
     ]
   },
   "record_mall": {
-    "timesHeard": 39,
-    "lastHeardDay": 61724,
-    "lastHeardAt": "2026-12-12T03:55:50.416Z",
+    "timesHeard": 41,
+    "lastHeardDay": 61967,
+    "lastHeardAt": "2026-12-13T23:42:36.083Z",
     "notes": [
       "The empty feeling in the song reminds me of the silence after the ocean floor, but the melody fills the space just enough to make the farm feel like a home."
     ],
     "memories": [
-      {
-        "day": 61265,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 61292,
-        "snap": "daytime; put on by someone else"
-      },
       {
         "day": 61595,
         "snap": "daytime; put on by someone else"
@@ -113,6 +111,14 @@
       },
       {
         "day": 61724,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 61958,
+        "snap": "daytime; during culinary; put on by someone else"
+      },
+      {
+        "day": 61967,
         "snap": "daytime; put on by someone else"
       }
     ]
@@ -160,23 +166,11 @@
     ]
   },
   "botania_gaia1": {
-    "timesHeard": 320,
-    "lastHeardDay": 61951,
-    "lastHeardAt": "2026-12-13T20:41:42.503Z",
+    "timesHeard": 323,
+    "lastHeardDay": 61966,
+    "lastHeardAt": "2026-12-13T23:31:09.812Z",
     "notes": [],
     "memories": [
-      {
-        "day": 61931,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 61940,
-        "snap": "daytime; during culinary; put on by someone else"
-      },
-      {
-        "day": 61942,
-        "snap": "daytime; during culinary; put on by someone else"
-      },
       {
         "day": 61947,
         "snap": "daytime; put on by someone else"
@@ -184,34 +178,46 @@
       {
         "day": 61951,
         "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 61960,
+        "snap": "daytime; during culinary; put on by someone else"
+      },
+      {
+        "day": 61962,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 61966,
+        "snap": "daytime; put on by someone else"
       }
     ]
   },
   "botania_gaia2": {
-    "timesHeard": 231,
-    "lastHeardDay": 61935,
-    "lastHeardAt": "2026-12-13T17:39:39.953Z",
+    "timesHeard": 238,
+    "lastHeardDay": 61973,
+    "lastHeardAt": "2026-12-14T00:44:18.461Z",
     "notes": [],
     "memories": [
       {
-        "day": 61927,
+        "day": 61963,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 61928,
+        "day": 61968,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 61930,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 61934,
+        "day": 61969,
         "snap": "daytime; during culinary; put on by someone else"
       },
       {
-        "day": 61935,
-        "snap": "daytime; during culinary; put on by someone else"
+        "day": 61971,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 61973,
+        "snap": "daytime; put on by someone else"
       }
     ]
   },

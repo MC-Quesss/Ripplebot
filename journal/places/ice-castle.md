@@ -75,3 +75,5 @@ The ice palace once ran an IndustrialCraft terraformer that froze water and made
 ## Update 2026-12-13
 
 - The ice palace has a gigantic stage, a proper theatre hall. The penguins brought back from the Twilight Forest live here and serve as its stage crew. See [[lighthouse]].
+- **Origin:** built on ABBYO's request, a two-word brief ("ice palace"). Q had full creative freedom and added the tower, the theatre and the rooms for visitors. As of 2026-12-13 the theatre has never had a show on its stage.
+

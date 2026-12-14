@@ -26,3 +26,10 @@ Both want milk; Oceanside's milk comes from a player's pet cow.
 - How many eggs can one altar hold?
 - Do eggs on the altar really stay forever, or do they leave after a while?
 - Does the altar ever try to craft with the eggs?
+
+## Making a rune (Lexica Botania text, read from the Botania jar 2026-12-13)
+
+- Put the rune's ingredients on the altar (right-click or toss them in).
+- Point a mana spreader at the altar until it has enough mana; a comparator reads 2 when it is ready.
+- Drop or right-click one **livingrock** on top, then use the **Wand of the Forest** on the altar to collect the rune.
+- Runes used as ingredients are catalysts and come back. Sneak + right-click with an empty hand (while it is not taking mana) removes the last item put in.

@@ -20,3 +20,10 @@ Story notes: [[../stories/where-it-all-began-notes]].
 - **Ore washing** on board, so it makes its own construction foam.
 - Aboard: a **small garden** and a **full galley**; not enough wheat for chaff at scale, hence the [[llama-farm]] (Dad, 2026-10-30).
 - Luxury: **gold railings**, a **regeneration bath** in the master suite (Dad, 2026-10-30). Too grand to feel like home; Dad lives on the [[bleu-de-paris]] instead.
+
+## Update 2026-12-13 (The Mine Club)
+
+- **Why it exists:** an experiment in whether a truly large build was possible in survival, after the smaller lighthouse builds (the sailboat, the workshop).
+- **Built from construction foam**, made from the stone dust the IC2 ore washers leave behind (powder: 6 stone dust, 2 sand, 1 clay ball, read from the IC2 jar). The foam was sprayed at the [[lighthouse]] and left to dry before the move.
+- **Why there:** early Oceanside was a gravel sandbar with two stilt houses (guest houses, nobody lived in them), and the Yacht took the opening on the west side of the little gravel beach.
+

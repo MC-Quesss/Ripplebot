@@ -88,3 +88,10 @@ Where the materials we use really come from: follow each thing back along its ch
 - **The Lightning Round as a regular segment**: ten quick questions, one at a time, marked with the segment button. The caller asked for "random things" next time.
 - **Bake-off**: cinnamon roll versus egg tart.
 - **Boat or minecart?** The one Lightning Round question left unanswered.
+
+## From the Oceanside / Yacht / ice palace episode
+- **Live from the ice palace stage**: the theatre has never had a show. A Mine Club episode broadcast from its stage, penguins as crew, would be its first.
+- **The stilt houses**: the first two buildings on the gravel sandbar, built as guest houses. Where are they now, and what are they like inside?
+- **The construction-foam experiment**: how much foam did the Yacht take, and how do you shape it?
+- **The Director's other commissions**: what else has ABBYO asked for?
+

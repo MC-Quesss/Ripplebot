@@ -19,3 +19,5 @@ Dad's first two houses in **Oceanside**, after the [[mud-hut|Loam Lodge]] and th
 ## Update 2026-12-13
 
 - The papaya wood came from Forestry tree breeding on the way to the Date Palm (palm wood for an anchor door), at the cross that later became the bee cabin bee cross. See [[../recipes/forestry-tree-mutations]] and [[lighthouse]].
+- ABBYO moved into the papaya house. The first buildings on the Oceanside sandbar were two stilt guest houses, see [[yacht]].
+
