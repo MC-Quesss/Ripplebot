@@ -17733,8 +17733,10 @@ function cuePageTopic (page) {
 // The guests named on the note's "Guest:" line ("Muse and Private", "Muse, Private").
 function cuePageGuests (page) {
   const line = page.lines.map(l => /^\s*guests?\s*:\s*(.+)$/i.exec(l)?.[1]).find(Boolean) || ''
-  return line.split(/\s*(?:,|&|\band\b)\s*/i).map(w => w.trim()).filter(w => /^[A-Za-z0-9_]+$/.test(w))
+  return line.split(/\s*(?:,|&|\band\b)\s*/i).map(w => w.trim()).filter(w => /^[A-Za-z0-9_]+$/.test(w) && !NO_GUEST_RE.test(w))
 }
+// "Guest: NONE" (or none, nobody, no one, n/a) means a show with no guest.
+const NO_GUEST_RE = /^(?:none|nobody|noone|no_one|na|tbd)$/i
 const joinNames = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] || '')
 // The same guest on note after note is no surprise: from the second note in a
 // row naming the same guest(s) (with no more than GUEST_STREAK_GAP_MS between
@@ -19004,7 +19006,6 @@ bot.on('blockUpdate', (oldBlock, newBlock) => {
   const here = bot.entity?.position
   const dist = here ? here.distanceTo(newBlock.position).toFixed(0) : '?'
   jingleHeard.last = { which, by, at: Date.now(), dist: Number(dist) }
-  noteNarrated(NARRATION_JINGLE_S)
   jingleHeard.count++
   logEvent('jingle', `${which} desk button pressed${by ? ` (by ${by})` : ''}, heard from ${dist} blocks away`)
   if (which === 'east' && botcastLive()) oracleSegmentMarker().catch(() => {})
@@ -20320,15 +20321,21 @@ function narrationStatus () {
 // Without a narrator's status (ripple on another computer, or none), the
 // backlog is estimated from the chat itself: every line said in game is read
 // aloud at about NARRATION_WORDS_PER_S, one after another, so the speaker
-// finishes at narrationEst.end. A jingle adds its own length.
+// finishes at narrationEst.end. The narrator hums the show's jingle with the
+// line that opens or wraps a show, so such a line adds the hum's length; a
+// desk button press adds nothing (the narrator plays nothing for it).
 const NARRATION_WORDS_PER_S = 2.4
 const NARRATION_LINE_GAP_S = 0.7
-const NARRATION_JINGLE_S = 9
+const NARRATION_JINGLE_S = 4
 const narrationEst = { end: 0 }
 function noteNarrated (seconds) { narrationEst.end = Math.max(Date.now(), narrationEst.end) + seconds * 1000 }
+const { canHost: botcastCanHost } = require('./botcast-cues')
 bot.on('chat', (username, message) => {
   const words = String(message).split(/\s+/).filter(Boolean).length
-  if (words) noteNarrated(words / NARRATION_WORDS_PER_S + NARRATION_LINE_GAP_S)
+  if (!words) return
+  const cue = botcastCanHost(username) ? botcastCue(message) : null
+  const hum = (cue === 'open' || cue === 'invite' || cue === 'wrap') ? NARRATION_JINGLE_S : 0
+  noteNarrated(words / NARRATION_WORDS_PER_S + NARRATION_LINE_GAP_S + hum)
 })
 // leadMs: count the narrator as free this long before it falls silent. A new
 // line takes about that long to type and voice, so it lands as the last one

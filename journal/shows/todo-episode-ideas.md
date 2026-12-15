@@ -122,3 +122,8 @@ Where the materials we use really come from: follow each thing back along its ch
 - **The other two pirate ships**: where they lie, and what each held.
 - **A field trip**: the nearest ship (southwest of the tall mountains, west of the ice palace) as a place to broadcast from, or for the crew to visit.
 - **The regeneration springs** in the very tall mountain biome: what they are and what they do.
+
+## From the local brain episode
+- **Local against Claude, side by side**: the same five questions to Muse on each brain, one episode apiece, for the listeners to compare.
+- **Why a small model repeats itself**: the copper-light line came back three times in the green room; is it the prompt, the memory, or the model?
+- **What a guest should know cold**: the farmhouse beds (three), the wheat rule (85 of 100), where the coffee beans are kept; should the guest's context carry the house facts?

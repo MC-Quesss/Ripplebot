@@ -726,7 +726,8 @@ const { botcastCue, canHost, oracleWords } = require('./botcast-cues')
 const JINGLE_HUM_RE = /^[\u266A\u266B]\s*doo doo doo-doo doo/i
 const JINGLE_CLICKS = [6, 6, 4, 6, null, 1, null, 1, 6, 11, 10, 6] // null = a rest
 const JINGLE_BEAT_S = 0.27
-const JINGLE_WAV = path.join(require('os').tmpdir(), `ripple-jingle-${JINGLE_BEAT_S}.wav`)
+const JINGLE_LEAD_S = 0.25 // silence before the first note
+const JINGLE_WAV = path.join(require('os').tmpdir(), `ripple-jingle-${JINGLE_BEAT_S}-${JINGLE_LEAD_S}.wav`)
 const SHOW_IDLE_MS = 15 * 60_000 // a show with no lines this long is over
 const show = { onAir: false, lastAt: 0 }
 // 'before' or 'after' when this line opens or wraps a show, else null.
@@ -774,7 +775,7 @@ function jingleWav () {
   const rate = 44100, beat = JINGLE_BEAT_S, gap = JINGLE_BEAT_S / 9
   const samples = []
   const rest = s => { for (let i = 0; i < Math.round(rate * s); i++) samples.push(0) }
-  rest(0.5)
+  rest(JINGLE_LEAD_S)
   for (const c of JINGLE_CLICKS) {
     if (c == null) { rest(beat + gap); continue }
     const f = 440 * 2 ** ((c - 15) / 12) // note block click 15 = A4

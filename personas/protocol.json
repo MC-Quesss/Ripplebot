@@ -123,6 +123,10 @@
         "weight": "charm + focus"
       },
       {
+        "text": "♪ You may say that I'm a dreamer, but I'm not. ♪",
+        "weight": "charm + curiosity"
+      },
+      {
         "text": "♪ La la la, the farm is fine. La la la, all in line. ♪",
         "weight": "charm + patience"
       },

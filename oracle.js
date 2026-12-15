@@ -371,6 +371,9 @@ function preferredHits (hits, named) {
   const ranked = hits.map((h, i) => [DEFAULT_MODS.includes(h.modid) ? 0 : 1, i, h]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2])
   return ranked.map(h => (shared && !DEFAULT_MODS.includes(h.modid)) ? { ...h, sayMod: true } : h)
 }
+// Items the Oracle never answers about: their recipes are of no use here, and
+// their names are everyday words ("well") that set off a footnote nobody asked for.
+const NEVER_ANSWER = new Set(['well'])
 function itemsIn (text) {
   const named = modIn(text)
   const words = String(text).toLowerCase().replace(/[^a-z0-9' -]/g, ' ').split(/\s+/).filter(Boolean)
@@ -380,6 +383,7 @@ function itemsIn (text) {
     for (let i = 0; i + n <= words.length; i++) {
       if ([...Array(n).keys()].some(k => used.has(i + k))) continue
       let phrase = words.slice(i, i + n).join(' ')
+      if (NEVER_ANSWER.has(phrase) || NEVER_ANSWER.has(phrase.replace(/s$/, ''))) continue
       let hit = index.names.get(phrase)
       if (!hit && phrase.endsWith('s')) hit = index.names.get(phrase.slice(0, -1))
       if (!hit) continue

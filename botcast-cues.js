@@ -10,6 +10,9 @@ const BOTCAST_RE = {
   invite: /\b(?:guest|join\s+(?:me|us)|come\s+on(?:\s+air)?|be\s+on|on\s+air\s+with)\b[^.!?]{0,40}\b(?:botcast|bot\s*cast|podcast|mine\s+club|the\s+show)\b/i,
   open: /\b(?:welcome\s+(?:back\s+)?to\s+(?:the\s+)?(?:mine\s+club|botcast)|(?<!\b(?:so|when|until|till|if|once|and)\s+)we(?:'?re|\s+are)\s+(?:on\s+(?:the\s+)?air|live)\b(?!\s+(?:when|at|by|tomorrow|before|after|once|for\s+the))|(?:the\s+)?(?:botcast|mine\s+club)\s+is\s+(?:on\s+(?:the\s+)?air|live)|this\s+is\s+(?:the\s+)?(?:mine\s+club|botcast)\b|^\s*a+nd\s+we(?:'?re|\s+are)\s+back\b)/i,
   wrap: /\b(?:that(?:'?s|\s+is)\s+a\s+wrap|this\s+has\s+been\s+(?:another\s+|an?\s+)?episode\s+of\s+(?:the\s+)?(?:mine\s+club|botcast)|(?:that(?:'?s|\s+is)|this\s+is|it(?:'?s|\s+is))\s+(?:the\s+)?end\s+of\s+(?:the\s+|our\s+|this\s+|today'?s\s+)?(?:show|botcast|episode)|we(?:'?re|\s+are)\s+off\s+(?:the\s+)?air|thank(?:s|\s+you)?\b[^.!?]{0,40}\bfor\s+(?:being|coming)\s+(?:on\s+(?:the\s+)?(?:show|botcast|mine\s+club)|(?:our|my|the)\s+guest))/i,
+  // "Muse, please join me in the studio": a summons to the studio, so always
+  // a booking; nothing goes on air until the show opens.
+  studio: /\bjoin\s+(?:me|us)\s+(?:up\s+)?(?:in|at)\s+the\s+studio\b/i,
   later: /\b(?:in\s+the\s+morning|tomorrow|at\s+(?:dawn|daybreak|sunrise|first\s+light)|first\s+thing|later\s+today|tonight|this\s+(?:morning|afternoon|evening)|before\s+(?:noon|midday|dark|dusk)|later\s+on|in\s+a\s+(?:bit|while))\b/i,
   // "Today: our new voices", "Today's topic: the river", "let's talk about the bees"
   topic: /\b(?:today'?s\s+topic|topic(?:\s+(?:for\s+)?today)?|today|this\s+episode)\s*(?:is\s*)?[:–—-]\s*([^.!?]{3,80})|\b(?:we(?:'?re|\s+are)\s+talking\s+about|let'?s\s+talk\s+about|this\s+episode\s+is\s+about)\s+([^.!?]{3,80})/i,
@@ -45,9 +48,11 @@ function crewNamesIn (message) {
 function inviteNamesBot (message) {
   return crewNamesIn(message).length > 0
 }
-// The cue a line carries, if any: wrap, book (an invite for later), invite, open.
+// The cue a line carries, if any: wrap, book (an invite for later, or a summons
+// to the studio), invite, open.
 function botcastCue (message) {
   if (BOTCAST_RE.wrap.test(message)) return 'wrap'
+  if (BOTCAST_RE.studio.test(message) && inviteNamesBot(message)) return 'book'
   if (BOTCAST_RE.invite.test(message) && inviteNamesBot(message)) return BOTCAST_RE.later.test(message) ? 'book' : 'invite'
   return BOTCAST_RE.open.test(message) ? 'open' : null
 }

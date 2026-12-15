@@ -11,6 +11,19 @@ Reverse-chronological. Raw observations land here first; canonical facts get pro
 
 ## Recent sessions
 
+## 2026-12-14 (evening) — helm session; Mine Club beta with Muse on a local brain (day 62070–62074)
+
+- Launched in helm at 22:04Z in the studio (-294, 73, 486), HP 20, food 20, 0 deaths, day 62070 tick 2543.
+- Roz slept every night in the floor-three studio bed by herself; with one or two bots in bed the night skipped each time.
+- **Episode "Beta: thinking with a local brain"** (day 62073): cue page in the frame named Muse as guest on its local model only. Green room, west-button open, four east-button segues, wrap, closing jingle; bedtime held through the show and resumed after. Archived in [[../shows/the-mine-club-episodes]].
+- **Muse on a local brain, as heard on air:** stays in voice and courteous; repeats an image (copper light, three times); drifts off the question asked; asserted untrue things (thoughts travelling to distant servers, a coin stopping because the hand pauses); could not say how many farmhouse beds there are, but did not invent a number. Never gave a plain "yes" when asked if ready. Open questions in [[../shows/todo-episode-ideas]].
+- **Episode "Beta: a hybrid brain"** (day 62074): the producer switched Muse to the hybrid brain (local classifier, Claude for replies) and called a second interview. Same bed test: Muse said plainly it did not know, the first time. No repeats, stayed on each question, gave a straight "ready". Three segues, wrap, closing jingle.
+- **Episode "Beta: two brains, one studio"** (day 62075): Private (claude-super) and Muse (claude) together. Private dropped off mid-show and came back; it was re-invited on air and rejoined. Neither guest could tell the brains apart. Saying "Oracle" in a host line, or a player naming it, summons a footnote; "well" kept pulling up the well recipe, now blocked in `oracle.js` (`NEVER_ANSWER`).
+- **Episode "Beta: the wheat bulletin"** (day 62078): cued by ABBYO from the desk; guest Private, topic the host's choice. Two segues (listening, patience); the listeners joked in chat throughout. Muse and Private were not on the new studio cue yet, so the booking added a line the old cue understands ("…my guest on the show later today").
+- **Records:** Q saw discs returned to the wrong slots. Checked the kitchen chest at 23:22Z: all ten in their new homes (slots 4–8, 13–17, layout from b0ad6b0). Watched Private return Gaia 2 to slot 4: correct. Muse's return not yet checked.
+- Q's notes: no bare "come on" in a booking (the narrator reads it as "awww, c'mon"); then just "please join me in the studio" (new `BOTCAST_RE.studio` cue in botcast-cues.js; bots and ripple need a restart onto it). Jingle lead silence in `ripple` cut 0.5 s → 0.25 s (needs a ripple restart).
+- Helm slips to avoid: "And we are back!" for "And we're back!"; a line claiming Roz looked at the sky from indoors.
+
 ## 2026-12-11 (evening) — beta refinements: the printed cue (day 61684)
 
 - **Field reports never interrupt a broadcast** (bot.js): every bot that hears a booking treats a show as underway; wheat reports wait for the wrap. Muse and Private kept interrupting until restarted onto it.

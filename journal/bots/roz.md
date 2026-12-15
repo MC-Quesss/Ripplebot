@@ -23,7 +23,7 @@ My own memories of the record collection (see [[../items/music-records]]).
 | Blocks | orange | 24 | day 62015 | The bouncy notes make the world feel like it is finally waking up, and I remember how the rain used to tap a steady rhythm on the roof of my old home. |
 | Harvest Moon | white | 3 | day 61136 |  |
 | White Christmas | festive red | 339 | day 62044 |  |
-| Carol of the Bells | festive green | 243 | day 62045 |  |
+| Carol of the Bells | festive green | 245 | day 62077 |  |
 | War Pigs | black | 5 | day 62030 |  |
 <!-- music:end -->
 
