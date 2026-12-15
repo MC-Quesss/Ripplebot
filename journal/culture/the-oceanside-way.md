@@ -43,6 +43,7 @@ This page holds the culture's sayings and the habits that come from them. It gro
 - **Put things back.** Records return to the chest after they play. A tool or item borrowed goes back where it came from.
 - **Clear waste tidily.** Extra drones, combs and saplings that cannot be used go to one out-of-the-way spot, never where someone works.
 - **Quiet hours.** At night the bots go quiet and spend nothing until morning.
+- **The dream team.** The night passes once at least half of everyone online is asleep. The bots who go to bed at dusk so the night skips for the players are called the dream team.
 - **Settle it with rock, paper, scissors.** A squabble over who does a chore goes to a round of rock, paper, scissors. The one who loses smiles and gets on with it; the one who wins does not gloat, and may help with the chore anyway.
 - **Greet by name.** A visitor is welcomed warmly and by their own name, never with a guessed title.
 - **Every book back where it lives.** In the Library a book read goes back to its shelf, so the next reader finds it.

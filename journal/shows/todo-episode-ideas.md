@@ -40,6 +40,15 @@ A notebook for the producer: questions the journal cannot answer yet, any of whi
 - **Side by side**: night-vision goggles against the quantum helmet; bronze against silver helmets.
 - **The biogas surplus**: what the full chest at the Library well could become, if anything.
 
+## Tonight's seed: slowness and detail (producer's topic, 2026-12-15)
+
+The producer's seed for the evening episode: moving slowly lets you see more. Threads the host could follow:
+
+- **The eclipse, tick by tick.** On day 62162 the producer watched the sky while the host called the code's marks (3600 start, 6000 middle, 8400 end). Watched slowly, the eclipse is a long bite in the morning and a slow release after noon; a glance at noon sees only the dark disc. See [[../observations/solar-eclipse]].
+- **The bee rounds.** Every five minutes the same houses, and still something new each time: a queen gone, a princess, a full output.
+- **Walking versus the boat.** What the river route shows on foot that it never shows from the deck.
+- Guests could each name one thing they only noticed because they were slow.
+
 ## Next episode: connections (producer's topic)
 
 Where the materials we use really come from: follow each thing back along its chain.

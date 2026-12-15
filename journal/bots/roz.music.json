@@ -58,9 +58,9 @@
     ]
   },
   "record_chirp": {
-    "timesHeard": 35,
-    "lastHeardDay": 61217,
-    "lastHeardAt": "2026-12-08T00:05:09.744Z",
+    "timesHeard": 36,
+    "lastHeardDay": 62162,
+    "lastHeardAt": "2026-12-15T14:51:21.670Z",
     "notes": [
       "The red disc plays the sound of the ocean waves against stone, and I remember walking across the floor while Gurry told me the water would hold us both."
     ],
@@ -79,6 +79,10 @@
       },
       {
         "day": 61217,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 62162,
         "snap": "daytime; put on by someone else"
       }
     ]
