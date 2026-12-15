@@ -127,3 +127,8 @@ Where the materials we use really come from: follow each thing back along its ch
 - **Local against Claude, side by side**: the same five questions to Muse on each brain, one episode apiece, for the listeners to compare.
 - **Why a small model repeats itself**: the copper-light line came back three times in the green room; is it the prompt, the memory, or the model?
 - **What a guest should know cold**: the farmhouse beds (three), the wheat rule (85 of 100), where the coffee beans are kept; should the guest's context carry the house facts?
+
+## From the "getting ready for the storm" episode (Q as guest)
+- **A radio antenna on the studio roof**: Q asked whether to build one after the show. A follow-up episode on what a signal tower should look like, and where listeners would see it from.
+- **The labyrinths, in full**: the Twilight Forest labyrinths came up in one line; a whole episode on maps, breadcrumb blocks and getting back out.
+- **What every pack carries**: ask each crewmate (and each guest) what goes in first. Roz: baked potatoes. Q: a spare night-vision helmet.

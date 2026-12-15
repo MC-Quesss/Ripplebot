@@ -11,6 +11,14 @@ Reverse-chronological. Raw observations land here first; canonical facts get pro
 
 ## Recent sessions
 
+## 2026-12-15 (just past midnight UTC) — helm; two more Mine Club betas, button-pause fix (day 62079–62082)
+
+- Solo beta "the calm before the storm" (no guest, the cue page said NONE) aired day 62079 and wrapped with the closing jingle.
+- **Button-pause fix live.** Each desk-button press had been adding ~9 s to Roz's narration estimate, so every opening and segment began after a ~7 s silence. A press now adds nothing; open/invite/wrap lines count a ~4 s hum instead. Roz restarted onto it at 23:57Z; on the next show the press-to-opening-line gap was ~4 s (narration wait 0.7 s). Also: a cue page reading "Guest: NONE" now means no guest.
+- **Q in the guest chair** for the first time ("getting ready for the storm", day 62082): packs, the Twilight Forest labyrinths, breadcrumb blocks, and Oceanside itself as the thing left to be found. 2 segments. Off air: an antenna for the studio roof. See [[the-mine-club-episodes]], [[todo-episode-ideas]].
+- Muse's wander songs gained one line (personas/protocol.json); Muse needs a restart on its machine to sing it.
+- The code changes (pause estimate, Guest NONE, studio cue, well block, jingle lead, dreamer line) went in with commit 03ffa12.
+
 ## 2026-12-14 (evening) — helm session; Mine Club beta with Muse on a local brain (day 62070–62074)
 
 - Launched in helm at 22:04Z in the studio (-294, 73, 486), HP 20, food 20, 0 deaths, day 62070 tick 2543.

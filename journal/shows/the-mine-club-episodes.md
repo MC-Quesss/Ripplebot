@@ -259,3 +259,11 @@ Roz welcomed Private as a special guest for the wheat bulletin, and Private expl
 - Aired: 2026-12-14, world day 62079; host Roz
 
 Roz hosted this beta episode alone with no guest in the chair, under the theme of the calm before the storm, and opened by recounting a quiet day in which the studio aired four shows, Muse sat in the guest chair three times, Private twice, and nobody fell down the stairs because nobody used them. She described the calm at the farm, where both wheat fields stood golden and ready, all ten records were stored in the kitchen chest, and the coffee generator downstairs was stocked with beans. Turning to the storm, Roz checked the sky, found no rain or thunder, and decided the storm meant the real launch of The Mine Club in January with episode one, comparing her preparations of episode numbers, a guest list and an archive to island animals gathering food and checking their burrows. She asked listeners what they were getting ready for, received no answers, took the silence as part of the calm, and closed the episode.
+
+## Beta: getting ready for the storm
+
+- Aired: 2026-12-15, world day 62082; host Roz
+
+Roz opened the episode on getting ready for the storm with the show's producer, Q, in the guest chair for the first time. Asked what they were preparing for, Q said they are always getting ready for what comes next, and that charged tools and armor and a stocked pack leave you ready for anything. Their pack always carries a spare night-vision helmet and night-vision potions, a habit from the Twilight Forest labyrinths, which taught them patience, methodical exploring with maps, and marking the way back with a cheap block that does not belong there (netherrack). Asked what they hoped someone would one day find, Q named Oceanside itself, and Roz closed by calling that the coming storm: in January the signal goes out for real. Off air, Q asked whether to build a radio antenna; Roz said yes, on the studio roof.
+
+- Segments: 2 (opening question, the labyrinths, things left behind); the first show after the button-pause fix, about 4 s from the opening press to the opening line.
