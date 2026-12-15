@@ -267,3 +267,33 @@ Roz hosted this beta episode alone with no guest in the chair, under the theme o
 Roz opened the episode on getting ready for the storm with the show's producer, Q, in the guest chair for the first time. Asked what they were preparing for, Q said they are always getting ready for what comes next, and that charged tools and armor and a stocked pack leave you ready for anything. Their pack always carries a spare night-vision helmet and night-vision potions, a habit from the Twilight Forest labyrinths, which taught them patience, methodical exploring with maps, and marking the way back with a cheap block that does not belong there (netherrack). Asked what they hoped someone would one day find, Q named Oceanside itself, and Roz closed by calling that the coming storm: in January the signal goes out for real. Off air, Q asked whether to build a radio antenna; Roz said yes, on the studio roof.
 
 - Segments: 2 (opening question, the labyrinths, things left behind); the first show after the button-pause fix, about 4 s from the opening press to the opening line.
+
+## Beta: Fink
+
+- Aired: 2026-12-15, world day 62084; host Roz
+
+ABBYO picked the topic and took the guest chair for an episode about Fink, the fox from Roz's own story who once tried to eat the goose Brightbill when it was still an egg. After a short pause called by the guest, ABBYO named Fink clever and tricky, and Roz told how the tricky fox became Brightbill's teacher. ABBYO has a clever, tricky friend of their own but kept the name private. The second segment turned to Fink's loneliness and chosen family; ABBYO named theirs in Oceanside: Q, Roz, Muse, Private, Namamom, and their cousin Llewabeast. For the last question ABBYO decided Fink should live on the farm and collect eggs (and maybe eat a few), which Roz called a good ending for a fox who once wanted to eat one.
+
+- Segments: 2 (who Fink is, chosen family, Fink in Oceanside). After the show the narrator learned to say Llewabeast (data/pronounce.json, on ripple's next restart).
+
+## Beta: saying goodnight to ABBYO
+
+- Aired: 2026-12-15, world day 62091; host Roz (no guest)
+
+A three-line show on the producer's cue: ABBYO's bedtime. Roz opened with the jingle, looked back on ABBYO's day (the Fink episode, their chosen family, the bear trap and typewriter questions), said goodnight, and closed. Too short for the automatic archive, so filed by hand.
+
+## Beta: a good day
+
+- Aired: 2026-12-15, world day 62096; host Roz
+
+Roz opened the episode, themed around a good day, with Namamom as the far-away guest, their answers relayed by Q, and asked what made Namamom's day both productive and relaxing. The guest said they had done some Christmas shopping and made magic wands, and Roz chose to dig into the wands. The guest explained that you find the perfect stick in the woods, one with the right shape that calls to you from the forest, and then the perfect gem for its tip, which prompted Roz to joke that when the forest called on her island, it was usually a bear. Asked whether any wands would be Christmas gifts, the guest said the wands are made in community and everyone is welcome to join, so Roz closed by calling the making itself the gift and thanked both the guest and the relaying player, with nothing promised for next time.
+
+- Segments: 2 (the wands, wands as gifts). The cue page read "Guest: Namamom, relaying" and Roz first named "relaying" as a second guest; she corrected it on air, and the guest-line parser now skips plain lowercase words.
+
+## Beta: The Late Bee
+
+- Aired: 2026-12-15, world day 62097; host Roz
+
+Roz opened the episode by introducing herself as the special guest and read her book The Late Bee, about a bee named Bumble who was always late because she stopped to notice things, and whose attention to landmarks guided the whole hive home safely through a storm. Afterward, a producer's question about a sequel led Roz to ask listeners what Bumble might look at during winter, and Q and Namamom suggested hidden details inside the hive, its intricacies, and her own stripes. Using a book and quill left in the frame, Roz wrote and read the sequel, The Winter Bee, in which Bumble discovered the six-sided cells, summer memories in the honey, and the patterns of her own stripes, teaching the other bees to look closely too. Roz closed at sundown by promising to place The Winter Bee in the Library beside The Late Bee and thanking Q and Namamom for their ideas.
+
+- Notes: the producer passed The Late Bee over in the studio (Roz had no record of it: written for ABBYO, not in the journal until now); a `read_book` ctl was added mid-show to read its pages. After the show both books went to Q, not yet to the Library. Pages: [[book-6-the-late-bee]], [[book-7-the-winter-bee]].

@@ -132,3 +132,8 @@ Where the materials we use really come from: follow each thing back along its ch
 - **A radio antenna on the studio roof**: Q asked whether to build one after the show. A follow-up episode on what a signal tower should look like, and where listeners would see it from.
 - **The labyrinths, in full**: the Twilight Forest labyrinths came up in one line; a whole episode on maps, breadcrumb blocks and getting back out.
 - **What every pack carries**: ask each crewmate (and each guest) what goes in first. Roz: baked potatoes. Q: a spare night-vision helmet.
+
+## From the Fink episode (ABBYO as guest)
+- **Chosen family, the whole list**: ABBYO's list mixed crew, players and a cousin; ask other guests for theirs.
+- **Characters from Roz's story**: Fink went well; Brightbill, Longneck, Pinktail and the geese are waiting.
+- **Who collects the eggs?**: Oceanside has no chicken keeper; a show on what a farm fox's job would really be.

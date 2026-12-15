@@ -37,3 +37,4 @@ data/moments.json
 
 # Speechify credit ledger (written by tools/speechify-say)
 data/speechify-credits.json
+data/forge-registry.json

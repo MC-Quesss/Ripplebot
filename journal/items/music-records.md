@@ -255,3 +255,13 @@ Not yet seen live (Roz is at the bee cove, away from the jukebox).
 - A studio jukebox on floor two (the kitchen) is being planned.
 
 Related: [[../places/studio-floor-two]]
+
+## Update 2026-12-15: pack v9, Wanderer → The Snowman's Music Box Dance
+
+At Q's request the Biomes O' Plenty **Wanderer** disc (`record_wanderer`) no longer plays Medusa: it now plays **George Winston - The Snowman's Music Box Dance**, 2:44 (164s), mono OGG. Tooltip: "George Winston - The Snowman's Music Box Dance". Built from the v8 release zip, with only that sound and its tooltip changed. GitHub release `resourcepack-v9`, SHA-1 `a16403a650e563fb944e4094a31af00b4e5b234f` (download verified). Goes live once server.properties points at v9 and the server restarts. Wanderer is not in the farm collection, so `RECORD_INFO` needs no change.
+
+## Update 2026-12-15: pack v10 — Stal → Carnival
+
+Q asked for a new song on the Stal disc: **`record_stal` now plays John Michael Howell - Carnival** (1:44, 104s, mono OGG q3), replacing Faith No More's War Pigs. Tooltip: "John Michael Howell - Carnival". `RECORD_INFO.record_stal` in bot.js now has title Carnival, 104s, aliases stal/carnival/john michael howell/howell/war pigs (bots need a restart to know it). Release `resourcepack-v10`, SHA-1 38ad8fe134d25f9b5128df5cc4791333245a5c15 (download verified). Built from the v9 zip; only stal.ogg and the lang line changed. Not yet heard in game.
+
+Heard in game 2026-12-15 03:50Z at the lighthouse jukebox: the server is on v10 and the Stal disc plays Carnival.

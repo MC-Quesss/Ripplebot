@@ -122,6 +122,40 @@ const clientOpts = {
 const client = mc.createClient(clientOpts)
 if (useForge) forgeHandshake(client, { forgeMods })
 
+// The Forge handshake carries the server's numeric id for every modded item and
+// block (RegistryData, FML|HS discriminator 3). The handshake library reads only
+// the hasMore flag, so this parses the packets itself and writes the item and
+// block maps to data/forge-registry.json ({ items: { id: name }, blocks: {...} }).
+if (useForge) {
+  const forgeRegistry = {}
+  client.on('custom_payload', (packet) => {
+    if (packet.channel !== 'FML|HS' || !packet.data || packet.data[0] !== 3) return
+    try {
+      const buf = packet.data
+      let o = 1
+      const varint = () => {
+        let v = 0, shift = 0, b
+        do { b = buf[o++]; v |= (b & 0x7f) << shift; shift += 7 } while (b & 0x80)
+        return v
+      }
+      const str = () => { const n = varint(); const s = buf.toString('utf8', o, o + n); o += n; return s }
+      const hasMore = buf[o++] !== 0
+      const regName = str()
+      const count = varint()
+      const map = {}
+      for (let i = 0; i < count; i++) { const name = str(); map[varint()] = name }
+      const short = regName.replace(/^minecraft:/, '')
+      if (short === 'items' || short === 'blocks') forgeRegistry[short] = map
+      if (!hasMore) {
+        fs.writeFileSync(path.join(__dirname, 'data', 'forge-registry.json'), JSON.stringify(forgeRegistry))
+        logEvent('registry', `saved ${Object.keys(forgeRegistry.items || {}).length} items, ${Object.keys(forgeRegistry.blocks || {}).length} blocks`)
+      }
+    } catch (e) {
+      logEvent('registry', `parse failed: ${e.message}`)
+    }
+  })
+}
+
 // 3. THE REAL FIX: On modded 1.12.2, entity_metadata packets contain data that
 //    mineflayer's entities plugin can't handle (throws TypeError). The error
 //    propagates back through push() into _transform and destroys the deserializer
@@ -2773,7 +2807,11 @@ const TRASH_ITEMS = new Set(['poisonous_potato', 'rotten_flesh', 'gunpowder'])
 // text of each spent page until the last copy has left the pack.
 const spentPrintouts = new Set()
 const isSpentPrintout = (it) => { if (!spentPrintouts.size) return false; const page = readPrintout(it); return !!page && spentPrintouts.has(printoutKey(page)) }
-const isTrash = (it) => !!it && (TRASH_ITEMS.has(it.name) || isSpentPrintout(it))
+// Modded trash, told apart by item type and metadata: IC2 Fertilizer
+// (ic2:crop_res meta 2), which the crop sticks drop.
+const TRASH_TYPES = [{ type: 4173, metadata: 2 }]
+const isModdedTrash = (it) => TRASH_TYPES.some(t => it.type === t.type && it.metadata === t.metadata)
+const isTrash = (it) => !!it && (TRASH_ITEMS.has(it.name) || isModdedTrash(it) || isSpentPrintout(it))
 // Forestry drones report name 'unknown'; tell them by item type. Extra drones
 // are not trash: the bee keeper gathers them into one pack slot and drops the
 // stack only when it fills (see tendApiary).
@@ -5336,7 +5374,9 @@ async function birchChores () {
   let cut = 0
   let planted = 0
   // Each tree is finished (felled, drops gathered, sapling in) before the next.
+  // Bedtime ends the pass between trees; the rest wait for the next round.
   for (const t of ready) {
+    if (isBedtime()) break
     const n = await fellBirch(t)
     cut += n
     if (n) { await sleep(1500); await sweepBirchDrops() } // leaves go, drops fall
@@ -5346,7 +5386,7 @@ async function birchChores () {
   await sleep(300)
   const gained = countItem('log', BIRCH_META) - logsBefore
   if (cut && gained < cut) logEvent('bee-chores', `birch: cut ${cut} but picked up ${gained} — ${cut - gained} not collected`)
-  for (const t of BEE_BIRCH_TREES) if (!ready.includes(t) && await replantBirch(t)) planted++
+  for (const t of BEE_BIRCH_TREES) if (!ready.includes(t) && !isBedtime() && await replantBirch(t)) planted++
   if (cut) { beeChores.birchHarvests++; beeChores.logsCut += cut }
   await clearHand().catch(() => {})
   return `birch: ${cut} logs cut (${gained} collected) from ${ready.length} tree${ready.length === 1 ? '' : 's'}, ${planted} replanted, ${countItem('sapling', BIRCH_META)} saplings in the pack`
@@ -13837,7 +13877,7 @@ const RECORD_INFO = {
   record_mellohi: { title: 'Mellohi', color: 'magenta', durationSec: 96,  factoid: 'A short, melancholy waltz in three-four time — C418 at his most wistful.' },
   record_far:     { title: 'Far',     color: 'lime',    durationSec: 174, factoid: 'C418, gentle and far-off. It went missing from the chest once and has come back to its place.' },
   // Stal plays Faith No More's War Pigs through resource pack v2.
-  record_stal:    { title: 'War Pigs', color: 'black', durationSec: 466, aliases: ['stal', 'faith no more', 'black sabbath', 'sabbath', 'war pigs'], factoid: 'Faith No More covering Black Sabbath: a 1970 song against war and the generals who send others to fight it. It plays on the Stal disc now.' },
+  record_stal:    { title: 'Carnival', color: 'black', durationSec: 104, aliases: ['stal', 'carnival', 'john michael howell', 'howell', 'war pigs'], factoid: 'Carnival, by John Michael Howell. It plays on the Stal disc now, where War Pigs used to be.' },
   // Strad plays Neil Young's Harvest Moon through the server resource pack.
   record_strad:   { title: 'Harvest Moon', color: 'white', durationSec: 303, aliases: ['strad', 'neil young', 'harvest moon'], factoid: 'Neil Young, 1992: a slow, gentle love song about still wanting to dance with the same person after many years. It plays on the Strad disc now.' },
   // Botania's two discs, renamed Festive Music Disc by the server resource pack.
@@ -16013,6 +16053,30 @@ function composeStoryBrief () {
 // Helm bots
 // have no voice of their own: the operator writes pages and uses sign_book.
 const BOOK_PAGES = 12
+// Every book Roz signs is kept: its pages in data/books/<slug>.json and a
+// page in journal/stories/<slug>.md, so the author can find her own books
+// again when one is handed back to her.
+function saveBookCopy (title, pages, meta = {}) {
+  try {
+    const slug = String(title || 'untitled').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'untitled'
+    const booksDir = path.join(__dirname, 'data', 'books')
+    fs.mkdirSync(booksDir, { recursive: true })
+    const taken = new Set(fs.readdirSync(booksDir))
+    const nums = [...taken].map(f => Number((f.match(/^book-(\d+)-/) || [])[1])).filter(Boolean)
+    const existing = [...taken].find(f => f.replace(/^book-\d+-/, '') === `${slug}.json`)
+    const name = existing ? existing.replace(/\.json$/, '') : `book-${(nums.length ? Math.max(...nums) : 0) + 1}-${slug}`
+    fs.writeFileSync(path.join(booksDir, `${name}.json`), JSON.stringify(pages, null, 1))
+    const storyDir = path.join(__dirname, 'journal', 'stories')
+    fs.mkdirSync(storyDir, { recursive: true })
+    const front = ['---', 'type: book', `name: ${name}`, `title: ${title}`, `author: ${meta.author || NICKNAME || bot.username}`,
+      `written: ${new Date().toISOString().slice(0, 10)}`]
+    if (meta.for) front.push(`for: ${meta.for}`)
+    if (meta.topic) front.push(`topic: ${String(meta.topic).replace(/\n/g, ' ')}`)
+    front.push('---', '', String(title).toUpperCase(), '', pages.join('\n\n'), '')
+    fs.writeFileSync(path.join(storyDir, `${name}.md`), front.join('\n'))
+    logEvent('book', `kept a copy of "${title}" as ${name}`)
+  } catch (e) { logEvent('book', `could not keep a copy of "${title}": ${e.message}`) }
+}
 async function runWriteBook (user, topic) {
   const bookId = bot.registry.itemsByName.writable_book.id
   const slot = bot.inventory.slots.findIndex(s => s && s.type === bookId)
@@ -16054,6 +16118,7 @@ async function runWriteBook (user, topic) {
     const author = String(NICKNAME || bot.username)
     await bot.signBook(slot, pages, author, title)
     logEvent('book', `wrote and signed "${title}" (${pages.length} pages) for ${user || 'ctl'}, topic="${topic || '(own choice)'}"`)
+    saveBookCopy(title, pages, { author, for: user, topic })
     diaryNote(`wrote a book called "${title}"${topic ? ` about ${topic}` : ''}${user ? ` for ${user}` : ''}`)
     const written = bot.inventory.items().find(i => i.name === 'written_book' && i.slot === slot) ||
       bot.inventory.items().find(i => i.name === 'written_book')
@@ -17733,7 +17798,15 @@ function cuePageTopic (page) {
 // The guests named on the note's "Guest:" line ("Muse and Private", "Muse, Private").
 function cuePageGuests (page) {
   const line = page.lines.map(l => /^\s*guests?\s*:\s*(.+)$/i.exec(l)?.[1]).find(Boolean) || ''
-  return line.split(/\s*(?:,|&|\band\b)\s*/i).map(w => w.trim()).filter(w => /^[A-Za-z0-9_]+$/.test(w) && !NO_GUEST_RE.test(w))
+  return line.split(/\s*(?:,|&|\band\b)\s*/i).map(w => w.trim()).filter(w => /^[A-Za-z0-9_]+$/.test(w) && !NO_GUEST_RE.test(w) && looksLikeGuestName(w))
+}
+// "Guest: Namamom, relaying": a name is a player or crew name we know, or at
+// least starts with a capital; a plain lowercase word is a note, not a guest.
+function looksLikeGuestName (w) {
+  const lw = w.toLowerCase()
+  if (KNOWN_BOT_NAMES.has(lw)) return true
+  if (Object.keys(bot.players || {}).some(n => n.toLowerCase() === lw)) return true
+  return /^[A-Z]/.test(w)
 }
 // "Guest: NONE" (or none, nobody, no one, n/a) means a show with no guest.
 const NO_GUEST_RE = /^(?:none|nobody|noone|no_one|na|tbd)$/i
@@ -21010,6 +21083,7 @@ registerCommand('sign_book', (args, cmd) => {
   const job = sign ? bot.signBook(slot, pages, author, title) : bot.writeBook(slot, pages)
   return job.then(() => {
     logEvent('book', `${sign ? 'signed' : 'wrote'} ${sign ? `"${title}" ` : ''}(${pages.length} pages) in slot ${slot}`)
+    if (sign) saveBookCopy(title, pages, { author })
     return { ok: true, slot, pages: pages.length, signed: sign, title: sign ? title : null }
   }).catch(e => ({ ok: false, error: e.message }))
 })
@@ -21042,6 +21116,27 @@ function readPrintout (item) {
   while (lines.length && !lines[lines.length - 1].trim()) lines.pop()
   return { title: nbt.title || null, pages: nbt.pages || 1, lines: lines.map(l => l.replace(/\s+$/, '')) }
 }
+// A signed book (written_book) or a book and quill in the pack: its title,
+// author and every page as plain text. args: { slot? } (default: the first
+// written book, else the first book and quill).
+function bookPageText (p) {
+  try {
+    const j = JSON.parse(p)
+    const flat = x => typeof x === 'string' ? x : [x.text || '', ...(x.extra || []).map(flat)].join('')
+    return flat(j)
+  } catch (e) { return String(p) }
+}
+registerCommand('read_book', (args) => {
+  const items = bot.inventory.items()
+  const item = args?.slot != null
+    ? items.find(i => i.slot === Number(args.slot))
+    : (items.find(i => i.name === 'written_book') || items.find(i => i.name === 'writable_book'))
+  if (!item || !/^(written|writable)_book$/.test(item.name)) return { ok: false, error: 'no book in the pack' }
+  const nbt = item.nbt ? prismarineNbt.simplify(item.nbt) : {}
+  const pages = (nbt.pages || []).map(bookPageText)
+  logEvent('book', `read "${nbt.title || 'untitled'}" from slot ${item.slot}: ${pages.length} pages`)
+  return { ok: true, slot: item.slot, title: nbt.title || null, author: nbt.author || null, pages }
+})
 registerCommand('read_printout', (args) => {
   const items = bot.inventory.items()
   const item = args?.slot != null ? items.find(i => i.slot === Number(args.slot)) : items.find(i => readPrintout(i))

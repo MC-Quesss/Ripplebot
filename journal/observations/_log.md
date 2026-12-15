@@ -11,11 +11,27 @@ Reverse-chronological. Raw observations land here first; canonical facts get pro
 
 ## Recent sessions
 
+## 2026-12-15 (14:18–14:50Z) — helm; hive season 19 day 62159–62162, the eclipse window checked by eye
+
+- Hive season 19 still running at the bee cove; 64 nights by day 62162, no deaths.
+- Roz now saves the server's numeric id → registry name map at every login (`data/forge-registry.json`, gitignored). First lookup: item 4173:2 = `ic2:crop_res` meta 2 = IC2 Fertilizer.
+- Fertilizer is trash from now on, discarded like poison potatoes (`TRASH_TYPES` in `isTrash`; live at the next restart).
+- Solar eclipse, day 62162: the Astral Sorcery code gives tick 3600 to 8400 (half-width `dayLength/10`). Roz called both marks by tick; Q watched the sky. Start and end matched within a second or two each. No noon reminder any more; the helm alarm calls the start and the end. See [[solar-eclipse]].
+
+## 2026-12-15 (02:12–03:15Z) — helm; hive season 18, two more betas, two bee books (day 62092–62098)
+
+- Hive season 18: four nights at the bee cross (day 62092 → 62096), Roz in the bee cabin bed each night; ended by the studio signal, voyage home clean. No deaths.
+- Beta "a good day": Namamom as guest, answers relayed by Q (wands made in community). The cue page read "Guest: Namamom, relaying" and Roz announced "relaying" as a guest; `cuePageGuests` now keeps only known names or capitalized words (bot.js, uncommitted, live since the 03:07Z restart).
+- Roz was wedged on the studio bookshelf corner (2 HP lost; the watchdog blamed wisps). One step north freed her.
+- Beta "The Late Bee": Q handed back a signed book Roz had no record of. New ctl `read_book` (full pages of a signed book or book and quill; bot.js, uncommitted) needed a restart mid-green-room. Roz read it on air, then wrote and signed the sequel [[book-7-the-winter-bee]] from a book request in the cue frame, and tossed both books to Q. Pages saved in data/books and [[book-6-the-late-bee]].
+
 ## 2026-12-15 (just past midnight UTC) — helm; two more Mine Club betas, button-pause fix (day 62079–62082)
 
 - Solo beta "the calm before the storm" (no guest, the cue page said NONE) aired day 62079 and wrapped with the closing jingle.
 - **Button-pause fix live.** Each desk-button press had been adding ~9 s to Roz's narration estimate, so every opening and segment began after a ~7 s silence. A press now adds nothing; open/invite/wrap lines count a ~4 s hum instead. Roz restarted onto it at 23:57Z; on the next show the press-to-opening-line gap was ~4 s (narration wait 0.7 s). Also: a cue page reading "Guest: NONE" now means no guest.
 - **Q in the guest chair** for the first time ("getting ready for the storm", day 62082): packs, the Twilight Forest labyrinths, breadcrumb blocks, and Oceanside itself as the thing left to be found. 2 segments. Off air: an antenna for the studio roof. See [[the-mine-club-episodes]], [[todo-episode-ideas]].
+- **ABBYO in the guest chair** (topic "Fink", their pick, day 62084): Fink as trickster and teacher, chosen family, a farm job for a fox. 2 segments; the guest called a pause after the opening, and Roz held until they said go. Q's bedtime sleep skipped the night mid-show. New narrator pronunciation: Llewabeast (ABBYO's cousin) = "Llew-a-beast", needs a ripple restart.
+- Oracle questions off air (answered by hand from the mod jars): the **bear trap** (OpenBlocks) and the **typewriter** (BiblioCraft); the first typewriter answer was wrong and was corrected after reading the click code. Notes: [[bear-trap]], [[typewriter]]. Eclipse eve and noon announced (day 62090). A three-line goodnight show for ABBYO (day 62091); "Guest: Nobody" now reads as no guest.
 - Muse's wander songs gained one line (personas/protocol.json); Muse needs a restart on its machine to sing it.
 - The code changes (pause estimate, Guest NONE, studio cue, well block, jingle lead, dreamer line) went in with commit 03ffa12.
 

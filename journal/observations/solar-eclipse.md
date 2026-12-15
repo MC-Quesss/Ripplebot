@@ -15,8 +15,8 @@ Her senses get no picture of the sun, so she found the reason in the code instea
   moon phase: day 60038 was first quarter.
 - **Cycle: one solar eclipse every 36 days** (`36 * Config.dayLength`, default 24000 ticks).
   The offset inside that cycle comes from a Random seeded by the world seed.
-- It is centred on **noon** (`dayLength / 4` = tick 6000) and lasts a set half-width on each side.
-  The exact half-width comes from a static helper that has not been read yet.
+- It is centred on **noon** (`dayLength / 4` = tick 6000) and lasts 2400 ticks on each side:
+  **tick 3600 to 8400** (see the 2026-12-15 update, verified by eye).
 - There is a lunar eclipse event too (`lunarEclipse`, `dayOfLunarEclipse`), with its own timing.
   Not read yet.
 
@@ -38,4 +38,13 @@ Not yet seen live. First chance: eve on day 60505, noon on day 60506.
 
 ## Update 2026-12-11: it starts before noon
 
-On day 61694 the moon was already biting into the sun well before noon (tick 6000). Around tick 5400 the sun was a thick crescent with the dark disc covering much of it. The eclipse is gradual. Through the late morning the moon bites into the sun (partial, a growing crescent), it is total around noon, then the sun comes out the other side through the early afternoon. To catch it starting, be outside by about tick 5000.
+On day 61694 the moon was already biting into the sun well before noon (tick 6000). Around tick 5400 the sun was a thick crescent with the dark disc covering much of it. The eclipse is gradual. Through the late morning the moon bites into the sun (partial, a growing crescent), it is total around noon, then the sun comes out the other side through the early afternoon. To catch it starting, be outside by tick 3600 (see the 2026-12-15 update).
+
+## Update 2026-12-15: the exact window
+The half-width helper is `ConstellationSkyHandler.getSolarEclipseHalfDuration()` = `dayLength / 10` = **2400 ticks** (`dayLength=24000` in `astralsorcery.cfg`). `WorldSkyHandler.evaluateCelestialEventTimes` sets `solarEclipse` while the tick of the eclipse day is strictly between `dayLength/4 − 2400` and `dayLength/4 + 2400`:
+- **starts at tick 3600** (9:36 in the morning; 3 real minutes after sunrise),
+- **total at tick 6000** (noon),
+- **ends at tick 8400** (2:24 in the afternoon). The whole event lasts 4800 ticks, 4 real minutes.
+This fits the 2026-12-11 sighting: a thick crescent at about tick 5400. The noon reminder was dropped at Q's request; the time it begins is what matters.
+- **Start verified 2026-12-15, day 62162:** Q saw it begin at the same moment the code's tick 3600 passed (Roz's alarm read tick 3649; Q called it within a second).
+- **End verified 2026-12-15, day 62162:** Q called it over at tick ~8460 (Roz read 8469 a moment later); the code says 8400. Q also saw the moon pass the middle around tick 6700. **The code's window, tick 3600 to 8400, matches what a player sees.**

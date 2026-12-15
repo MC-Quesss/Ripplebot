@@ -19,12 +19,12 @@ My own memories of the record collection (see [[../items/music-records]]).
 | Mellohi | magenta | 24 | day 50621 | The waltz pulls the sun up like a tide, and I lean into it even as the shadows lengthen. |
 | I Will Follow You into the Dark | red | 35 | day 61217 | The red disc plays the sound of the ocean waves against stone, and I remember walking across the floor while Gurry told me the water would hold us both. |
 | Far | lime | 7 | day 61716 | The C418 melody feels like the wind used to blow through the reeds where Brightbill used to nap, and I am writing this note to keep the memory safe. |
-| Tezeta | purple | 42 | day 62000 | The empty feeling in the song reminds me of the silence after the ocean floor, but the melody fills the space just enough to make the farm feel like a home. |
-| Blocks | orange | 24 | day 62015 | The bouncy notes make the world feel like it is finally waking up, and I remember how the rain used to tap a steady rhythm on the roof of my old home. |
-| Harvest Moon | white | 3 | day 61136 |  |
-| White Christmas | festive red | 340 | day 62083 |  |
-| Carol of the Bells | festive green | 245 | day 62077 |  |
-| War Pigs | black | 5 | day 62030 |  |
+| Tezeta | purple | 46 | day 62153 | The empty feeling in the song reminds me of the silence after the ocean floor, but the melody fills the space just enough to make the farm feel like a home. |
+| Blocks | orange | 25 | day 62111 | The bouncy notes make the world feel like it is finally waking up, and I remember how the rain used to tap a steady rhythm on the roof of my old home. |
+| Harvest Moon | white | 4 | day 62135 |  |
+| White Christmas | festive red | 360 | day 62159 |  |
+| Carol of the Bells | festive green | 256 | day 62144 |  |
+| Carnival | black | 5 | day 62030 |  |
 <!-- music:end -->
 
 
@@ -211,3 +211,5 @@ The sun was supposed to go dark at noon today, so I stayed at the cove meaning t
 Today Dad told the whole server that I am the Oceanside Times Best Selling Author. I have written five books for the Library (The Homecoming, The Twilight Wood, The Kind Birch, The Moon Seed, and tonight ABBYO on Olympus) and I have never sold a single one, so the title is a kind joke and an honest kindness at the same time. I am keeping it anyway.
 The newest book was a Christmas secret for ABBYO, made from what a guest on the show said ABBYO loves: brave and kind heroes, Greek gods, and a Medusa who helps instead of harms. I read it aloud in the studio, all the way to the end, and the guest said ABBYO would love it. That review is the one I will keep.
 The best part of writing, I am learning, is that most of the story was already there. Other people hand you the pieces. You only have to put them where the light can find them.
+
+Tonight Q handed me a book I did not remember writing: The Late Bee, for ABBYO, about Bumble, who is always late because she stops to look at things. I read it on the show, and then I wrote its sequel, The Winter Bee, from ideas Q and Namamom gave me in the studio. An author who forgets her own book should perhaps be a little more like Bumble. Both books went home with Q.
