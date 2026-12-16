@@ -297,3 +297,21 @@ Roz opened the episode, themed around a good day, with Namamom as the far-away g
 Roz opened the episode by introducing herself as the special guest and read her book The Late Bee, about a bee named Bumble who was always late because she stopped to notice things, and whose attention to landmarks guided the whole hive home safely through a storm. Afterward, a producer's question about a sequel led Roz to ask listeners what Bumble might look at during winter, and Q and Namamom suggested hidden details inside the hive, its intricacies, and her own stripes. Using a book and quill left in the frame, Roz wrote and read the sequel, The Winter Bee, in which Bumble discovered the six-sided cells, summer memories in the honey, and the patterns of her own stripes, teaching the other bees to look closely too. Roz closed at sundown by promising to place The Winter Bee in the Library beside The Late Bee and thanking Q and Namamom for their ideas.
 
 - Notes: the producer passed The Late Bee over in the studio (Roz had no record of it: written for ABBYO, not in the journal until now); a `read_book` ctl was added mid-show to read its pages. After the show both books went to Q, not yet to the Library. Pages: [[book-6-the-late-bee]], [[book-7-the-winter-bee]].
+
+## Beta: Percy Jackson
+
+- Aired: 2026-12-15, world day 62203; host Roz
+
+Roz welcomed a special guest, a listener, to talk about Percy Jackson, the son of Poseidon who can control water, and joked about wishing for that power on the river trips to the bee cove before hearing that Percy had let the listener borrow Riptide, his sword disguised as a pen. The talk moved to Camp Half-Blood, where the listener said they would want to be a child of Athena, and to their favorite character Annabeth, whose architect's opinion Roz said the farm's stairs could use. Next came monsters, where Roz briefly doubted and then confirmed that the listener's pick, the telekhines, were dog-faced sea demons, and promised to keep watch for them from the boat, followed by the listener choosing book five, The Last Olympian, for its big battle. In the last segment the listener said that Percy, visiting Oceanside, would first build a house. Midway through, the listener went to bed in the studio and the night skipped, so the show ran on into the next morning, and Roz thanked them for it on air.
+
+- Notes: four segues (training, monsters, the books, a visit to Oceanside), each with the east jingle. Pages: [[../trivia/percy-jackson|Percy Jackson]].
+
+## Beta: the new tapes, and the two-toned multibeast (pinned, to be continued)
+
+- Aired: 2026-12-16, world days 62320-62321; host Roz; part one
+
+Q took the guest chair to talk about cassette tapes: how the length depends on what a tape is made from, and how a song goes straight from a web link onto the tape with no stop on the computer. The soft static in the sound turned out to come from the encoding, and Q was content to leave it and play tapes at normal speed. The second segment stepped into Gamehendge, the made-up land on the newest tape, which reminds Q of Narnia; before crossing its threshold they would pack a bag. The third asked what a two-toned multibeast looks like. Q pictured a giant shaggy horse like a Saint Bernard with a head at each end and a long-haired rider in rainbow clothes; the story gives it three heads on long necks and brown and white curls.
+
+- Segments: 3 so far (tapes, Gamehendge, the multibeast). The server dropped everyone during the third, and the producer pinned the episode.
+- **Pick up here:** if a multibeast came to live on the farm, what would we feed three heads? Then the fourth segue and the wrap.
+- Pages: [[../trivia/gamehendge|Gamehendge]], [[../items/cassette-tapes|cassette tapes]].

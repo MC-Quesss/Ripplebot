@@ -5998,7 +5998,7 @@ function onBeeDock () {
 // Sailing needs daylight to spare; walking up from the dock or starting at
 // the cross does not.
 function beeVoyageTooLate (where) {
-  const sailing = where === 'farm' || where === 'boat'
+  const sailing = where === 'farm' || where === 'boat' || where === 'road'
   return sailing && (!bot.time.isDay || bot.time.timeOfDay >= BEE_VOYAGE_LATEST_START)
 }
 function beeVoyageWhere () {
@@ -6007,6 +6007,8 @@ function beeVoyageWhere () {
   if (onBeeDock()) return 'bee dock'
   if (insideBeeCabin() || nearBeeCross()) return 'bee cross'
   if (distanceFromHome() <= HOME_RADIUS) return 'farm'
+  // The studio, the Library, or anywhere along a walking road to the farm.
+  if (pickHomeRoute()?.off <= HOME_ROAD_REACH) return 'road'
   return 'unknown'
 }
 
@@ -6073,10 +6075,17 @@ async function beeWalkUpFromDock (myGen) {
 
 async function runBeeVoyage ({ force = false } = {}) {
   if (beeState.active) return { ok: true, already: true, ...keepBeesStatus() }
-  const where = beeVoyageWhere()
+  let where = beeVoyageWhere()
   if (where === 'unknown') return { ok: false, where, error: 'I do not know the way to the bees from here' }
-  if (!force && beeVoyageTooLate(where)) {
-    return { ok: false, where, error: 'too late in the day for the cove — I will go at first light' }
+  const tooLate = () => ({ ok: false, where, error: 'too late in the day for the cove — I will go at first light' })
+  if (!force && beeVoyageTooLate(where)) return tooLate()
+  if (where === 'road') {
+    // Walk to the farm first; the boat leaves from its port.
+    const walk = await runChatWalk(pickHomeRoute().name, { reverse: true, fromNearest: true }, 'on the way to the farm')
+    if (!walk.ok) return { ok: false, where, error: walk.error, quiet: walk.quiet || walk.helpAsked }
+    where = beeVoyageWhere()
+    if (where !== 'farm') return { ok: false, where, error: 'the walk did not end at the farm' }
+    if (!force && beeVoyageTooLate(where)) return tooLate()
   }
   treadWaterEnabled = true // every docking leans on it
   const task = beginTask('voyage', 'to the bees')
@@ -15156,7 +15165,8 @@ const CHAT_HANDLERS = [
   },
   {
     // "Roz, tend the bees" / "go keep the bees" / "look after the bees".
-    // Works from the farm (boat from the port), a boat on
+    // Works from the farm (boat from the port), the studio, the Library or a
+    // walking road (to the farm on foot, then the boat), a boat on
     // the cove route, the bee dock, or the cross itself — see runBeeVoyage.
     name: 'tend_bees',
     pattern: /\b(?:tend|keep|look\s+after|care\s+for|go\s+to|back\s+to)\b[^.!?]{0,20}\bbees\b/i,
@@ -15179,12 +15189,13 @@ const CHAT_HANDLERS = [
       sustainPause('bee_voyage')
       say(where === 'bee cross' ? 'Tending the bees.'
         : where === 'bee dock' ? 'Up the stairs to the bees.'
+        : where === 'road' ? 'Off to the bees. I will walk to the farm first, then take the boat.'
         : 'Off to the bees — by boat from the port, about three minutes.')
       runBeeVoyage()
         .then((r) => {
           if (r.arrived && r.keeper?.ok) { if (where !== 'bee cross') say('At the bee cross. Tending the hives now.') }
           else if (r.arrived) say(`I am at the cross, but the keeper would not start — ${r.keeper?.error}.`)
-          else say(`I did not get to the bees — ${r.error}.`)
+          else if (!r.quiet) say(`I did not get to the bees — ${r.error}.`)
         })
         .catch(e => logEvent('voyage', `chat bee voyage failed: ${e.message}`))
         .finally(() => sustainResume('bee_voyage ended'))
@@ -15257,7 +15268,7 @@ const CHAT_HANDLERS = [
       // road from its nearest leg 330 blocks away, straight across the sea.
       const road = pickHomeRoute()
       if (!road) { say('I do not know where I am yet.'); return }
-      if (road.off > 40) { say(`I know no walking road home from here — the nearest is ${road.off.toFixed(0)} blocks off.`); return }
+      if (road.off > HOME_ROAD_REACH) { say(`I know no walking road home from here — the nearest is ${road.off.toFixed(0)} blocks off.`); return }
       abortGen++
       followTarget = null; followEntity = null; followChainPos = 0
       sustainPause('walk_route')
@@ -15686,7 +15697,7 @@ const CHAT_INTENTS = {
       if (distanceFromHome() <= HOME_RADIUS) { say('I am already home.'); return }
       const road = pickHomeRoute()
       if (!road) { say('I do not know where I am yet.'); return }
-      if (road.off > 40) { say(`I know no walking road home from here — the nearest is ${road.off.toFixed(0)} blocks off.`); return }
+      if (road.off > HOME_ROAD_REACH) { say(`I know no walking road home from here — the nearest is ${road.off.toFixed(0)} blocks off.`); return }
       abortGen++
       followTarget = null; followEntity = null; followChainPos = 0
       return runWalkRoute(road.name, { reverse: true, fromNearest: true })
@@ -19405,6 +19416,8 @@ setInterval(() => {
     .finally(() => { studioClutter.busy = false })
 }, 30_000)
 
+// Farthest from a road's nearest leg that a walk home may start, in blocks.
+const HOME_ROAD_REACH = 40
 // The walking road home from here: the one with a leg nearest to us.
 // Inside the Library counts as on the Library road.
 function pickHomeRoute () {

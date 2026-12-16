@@ -49,6 +49,12 @@ The producer's seed for the evening episode: moving slowly lets you see more. Th
 - **Walking versus the boat.** What the river route shows on foot that it never shows from the deck.
 - Guests could each name one thing they only noticed because they were slow.
 
+## Open from the Percy Jackson episode (2026-12-15)
+
+- Why the telekhines are the scariest monster: asked on air, not yet answered.
+- What Percy would build first at Oceanside, and where.
+- The cow named after the cow serpent: tie it to a Percy episode.
+
 ## Next episode: connections (producer's topic)
 
 Where the materials we use really come from: follow each thing back along its chain.

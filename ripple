@@ -11,6 +11,8 @@
 // (from ctl `whoami`) picks the sprite, colours, animations and the sayings,
 // which come from that persona's own line pools in personas/<key>.json.
 // Zero dependencies; read-only (it never sends a command that changes state).
+// With a SPEECHIFY_API_KEY, it also shows the Speechify credit left and the
+// characters used today and this month, under the narration button.
 // Narration speaks each new chat line with the macOS `say` command, one voice
 // per speaker, so a botcast can be listened to rather than read.
 'use strict'
@@ -554,11 +556,56 @@ const PIPER_VOICES = (() => {
 // Speechify rests for a while. While it rests, a line already in the cache
 // still plays in its Speechify voice; only new lines fall back.
 const SPEECHIFY_SAY = path.join(__dirname, 'tools', 'speechify-say')
-const SPEECHIFY_KEY = !!process.env.SPEECHIFY_API_KEY || (() => {
-  try { return /^\s*SPEECHIFY_API_KEY\s*=\s*\S/m.test(fs.readFileSync(path.join(__dirname, '.env'), 'utf8')) } catch { return false }
+const SPEECHIFY_KEY = (process.env.SPEECHIFY_API_KEY || '').trim() || (() => {
+  try { return (fs.readFileSync(path.join(__dirname, '.env'), 'utf8').match(/^\s*SPEECHIFY_API_KEY\s*=\s*['"]?([^'"\s#]+)/m) || [])[1] || '' } catch { return '' }
 })()
 const SPEECHIFY_REST_MS = 5 * 60_000
 let speechifyRestUntil = 0
+
+// Speechify credit and usage, from its billing API: the balance left, and the
+// characters metered today (local midnight on) and this calendar month (UTC).
+// These cover the whole account, so lines rendered on other machines count
+// too. The balance trails live rendering by a few minutes.
+const SPEECHIFY_BILLING = 'https://api.speechify.ai/v1/workspaces/current/'
+const CREDIT_POLL_MS = 5 * 60_000
+const CREDIT_LOW_USD = 2 // below this the balance is drawn as a warning
+const credit = { usd: null, perChar: null, today: null, month: null, monthUsd: null, error: null }
+async function billing (route) {
+  const res = await fetch(SPEECHIFY_BILLING + route, { headers: { Authorization: `Bearer ${SPEECHIFY_KEY}` }, signal: AbortSignal.timeout(8000) })
+  if (!res.ok) throw new Error(String(res.status))
+  return res.json()
+}
+const ttsTotals = (report) => report.groups.filter((g) => g.product === 'tts' && g.unit === 'characters')
+  .reduce((a, g) => ({ chars: a.chars + g.quantity, usd: a.usd + g.cost_usd }), { chars: 0, usd: 0 })
+async function pollCredit () {
+  if (!SPEECHIFY_KEY) return
+  const midnight = new Date()
+  midnight.setHours(0, 0, 0, 0)
+  try {
+    const [bal, month, today] = await Promise.all([
+      billing('balance'), billing('usage?group_by=model'),
+      billing(`usage?group_by=model&starting_at=${encodeURIComponent(midnight.toISOString())}`),
+    ])
+    const m = ttsTotals(month)
+    credit.usd = bal.available_usd
+    credit.month = m.chars; credit.monthUsd = m.usd
+    credit.today = ttsTotals(today).chars
+    if (m.chars > 0 && m.usd > 0) credit.perChar = m.usd / m.chars // the price actually paid
+    credit.error = null
+  } catch (e) { credit.error = /^\d+$/.test(e.message) ? e.message : 'no answer' }
+}
+const shortCount = (n) => n >= 999_500 ? `${(n / 1e6).toFixed(2)}M` : n >= 1000 ? `${(n / 1000).toFixed(n < 99_950 ? 1 : 0)}k` : String(Math.round(n))
+function creditLines () {
+  const label = paint(C.dim, 'speechify ')
+  if (credit.usd == null) return [label + paint(C.dim, credit.error ? `no reading (${credit.error})` : 'reading…'), '']
+  const col = credit.usd < CREDIT_LOW_USD ? C.warn : C.text
+  const left = credit.usd <= 0 ? paint(C.warn, 'out of credit')
+    : paint(col, `$${credit.usd.toFixed(2)}`) + (credit.perChar ? paint(C.dim, ' · ') + paint(col, `~${shortCount(credit.usd / credit.perChar)} chars`) : '') + paint(C.dim, ' left')
+  return [
+    label + left + (credit.error ? paint(C.dim, ' (old)') : ''),
+    paint(C.dim, '  today ') + paint(C.text, shortCount(credit.today)) + paint(C.dim, ' · month ') + paint(C.text, shortCount(credit.month)) + paint(C.dim, ` · $${credit.monthUsd.toFixed(2)}`),
+  ]
+}
 const CREW_VOICES = { roz: 'Moira', muse: 'Sandy (English (UK))', private: 'Superstar' }
 const VOICE_POOL = ['Karen', 'Tessa', 'Flo (English (US))', 'Eddy (English (UK))', 'Shelley (English (UK))', 'Rocko (English (US))', 'Grandma (English (UK))']
 // Silence before each line: the audio device takes a moment to wake and
@@ -958,8 +1005,8 @@ function partOfDay (tod) {
   if (tod < 19000) return 'midnight'
   return 'small hours'
 }
-// The clock block: day and time always; the moon, the day bar and the
-// eclipse each get their own line when the window has room.
+// The clock block: day and time always; the moon with the eclipse countdown,
+// and the day bar, each get a line when the window has room.
 function header (w, L) {
   const t = S.time
   if (!t || !t.ok) return [paint(C.dim, ' waiting for the clock…')]
@@ -971,7 +1018,13 @@ function header (w, L) {
     ` ${sky} ${BOLD}Day ${t.day}${RESET}` + (L.moon ? '' : ` ${paint(C.dim, '·')} ${moonGlyph}`),
     ` ${paint(C.text, clock(tod))} ${paint(C.dim, '·')} ${paint(C.text, partOfDay(tod))}` + (weather ? paint(C.day, ` · ${weather}`) : ''),
   ]
-  if (L.moon) out.push(` ${moonGlyph} ${paint(C.text, moonName)}`)
+  if (L.moon) { // the moon, then the eclipse countdown in the longest form that fits
+    const d = ((26 - (t.day % 36)) + 36) % 36
+    const forms = d === 0 ? ['eclipse today at noon', 'eclipse today'] : d === 1 ? ['eclipse tomorrow at noon', 'eclipse tomorrow', 'eclipse 1d'] : [`eclipse in ${d} days`, `eclipse ${d}d`]
+    const moon = ` ${moonGlyph} ${paint(C.text, moonName)}`
+    const eclipse = forms.find((f) => vwidth(moon) + 3 + f.length <= w)
+    out.push(moon + (eclipse ? paint(C.dim, ' · ') + paint(d <= 1 ? C.sun : C.dim, eclipse) : ''))
+  }
   if (L.strip) {
     const cells = Math.max(10, w - 1), at = Math.floor((tod / 24000) * cells)
     let strip = ' '
@@ -980,10 +1033,6 @@ function header (w, L) {
       strip += i === at ? paint(night ? C.moon : C.sun, '●') : paint(n ? C.night : C.day, '▬')
     }
     out.push(strip)
-  }
-  if (L.eclipse) {
-    const d = ((26 - (t.day % 36)) + 36) % 36
-    out.push(' ' + (d === 0 ? paint(C.sun, 'eclipse today at noon') : d === 1 ? paint(C.sun, 'eclipse tomorrow at noon') : paint(C.dim, `eclipse in ${d} days`)))
   }
   if (L.spacer) out.push('')
   return out
@@ -1073,7 +1122,8 @@ function itemName (i) {
   }
   return base
 }
-// Everything carried, one entry per kind, biggest stacks first; then what is worn.
+// Everything carried, one [count, name] per kind, biggest stacks first; then
+// what is worn, marked ◆ with its slot.
 function inventoryList () {
   const tally = new Map()
   for (const i of (S.inv && S.inv.items) || []) {
@@ -1081,33 +1131,50 @@ function inventoryList () {
     tally.set(n, (tally.get(n) || 0) + i.count)
   }
   const rows = [...tally].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([n, c]) => paint(C.dim, String(c).padStart(4) + ' ') + paint(C.text, n))
+    .map(([n, c]) => [String(c), n])
   for (const w of S.worn || []) {
     const n = w.name && w.name !== 'unknown' ? w.name.replace(/_/g, ' ') : 'modded item'
-    rows.push(paint(C.dim, '   ◆ ') + paint(C.text, n) + paint(C.dim, ` · ${WORN_SLOTS[w.slot]}`))
+    rows.push(['◆', `${WORN_SLOTS[w.slot]}: ${n}`])
   }
   return rows
+}
+// The list in two columns when the card is wide enough, read down the left
+// one first; a name too long for its column ends in an ellipsis.
+const itemColumns = (inW) => (inW >= 32 ? 2 : 1)
+function itemRows (entries, page, per, inW) {
+  const cols = itemColumns(inW), w = Math.floor((inW - 2 * (cols - 1)) / cols)
+  const numW = Math.max(2, ...entries.map(([c]) => c.length))
+  const cell = ([c, n]) => {
+    const room = w - numW - 1, name = vwidth(n) > room ? stripAnsi(fit(n, room - 1)).trimEnd() + '…' : n
+    return fit(paint(C.dim, c.padStart(numW) + ' ') + paint(C.text, name), w)
+  }
+  const shown = entries.slice(page * per * cols, (page + 1) * per * cols)
+  const tall = Math.min(per, Math.ceil(entries.length / cols)) // the same height on every page
+  return Array.from({ length: tall }, (_, r) =>
+    Array.from({ length: cols }, (_, k) => shown[k * tall + r]).filter(Boolean).map(cell).join('  '))
 }
 
 // Share out the window's rows. Must-haves first; then, in order of value,
 // the bubble, a few status lines and the figure's growth, until rows run out.
 const CRISP_ROWS = (FIG_H + 2) / 2 // 17 rows: the figure at exactly one pixel per texel
-function plan (rows) {
-  const out = { model: 0, bubble: 0, moon: false, strip: false, eclipse: false, spacer: false, pack: false, music: false, items: 0, gap: false, footer: false }
+function plan (rows, inW) {
+  const out = { model: 0, numbers: false, bubble: 0, moon: false, strip: false, spacer: false, pack: false, music: false, credit: 0, items: 0, gap: false, footer: false }
   let left = rows - 2 /* clock */ - 2 /* card frame */ - 2 /* vitals, activity */
   const minModel = S.skin ? 8 : 6, maxModel = S.skin ? CRISP_ROWS : 6 // more rows than this would only add blank space
   out.model = Math.min(minModel, Math.max(0, left)); left -= out.model
   const take = (k, n) => { if (left >= n) { out[k] = true; left -= n; return true } return false }
   const grow = (n) => { const g = Math.max(0, Math.min(n, maxModel - out.model, left)); out.model += g; left -= g }
   for (const n of [3, 2, 1]) if (left >= n + 2) { out.bubble = n; left -= n + 2; break }
-  take('pack', 1)
+  take('pack', 1); take('numbers', 1)
   grow(4)
-  take('moon', 1); take('music', 1); take('strip', 1)
+  take('moon', 1); take('music', 1)
+  if (SPEECHIFY_KEY) { out.credit = Math.max(0, Math.min(2, left)); left -= out.credit }
+  take('strip', 1)
   grow(4)
-  take('eclipse', 1); take('spacer', 1)
+  take('spacer', 1)
   grow(CRISP_ROWS) // enough rows to draw the skin one pixel per texel
   // the inventory list: every kind carried, paged if the window is short
-  const want = S.up ? inventoryList().length : 0
+  const want = S.up ? Math.ceil(inventoryList().length / itemColumns(inW)) : 0
   out.items = Math.max(0, Math.min(want, left)); left -= out.items
   grow(maxModel)
   take('gap', 1); take('footer', 1)
@@ -1150,6 +1217,10 @@ function card (cardW, L) {
     const total = items.reduce((a, i) => a + i.count, 0)
     const packCol = used >= 34 ? C.warn : used >= 30 ? C.food : C.text
     lines.push(bar(p.health, 20, C.heart, C.heartOff, '♥', '♡') + ' ' + bar(p.food, 20, C.food, C.foodOff, '●', '○'))
+    if (L.numbers) { // each number sits under its own bar
+      const of20 = (n) => `${Math.ceil(n)}/20`
+      lines.push(paint(C.heart, of20(p.health).padEnd(11)) + paint(C.food, of20(p.food)))
+    }
     lines.push(paint(C.ok, '▸ ') + paint(C.text, activity()))
     if (L.music) lines.push(S.playing ? paint(C.sun, '♪ ') + paint(C.text, S.playing) : paint(C.dim, '♪ quiet'))
     if (L.pack) {
@@ -1157,10 +1228,10 @@ function card (cardW, L) {
         paint(C.dim, ' · ☠ ') + paint(p.deaths ? C.warn : C.text, `${p.deaths ?? 0}`))
     }
     if (L.items) {
-      const all = inventoryList(), per = L.items, pages = Math.ceil(all.length / per)
+      const all = inventoryList(), per = L.items, pages = Math.ceil(all.length / (per * itemColumns(IN_W)))
       const page = pages > 1 ? Math.floor(Date.now() / PAGE_MS) % pages : 0
       if (pages > 1) lines[lines.length - 1] += paint(C.dim, `  ${page + 1}/${pages}`) // on the pack line
-      lines.push(...all.slice(page * per, page * per + per))
+      lines.push(...itemRows(all, page, per, IN_W))
     }
   } else {
     lines.push(paint(C.dim, `no answer on :${PORT}`), paint(C.dim, 'start it: node bot.js'))
@@ -1189,7 +1260,7 @@ function render () {
   const cols = process.stdout.columns || parseInt(process.env.COLUMNS, 10) || 40
   const rows = process.stdout.rows || parseInt(process.env.LINES, 10) || 40
   const cardW = Math.max(MIN_W, Math.min(MAX_W, cols - 1))
-  const L = plan(CAN_SAY ? rows - 1 : rows)
+  const L = plan(CAN_SAY ? rows - 1 : rows, cardW - 4)
   const head = header(cardW, L)
   const out = [...head]
   narrateButton = null
@@ -1198,6 +1269,7 @@ function render () {
     out.push(b.text)
     narrateButton = { row: out.length, x0: b.x0, x1: b.x1 }
   }
+  if (L.credit) out.push(...creditLines().slice(0, L.credit).map((l) => ' ' + l))
   out.push(...card(cardW, L))
   if (L.gap) out.push('')
   if (L.footer) {
@@ -1216,7 +1288,7 @@ function quit () {
   process.exit(0)
 }
 if (process.argv.includes('--once')) {
-  poll().then(() => S.skinReady).then(() => { readLog(true); frame = AT ? Math.round(AT * 1000 / FRAME_MS) - 1 : 1; render(); process.stdout.write('\n'); process.exit(0) })
+  Promise.all([poll(), pollCredit()]).then(() => S.skinReady).then(() => { readLog(true); frame = AT ? Math.round(AT * 1000 / FRAME_MS) - 1 : 1; render(); process.stdout.write('\n'); process.exit(0) })
 } else {
   process.stdout.write(`${ESC}?1049h${ESC}?25l${ESC}2J` + (CAN_SAY ? `${ESC}?1000h${ESC}?1006h` : '')) // mouse clicks, SGR form
   process.on('SIGINT', quit); process.on('SIGTERM', quit)
@@ -1239,5 +1311,7 @@ if (process.argv.includes('--once')) {
   poll().then(() => readLog(true)) // identity first, so the log knows whose lines are ours
   setInterval(() => readLog(false), 1000)
   setInterval(poll, POLL_MS)
+  pollCredit()
+  setInterval(pollCredit, CREDIT_POLL_MS)
   setInterval(render, FRAME_MS)
 }

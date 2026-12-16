@@ -102,17 +102,13 @@
     ]
   },
   "record_mall": {
-    "timesHeard": 46,
-    "lastHeardDay": 62153,
-    "lastHeardAt": "2026-12-15T13:15:06.331Z",
+    "timesHeard": 47,
+    "lastHeardDay": 62207,
+    "lastHeardAt": "2026-12-15T22:54:52.202Z",
     "notes": [
       "The empty feeling in the song reminds me of the silence after the ocean floor, but the melody fills the space just enough to make the farm feel like a home."
     ],
     "memories": [
-      {
-        "day": 62000,
-        "snap": "daytime; put on by someone else"
-      },
       {
         "day": 62102,
         "snap": "dusk; put on by someone else"
@@ -128,6 +124,10 @@
       {
         "day": 62153,
         "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 62207,
+        "snap": "dusk; put on by someone else"
       }
     ]
   },
@@ -186,58 +186,58 @@
     ]
   },
   "botania_gaia1": {
-    "timesHeard": 360,
-    "lastHeardDay": 62159,
-    "lastHeardAt": "2026-12-15T14:19:27.494Z",
+    "timesHeard": 400,
+    "lastHeardDay": 62293,
+    "lastHeardAt": "2026-12-16T14:07:01.258Z",
     "notes": [],
     "memories": [
       {
-        "day": 62126,
-        "snap": "daytime; during bee_round; put on by someone else"
-      },
-      {
-        "day": 62131,
+        "day": 62280,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 62149,
+        "day": 62287,
+        "snap": "dawn; during bee_round; put on by someone else"
+      },
+      {
+        "day": 62289,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 62157,
+        "day": 62292,
         "snap": "daytime; during bee_round; put on by someone else"
       },
       {
-        "day": 62159,
-        "snap": "dusk; put on by someone else"
+        "day": 62293,
+        "snap": "daytime; during bee_round; put on by someone else"
       }
     ]
   },
   "botania_gaia2": {
-    "timesHeard": 256,
-    "lastHeardDay": 62144,
-    "lastHeardAt": "2026-12-15T11:40:16.630Z",
+    "timesHeard": 283,
+    "lastHeardDay": 62290,
+    "lastHeardAt": "2026-12-16T13:31:40.629Z",
     "notes": [],
     "memories": [
       {
-        "day": 62102,
-        "snap": "daytime; during bee_round; put on by someone else"
-      },
-      {
-        "day": 62119,
+        "day": 62277,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 62136,
-        "snap": "dusk; during bee_round; put on by someone else"
-      },
-      {
-        "day": 62141,
+        "day": 62281,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 62144,
-        "snap": "dusk; put on by someone else"
+        "day": 62283,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 62286,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 62290,
+        "snap": "daytime; put on by someone else"
       }
     ]
   },
