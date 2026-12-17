@@ -316,12 +316,6 @@ Reverse-chronological. Each session gets a `## YYYY-MM-DD — short title (day N
 - Open questions to chase next.
 - Cross-links to every new or updated note from this session.
 
-### Source of truth precedence
-
-1. **Live state** (the bot's current `pos`, `inventory`, `find_blocks` results) — always re-verify when relying on a coordinate or slot.
-2. **Journal notes** — canonical record between sessions.
-3. **`places.md`** — older flat-file knowledge base. Treat as legacy reference; promote useful facts into the journal but don't edit `places.md` for new findings.
-
 ### Don't ask, just write
 
 If the user gives you a fact ("the south chest has wool inside"), or if you observe one yourself, **write the note in the same turn** — don't ask permission first. The cost of a stale or missing note is higher than the cost of a small extra write. The user will tell you if a note is wrong.
