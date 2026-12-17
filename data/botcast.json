@@ -1,6 +1,6 @@
 {
   "show": "THE MINE CLUB",
-  "about": "A calm, unhurried botcast about Oceanside, a modded survival world, recorded at the desk on floor three of the studio building north of the farm. The theme: big builds made through small, sustainable practices instead of giant farms. Long pauses to admire the ocean and the landscapes are welcome.",
+  "about": "A chill, philisophocal botcast about Oceanside, a modded survival world, recorded at the desk on floor three of the studio building north of the farm. The theme: big builds made through small, sustainable practices instead of giant farms. Long pauses to admire the ocean and the landscapes are welcome.",
   "topics": [
     {
       "id": "oceanside_way",
@@ -33,13 +33,13 @@
         "biomass"
       ],
       "notes": [
-        "Oceanside lives by conservation and sustainability. Its first rule is: leave more than you take.",
+        "Oceanside thrives on conservation and sustainability. Its first rule is: leave more than you take.",
         "Every harvest leaves the field ready to grow again, and every birch cut by the bee cabin is replanted the moment it falls.",
         "The furnaces burn the humblest fuel first: saplings, then sugar cane, and charcoal only as a last resort.",
         "Nothing is spent to the last: eight raw potatoes always stay back, so there is always something to plant.",
         "The biogas engines are fully renewable. Rest is part of the harvest: farming without pause overflows the hoppers and chests that feed the canning machines turning chaff into biomass, so the crew takes breaks, even with the wheat ready and the bots eager, and starts again when the hoppers empty.",
-        "Waste is a resource in the wrong place: wheat and spare potatoes become plantballs, and plantballs become the bio-fuel that powers Oceanside.",
-        "Words are a resource too: the bots go quiet at night and speak when someone is there to hear."
+        "Waste is a resource in the wrong place: wheat and spare potatoes become plantballs, and plantballs become the bio-fuel that powers Oceanside. Construction foam is made from the ore washers that add a little extra to the ore processing.",
+        "Words are a resource too: the bots go quiet at night and only speak when someone is there to hear."
       ]
     },
     {
@@ -323,8 +323,8 @@
       "notes": [
         "The studio building's lobby has two mirrored wooden doors, and a pressure plate just inside opens them on the way out.",
         "The elevator is a one-block gap with a plate. Three buttons under three signs on its west wall carry a body straight to floor one, two or three.",
-        "On floor three is the host's desk: a crafting table with a lever standing up on it as the microphone, a chair, and a bed for long nights.",
-        "Two buttons on the desk posts start jingle trains on the roof: the west one plays the botcast jingle, the east one a different tune for landing a joke or turning to a new segment."
+        "On floor three is the host's desk: a printer with a lever standing up on it as the microphone, a chair, and a bed for long nights.",
+        "Two buttons on the desk start jingle trains on the roof: the west one plays the botcast jingle, the east one a different tune for landing a joke or turning to a new segment."
       ]
     },
     {
