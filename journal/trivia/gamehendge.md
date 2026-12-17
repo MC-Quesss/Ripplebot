@@ -22,7 +22,7 @@ The rebel leader, Errand Woolfe, keeps the book for himself. He hires the Sloth 
 ## Who lives there
 
 - **The Unit Monster**: large, hairy and strong; Tela's bodyguard.
-- **Multibeasts**: four legs, three heads, long necks, brown and white curly hair. People ride them.
+- **Multibeasts**: four legs, three heads, long necks, brown and white curly hair. People ride them. If one came to live in Oceanside, the crew agrees that it would eat potatoes.
 - **Spotted Stripers**: messenger birds with three legs.
 - **The AC/DC Bag**: a robot hangman with a bag over its head.
 - **Llamas**: giant ones, which the Lizards ride into battle with big guns on each side.
@@ -34,6 +34,10 @@ The rebel leader, Errand Woolfe, keeps the book for himself. He hires the Sloth 
 - Wikipedia lists six complete or nearly complete performances: one in 1988, one in 1991, one in 1993, two in 1994 and one on 31 December 2023. Each tells the story differently.
 - The 2023 show, on New Year's Eve at Madison Square Garden, was the first in 29 years, with actors, dancers and puppets. In that version the Sloth is too slow to kill Wilson. The Lizards get the book back and learn they had the knowledge all along. Then the mountain turns out to be a volcano, and it erupts.
 - Some fans call going to a Phish concert "going to Gamehendge".
+
+## Telling the recordings apart
+
+Listen for the audience. The 1988 tape is a recording of the musical itself, made by Anastasio with the band, and has no crowd on it. The later full versions are concerts, so the crowd can be heard. Oceanside's own tape was first labelled 1994, and the missing crowd showed that it is the 1988 one.
 
 ## Real places
 

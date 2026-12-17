@@ -13,7 +13,7 @@ A way to add new music without replacing a disc. A resource pack can only change
 
 - **Cassette Tape**: the basic one holds 4 minutes. Recipe: one iron ingot over a row of three, with a Tape Track under the middle. The Tape Track is one iron ingot over three redstone over three iron ingots. Better materials hold more; the configured lengths run from 2 to 128 minutes.
 - **Tape Drive** (`computronics:tape_reader`): seven iron ingots around a redstone dust (centre) and an Iron Note Block (bottom middle). The Iron Note Block is a note block ringed by eight iron ingots ([[note-block]]). It must touch the computer, or be wired to it.
-- **Portable Tape Drive**: a Tape Drive with glass above it, redstone below, and six stone bricks down the sides. Plays to about 8 blocks.
+- **Portable Tape Drive**: a Tape Drive with glass above it, redstone below, and six stone bricks down the sides. Plays to about 8 blocks. Held in the hand: shift and right-click opens it to put a tape in, right-click plays or pauses, and shift and scroll winds forward or back (from the mod's own manual).
 
 For one drive and one basic tape: 23 iron ingots, 4 redstone and 1 note block.
 
@@ -55,3 +55,5 @@ Other `tape` commands: `stop`, `pause`, `rewind`, `speed` (0.25 to 2), `volume` 
 - Tapes are in regular use and play at normal speed. One of them holds [[../trivia/gamehendge|Gamehendge]].
 - A song can stream from a web link straight onto the tape, so the computer's storage limit no longer matters.
 - The quiet hiss comes from the encoding (DFPWM keeps one bit per sample), not from an effect. The crew is happy to leave it in.
+- A tape can hold any sound, not only songs: a place, a voice, a recording that exists nowhere else.
+- Check the year and the source before writing the label. One tape was labelled with the wrong year, and only a careful listen put it right.

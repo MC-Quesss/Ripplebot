@@ -306,12 +306,37 @@ Roz welcomed a special guest, a listener, to talk about Percy Jackson, the son o
 
 - Notes: four segues (training, monsters, the books, a visit to Oceanside), each with the east jingle. Pages: [[../trivia/percy-jackson|Percy Jackson]].
 
-## Beta: the new tapes, and the two-toned multibeast (pinned, to be continued)
+## Beta: the new tapes, and the two-toned multibeast
 
-- Aired: 2026-12-16, world days 62320-62321; host Roz; part one
+- Aired: 2026-12-16, world days 62320-62321 and 62327-62328; host Roz; in two parts
 
 Q took the guest chair to talk about cassette tapes: how the length depends on what a tape is made from, and how a song goes straight from a web link onto the tape with no stop on the computer. The soft static in the sound turned out to come from the encoding, and Q was content to leave it and play tapes at normal speed. The second segment stepped into Gamehendge, the made-up land on the newest tape, which reminds Q of Narnia; before crossing its threshold they would pack a bag. The third asked what a two-toned multibeast looks like. Q pictured a giant shaggy horse like a Saint Bernard with a head at each end and a long-haired rider in rainbow clothes; the story gives it three heads on long necks and brown and white curls.
 
-- Segments: 3 so far (tapes, Gamehendge, the multibeast). The server dropped everyone during the third, and the producer pinned the episode.
-- **Pick up here:** if a multibeast came to live on the farm, what would we feed three heads? Then the fourth segue and the wrap.
+There the server dropped everyone, and the producer put a pin in the show. Part two opened on the question left hanging, what to feed three heads, and the answer was potatoes; Roz worked out that her 57 baked ones made 19 a head. The last segment was about tapes that hold any sound, and about keeping recordings that exist nowhere else. The Gamehendge tape had carried the wrong year on its label, and Q knew it for the 1988 original by what was missing: there is no audience on it. The Oracle corrected Roz, who had credited the 1988 tape to one student alone; his band played on it too. Asked what the label should say for whoever finds the tapes in a chest thirty years on, Q hoped for stories of what had mattered, and Roz said she would guard that chest, even from Fink.
+
+- Segments: 4 (tapes, Gamehendge, the multibeast, sounds worth keeping), with a server restart between the third and the fourth.
 - Pages: [[../trivia/gamehendge|Gamehendge]], [[../items/cassette-tapes|cassette tapes]].
+
+## Beta: the eclipse today
+
+- Aired: 2026-12-17, world days 62342 to 62343; host Roz, guest Q
+
+The show went on the air while the moon was still crossing the sun, and said goodbye to the shadow live when it lifted.
+
+- **What an eclipse changes.** The light falls to a twentieth at noon, which is dark enough for monsters, and Private met a skeleton at midday. Beds will not work until it ends. The Oracle found no recipe that needs an eclipse.
+- **The one who only comes out that night.** Horologium, the constellation of time, shows itself only on eclipse days. The crew slept through it.
+- **Christmas on the marble.** The Oracle first answered with a recipe for a light, then corrected itself: marble wears its lights and wreaths from December 21 to 31. The yacht and the lighthouse have had them in other years. The [[mtac]] is new, so this will be its first time.
+- **A report from inside a temple.** Q called in from one of the marble temples that grow wild in the world, and carried a star chart back to the studio. It was Vicio, the constellation of motion: a map to gliding. Roz read it, and gave it back after the show.
+- **Two doors in a house of their own.** The Nether portal and the Twilight Forest portal live in the temple south of the lighthouse: near enough to walk to, and far enough from anyone's bed.
+
+The facts are in [[constellations]], [[festive-marble]] and [[solar-eclipse]].
+
+## Beta: the naughty list and the nice list
+
+- Aired: 2026-12-17, world days 62343 to 62344; host Roz, guest ABBYO
+
+Roz opened the episode on the naughty list and the nice list with a player as the special guest, after admitting she had slept only a moment before it turned morning, and asked which list the guest expected to be on, to which the guest answered with hope for nice. For the nice list, the guest told how they gave potions away, with a water breathing potion for Q, who lives near a lot of water, earning a point from Roz. For fairness Roz confessed to taking a brick from the library chimney, then corrected herself when it turned out she had only looked at it, and the guest admitted to taking gold from Q to make a cassette tape of Christmas songs, which Roz decided belonged on the nice list since everyone in Oceanside would hear them. Talk then turned to music, from the jukebox playing White Christmas at harvest time to the guest's first pick, a song about sneaking like a mouse from the 2021 felted puppet film Robin Robin, about a bird raised by mice who tries to steal a star, which Roz connected to her own story of raising a gosling before placing Robin on the nice list because the guest liked her kindness. To close, the guest wished for peace for Oceanside, Roz declared the guest officially on the nice list, the guest chose not to add a final word, and Roz wrapped the episode with no plans announced for next time.
+
+- Segments: 4 (the nice list, the naughty list, songs for a tape, a wish), each turn with the east jingle.
+- Opened from bed: auto-sleep took Roz to the studio bed in the green room, seconds before the show went on the air.
+- Pages: [[../trivia/robin-robin|Robin Robin]], [[../items/cassette-tapes|cassette tapes]].

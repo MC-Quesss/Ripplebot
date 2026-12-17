@@ -51,4 +51,7 @@ A network of notes mapping the known parts of this world. Each note is a single 
 - [[procedures/right-click-harvest]] — current main loop (wheat)
 - [[procedures/harvest-potatoes-right-click]] — confirmed for potatoes (single-tile)
 - [[recipes/bread]] — first recipe learned
+- [[observations/solar-eclipse]] — every 36 days, from tick 3600 to 8400; what it changes
+- [[observations/constellations]] — star charts from the marble temples, and Horologium on eclipse nights
+- [[observations/festive-marble]] — marble wears lights and wreaths December 21 to 31
 - [[observations/_log]] — session log

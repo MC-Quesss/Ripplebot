@@ -102,17 +102,13 @@
     ]
   },
   "record_mall": {
-    "timesHeard": 47,
-    "lastHeardDay": 62207,
-    "lastHeardAt": "2026-12-15T22:54:52.202Z",
+    "timesHeard": 48,
+    "lastHeardDay": 62330,
+    "lastHeardAt": "2026-12-17T00:07:25.221Z",
     "notes": [
       "The empty feeling in the song reminds me of the silence after the ocean floor, but the melody fills the space just enough to make the farm feel like a home."
     ],
     "memories": [
-      {
-        "day": 62102,
-        "snap": "dusk; put on by someone else"
-      },
       {
         "day": 62120,
         "snap": "daytime; put on by someone else"
@@ -128,6 +124,10 @@
       {
         "day": 62207,
         "snap": "dusk; put on by someone else"
+      },
+      {
+        "day": 62330,
+        "snap": "daytime; put on by someone else"
       }
     ]
   },
@@ -186,23 +186,11 @@
     ]
   },
   "botania_gaia1": {
-    "timesHeard": 400,
-    "lastHeardDay": 62293,
-    "lastHeardAt": "2026-12-16T14:07:01.258Z",
+    "timesHeard": 403,
+    "lastHeardDay": 62345,
+    "lastHeardAt": "2026-12-17T02:47:44.895Z",
     "notes": [],
     "memories": [
-      {
-        "day": 62280,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 62287,
-        "snap": "dawn; during bee_round; put on by someone else"
-      },
-      {
-        "day": 62289,
-        "snap": "daytime; put on by someone else"
-      },
       {
         "day": 62292,
         "snap": "daytime; during bee_round; put on by someone else"
@@ -210,47 +198,55 @@
       {
         "day": 62293,
         "snap": "daytime; during bee_round; put on by someone else"
+      },
+      {
+        "day": 62339,
+        "snap": "daytime; during studio-idle; put on by someone else"
+      },
+      {
+        "day": 62344,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 62345,
+        "snap": "daytime; put on by someone else"
       }
     ]
   },
   "botania_gaia2": {
-    "timesHeard": 283,
-    "lastHeardDay": 62290,
-    "lastHeardAt": "2026-12-16T13:31:40.629Z",
+    "timesHeard": 288,
+    "lastHeardDay": 62347,
+    "lastHeardAt": "2026-12-17T03:11:12.917Z",
     "notes": [],
     "memories": [
       {
-        "day": 62277,
+        "day": 62334,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 62281,
+        "day": 62335,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 62283,
+        "day": 62337,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 62286,
+        "day": 62341,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 62290,
-        "snap": "daytime; put on by someone else"
+        "day": 62347,
+        "snap": "dusk; put on by someone else"
       }
     ]
   },
   "record_stal": {
-    "timesHeard": 5,
-    "lastHeardDay": 62030,
-    "lastHeardAt": "2026-12-14T11:19:40.405Z",
+    "timesHeard": 6,
+    "lastHeardDay": 62332,
+    "lastHeardAt": "2026-12-17T00:27:41.011Z",
     "notes": [],
     "memories": [
-      {
-        "day": 61591,
-        "snap": "daytime; put on by someone else"
-      },
       {
         "day": 61592,
         "snap": "daytime; during bee_round; put on by someone else"
@@ -266,6 +262,10 @@
       {
         "day": 62030,
         "snap": "dusk; during bee_round; put on by someone else"
+      },
+      {
+        "day": 62332,
+        "snap": "daytime; put on by someone else"
       }
     ]
   }

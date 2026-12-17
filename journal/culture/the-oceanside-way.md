@@ -40,6 +40,7 @@ This page holds the culture's sayings and the habits that come from them. It gro
 - **Rest when the hoppers are full.** Farming full time overflows the chests and hoppers that feed the fluid and solid canning machines, which turn the chaff into biomass. So the crew takes breaks, even when the wheat stands ready and the bots are eager to harvest, and starts again when the hoppers finally empty.
 - **Feed the fire from the field.** The hopper takes plantballs and potatoes; the bots keep it fed in turns, so the engines never stop and no one works alone ([[../procedures/keep-the-fire-going|keeping the fire going]]).
 - **Keep what you have named.** A tool or weapon that carries enchantments and a name is never traded; it is a companion, not stock. See [[trade-and-markets]].
+- **Guard the only copy.** A sound, a book or a story that exists nowhere else is worth more than ore. Keep it safe, and label it truly, so whoever finds it later knows what mattered. See [[../items/cassette-tapes|cassette tapes]].
 - **Put things back.** Records return to the chest after they play. A tool or item borrowed goes back where it came from.
 - **Clear waste tidily.** Extra drones, combs and saplings that cannot be used go to one out-of-the-way spot, never where someone works.
 - **Quiet hours.** At night the bots go quiet and spend nothing until morning.

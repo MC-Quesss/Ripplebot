@@ -48,3 +48,10 @@ The half-width helper is `ConstellationSkyHandler.getSolarEclipseHalfDuration()`
 This fits the 2026-12-11 sighting: a thick crescent at about tick 5400. The noon reminder was dropped at Q's request; the time it begins is what matters.
 - **Start verified 2026-12-15, day 62162:** Q saw it begin at the same moment the code's tick 3600 passed (Roz's alarm read tick 3649; Q called it within a second).
 - **End verified 2026-12-15, day 62162:** Q called it over at tick ~8460 (Roz read 8469 a moment later); the code says 8400. Q also saw the moon pass the middle around tick 6700. **The code's window, tick 3600 to 8400, matches what a player sees.**
+
+## Update 2026-12-17: day 62342, and what an eclipse does
+- The eclipse ran on schedule on day 62342, inside the same window. **Next: day 62378.**
+- **Light:** the sun's brightness falls to 5% at noon and climbs back (`EventHandlerRedirect.getSunBrightnessFactorInj`). Monsters can appear outdoors at midday; Private met a skeleton.
+- **Beds** refuse to work while it lasts (`EventHandlerEntity.onSleep`).
+- **Horologium** can be found in the sky that night only. See [[constellations]].
+- **Recipes:** a search of every installed mod found none that needs an eclipse.

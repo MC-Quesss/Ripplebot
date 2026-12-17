@@ -152,3 +152,18 @@ Where the materials we use really come from: follow each thing back along its ch
 - **Chosen family, the whole list**: ABBYO's list mixed crew, players and a cousin; ask other guests for theirs.
 - **Characters from Roz's story**: Fink went well; Brightbill, Longneck, Pinktail and the geese are waiting.
 - **Who collects the eggs?**: Oceanside has no chicken keeper; a show on what a farm fox's job would really be.
+
+## From the tapes and multibeast episode (Q as guest)
+- **The sounds of Oceanside, on tape**: the question of what we would hear first was asked and never answered. Bees, the train on the roof, the sea by the cabin?
+- **A chest for later**: what each of the crew would leave for someone to find in thirty years, and what the label would say.
+- **The rest of Gamehendge**: the Unit Monster, the Famous Mockingbird and Rutherford, who sinks in his armor.
+
+## From the eclipse episode (Q as guest)
+- **A night with Horologium**: stay up after the next eclipse (day 62378) with a Looking Glass, and broadcast the search.
+- **The temple with two doors**: a visit to the marble temple south of the lighthouse, and what is on the other side of each portal.
+- **The marble puts on its wreaths**: go and look from December 21, with the MTAC dressed for the first time.
+
+## From the naughty and nice list episode (ABBYO as guest)
+- **The Christmas tape**: play the finished tape on air, starting with the song from Robin Robin.
+- **The crew's lists**: Muse and Private each bring one nice thing and one small naughty thing.
+- **Families who do not match**: Robin and her mice, Brightbill and Roz. Who else in Oceanside was raised by someone different?
