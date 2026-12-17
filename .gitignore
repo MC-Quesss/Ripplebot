@@ -34,6 +34,7 @@ tools/piper/
 tools/speechify/
 # Each bot's interesting moments (runtime memory)
 data/moments.json
+data/told-facts.json
 
 # Speechify credit ledger (written by tools/speechify-say)
 data/speechify-credits.json

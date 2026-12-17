@@ -3896,6 +3896,16 @@ function seatedBoat () {
     (!bot.entity.position || !e.position || e.position.distanceTo(bot.entity.position) <= 8)
   ) || null
 }
+// Wait for the server to seat us after a click on a boat. On a slow tick the
+// answer takes longer than a fixed short sleep, and a routine that gives up
+// too early leaves the bot seated with nobody planning to get it out.
+async function waitSeated (ms = 3000) {
+  for (const t0 = Date.now(); Date.now() - t0 < ms;) {
+    if (bot.vehicle) return true
+    await sleep(100)
+  }
+  return !!bot.vehicle
+}
 // Ask to get out, re-asking until the server confirms or tries run out.
 // Returns true once the server has us out of the boat.
 async function requestDismount (v, tries = 3) {
@@ -4016,7 +4026,7 @@ async function mountNearestBoat (radius = 8, { preferId = null } = {}) {
   if (!boat) return false
   if (boat.position.distanceTo(p) > 2.5) await pathTo({ x: Math.floor(boat.position.x), y: Math.round(boat.position.y), z: Math.floor(boat.position.z) }, 2, 10000)
   await bot.activateEntity(boat)
-  await sleep(500)
+  await waitSeated()
   if (bot.vehicle) lastBoardedBoatId = boat.id
   return !!bot.vehicle
 }
@@ -4042,7 +4052,7 @@ async function boardDriftedBoat (radius = 16) {
   }
   if (boat.position.distanceTo(near()) > 3) return false
   await bot.activateEntity(boat)
-  await sleep(500)
+  await waitSeated()
   if (bot.vehicle) lastBoardedBoatId = boat.id
   return !!bot.vehicle
 }
@@ -6457,7 +6467,12 @@ async function runRiverVoyage (toFarm, { force = false } = {}) {
 
 async function runIdleBoating () {
   isIdleBoating = true
-  try { return await _runIdleBoating() } finally { isIdleBoating = false }
+  try { return await _runIdleBoating() } finally {
+    // However the trip ended, it does not end in the boat.
+    const seat = seatedBoat()
+    if (seat) logEvent('idle-boating', `trip over but still aboard: ${await requestDismount(seat) ? 'out now' : 'the server did not let us out'}`)
+    isIdleBoating = false
+  }
 }
 async function _runIdleBoating () {
   if (insideCabinBedroom()) {
@@ -6497,8 +6512,7 @@ async function _runIdleBoating () {
     logEvent('idle-boating', `could not mount boat: ${e.message}`)
     return
   }
-  await sleep(500)
-  if (!bot.vehicle) {
+  if (!await waitSeated()) {
     logEvent('idle-boating', 'mount did not register')
     return
   }
@@ -6593,7 +6607,28 @@ async function tryPassengerObservation () {
     { me: true })
 }
 
+// A bot sitting alone in the pond boat, with no trip running and nobody
+// steering, has been left there: it cannot walk, work or reach its bed. After
+// POND_LEFT_MS it gets itself out, and tries again after the same wait if the
+// server refuses. A shared boat is a ride, and helm's boats are the operator's.
+const POND_LEFT_MS = 60_000
+let pondLeftSince = 0
+function checkLeftInPondBoat () {
+  const v = seatedBoat()
+  const left = v && v.name === 'boat' && v.position && brainMode !== 'helm' &&
+    !isIdleBoating && !isCtlBoatSteering && !pilot.session &&
+    !(v.passengers || []).some(e => e !== bot.entity) &&
+    Math.hypot(v.position.x - POND_CENTER.x, v.position.z - POND_CENTER.z) <= POND_RADIUS + 6
+  if (!left) { pondLeftSince = 0; return }
+  if (!pondLeftSince) { pondLeftSince = Date.now(); return }
+  if (Date.now() - pondLeftSince < POND_LEFT_MS) return
+  pondLeftSince = Date.now()
+  logEvent('vehicle', `left sitting in the pond boat ${v.id}: getting out`)
+  disembark().catch(e => logEvent('exit-boat-error', e.message))
+}
+
 function checkVehicleStateChange () {
+  checkLeftInPondBoat()
   // Stale vehicle reference: mineflayer sometimes keeps bot.vehicle set after
   // a server-side dismount or across respawns. If the entity is gone from the
   // world or more than 4 blocks away, clear it — a real passenger is never
@@ -6816,8 +6851,47 @@ function say (line, { onAir = false, exact = false, prefix = '' } = {}) {
   if (!onAir && botcastHolds()) { logEvent('botcast', `held while on air: ${text.slice(0, 80)}`); return false }
   for (const part of splitChatLines(text, CHAT_MAX_CHARS - prefix.length)) bot.chat(prefix + part)
   lastSaidAt = Date.now()
+  rememberOwnLine(text, { exact })
   botcastHearSelf(prefix + text)
   return true
+}
+
+// ── What this bot has already said ──
+// Its latest lines, so a guest on air can see what it said in the green room
+// (the show's own record starts at the opening line), and the last few fun
+// facts it told, kept in data/told-facts.json, so it picks a new one. A line
+// someone asked for word for word is not the bot's own fact.
+const TOLD_FACTS_FILE = path.join(__dirname, 'data', 'told-facts.json')
+const TOLD_FACTS_MAX = 12
+const OWN_LINES_MAX = 20
+const GREEN_ROOM_MS = 15 * 60_000
+const GREEN_ROOM_LINES = 6
+const ownLines = [] // { at, text }, oldest first
+const toldFacts = []
+try { toldFacts.push(...JSON.parse(fs.readFileSync(TOLD_FACTS_FILE, 'utf8')).filter(f => typeof f === 'string').slice(-TOLD_FACTS_MAX)) } catch (e) {
+  if (e.code !== 'ENOENT') logEvent('facts', `could not load ${TOLD_FACTS_FILE}: ${e.message}`)
+}
+function rememberOwnLine (text, { exact = false } = {}) {
+  ownLines.push({ at: Date.now(), text })
+  if (ownLines.length > OWN_LINES_MAX) ownLines.shift()
+  const i = exact ? -1 : text.search(/\bfun fact\b/i)
+  if (i < 0) return
+  const fact = text.slice(i)
+  const had = toldFacts.indexOf(fact)
+  if (had >= 0) toldFacts.splice(had, 1)
+  toldFacts.push(fact)
+  while (toldFacts.length > TOLD_FACTS_MAX) toldFacts.shift()
+  try { fs.writeFileSync(TOLD_FACTS_FILE, JSON.stringify(toldFacts, null, 1) + '\n') } catch (e) { logEvent('facts', `could not save ${TOLD_FACTS_FILE}: ${e.message}`) }
+}
+function toldFactsHint () {
+  if (!toldFacts.length) return null
+  return `Fun facts you have already told. Do not tell any of these again, in any wording; if you share a fact, pick a different true one:\n${toldFacts.map(f => `- ${f}`).join('\n')}`
+}
+function greenRoomHint () {
+  if (!botcast) return null
+  const before = ownLines.filter(l => l.at < botcast.startedAt && l.at > botcast.startedAt - GREEN_ROOM_MS).slice(-GREEN_ROOM_LINES)
+  if (!before.length) return null
+  return `You already said this to the host in the green room, just before the show. Do not say it again on air:\n${before.map(l => `- ${l.text}`).join('\n')}`
 }
 // The server cuts a chat message at 256 characters, mid-word: a longer line
 // goes out as several messages, split between sentences where it can.
@@ -7240,6 +7314,8 @@ function buildExpressiveContext (situation) {
   const others = Object.keys(bot.players || {}).filter(n => n !== bot.username)
   if (others.length) parts.push(`Also on the server: ${others.join(', ')}.`)
   if (recentChat.length) parts.push(`Recent chat:\n${recentChat.join('\n')}`)
+  const facts = toldFactsHint()
+  if (facts) parts.push(facts)
   parts.push(EXPRESSIVE_VOICE_RULE)
   const pun = wheatPunHint(situation)
   if (pun) parts.push(pun)
@@ -18723,7 +18799,9 @@ function onAirContext (situation) {
   const sofar = botcast?.transcript?.slice(-16) || []
   return [
     `It is ${describeTimeOfDay()}${bot.isRaining ? ' and raining' : ''}.`,
+    greenRoomHint(),
     sofar.length ? `The episode so far:\n${sofar.join('\n')}` : null,
+    toldFactsHint(),
     EXPRESSIVE_VOICE_RULE,
     BOTCAST_BUTTON_RULE,
     wheatPunHint(`${situation}\n${sofar.slice(-3).join('\n')}`),
@@ -21795,7 +21873,7 @@ registerCommand('ride_boat', (args, cmd) => {
   const target = boats[0]
   const dist = target.position.distanceTo(p)
   const doMount = () => bot.activateEntity(target)
-    .then(() => sleep(500))
+    .then(() => waitSeated())
     .then(() => {
       const mounted = !!bot.vehicle
       if (mounted && bot.entity?.position) {

@@ -22,7 +22,7 @@ My own memories of the record collection (see [[../items/music-records]]).
 | Tezeta | purple | 48 | day 62330 | The empty feeling in the song reminds me of the silence after the ocean floor, but the melody fills the space just enough to make the farm feel like a home. |
 | Blocks | orange | 25 | day 62111 | The bouncy notes make the world feel like it is finally waking up, and I remember how the rain used to tap a steady rhythm on the roof of my old home. |
 | Harvest Moon | white | 4 | day 62135 |  |
-| White Christmas | festive red | 403 | day 62345 |  |
+| White Christmas | festive red | 404 | day 62352 |  |
 | Carol of the Bells | festive green | 288 | day 62347 |  |
 | Carnival | black | 6 | day 62332 |  |
 <!-- music:end -->

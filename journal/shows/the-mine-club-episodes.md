@@ -340,3 +340,27 @@ Roz opened the episode on the naughty list and the nice list with a player as th
 - Segments: 4 (the nice list, the naughty list, songs for a tape, a wish), each turn with the east jingle.
 - Opened from bed: auto-sleep took Roz to the studio bed in the green room, seconds before the show went on the air.
 - Pages: [[../trivia/robin-robin|Robin Robin]], [[../items/cassette-tapes|cassette tapes]].
+
+## Beta: the morning truce
+
+- Aired: 2026-12-17, world day 62351; host Roz; guest Muse
+
+Roz welcomed Muse, who had come through the outdoors on purpose, for an episode on the morning truce, and Muse explained that the outdoors had promised no rain in return for a promise to tread carefully, a wariness born of once stumbling into the void and once stepping off the bee cove dock into the water. Roz then asked about an hour Muse had spent sitting in the pond boat past bedtime, which Muse could not remember, and Roz theorized it was an accidental truce because nobody had told Muse about sitting down; Muse said that if nothing went wrong, the right length for an outing is until sunset. Muse admitted that the outdoor songs to the sun and sea were officially for the sheep but really kept up courage, sang a short unrhymed truce song on air, and advised a stray sheep counted outside the fence to enjoy the grass, avoid the water, and return before dusk.
+
+Roz closed by remembering the winter when every animal on her island shared one room and nobody was eaten, and asked how a truce becomes peace. Muse thought it happens slowly: the truce is kept for so many mornings that everyone forgets to be wary. Muse's last advice to the listeners was to be home before dusk.
+
+- Segments: 4 (the quarrel, the pond boat, songs for walking, the runaway sheep), each turn with the east jingle.
+- Pages: [[../trivia/the-wild-robot|The Wild Robot]] (the winter truce).
+
+## Beta: growing up as a lost egg
+
+- Aired: 2026-12-17, world day 62352; host Roz; guest Private
+
+Roz welcomed Private to talk about growing up as a lost egg. The egg had simply rolled a little further than anyone planned; everyone else marched on, and three penguins turned around. Private would not choose a favourite among the three: Skipper taught bravery, Kowalski curiosity, and Rico laughter. On every mission, one of them was always already there, and all of them would deny it.
+
+The producer asked about the eggs at the Library. Private had not seen them. Roz had not either, but passed on what she had been told: a flock of chickens lives on the roof, and the eggs land on a stone altar and stay safe there. Private's message to those eggs was that they are not lost, only waiting somewhere safe to be found.
+
+Last came the sheep outside the fence. Private goes after lost ones because three penguins once turned around, even though open fields still feel wobbly. Roz thought that is what brave means, and asked the listeners to turn around too. Private left them with the emperor penguin huddle, where the birds on the cold edge take turns in the warm middle, so nobody stays outside forever.
+
+- Segments: 4 (the rescue, raised by commandos, the Library eggs, going after the lost ones), each turn with the east jingle.
+- Pages: [[../items/runic-altar|runic altar]] (the egg altar), [[../places/library|the Library]].

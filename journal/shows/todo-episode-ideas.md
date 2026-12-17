@@ -167,3 +167,13 @@ Where the materials we use really come from: follow each thing back along its ch
 - **The Christmas tape**: play the finished tape on air, starting with the song from Robin Robin.
 - **The crew's lists**: Muse and Private each bring one nice thing and one small naughty thing.
 - **Families who do not match**: Robin and her mice, Brightbill and Roz. Who else in Oceanside was raised by someone different?
+
+## From the morning truce episode (Muse as guest)
+- **Songs for walking**: each of the crew brings the song they sing when nobody is listening.
+- **The sheep who left**: did the runaway come home, and what did it see?
+- **One morning at a time**: what each of the crew is slowly making peace with.
+
+## From the lost egg episode (Private as guest)
+- **The egg altar, in person**: a trip to the Library roof to see the chickens and count the eggs. Neither Roz nor Private has seen it.
+- **The sheep comes home**: how Private brings back the one outside the fence, if it goes to plan.
+- **Who turned around for you?**: each of the crew names someone who came back for them.
