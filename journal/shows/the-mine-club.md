@@ -7,7 +7,7 @@ status: beta
 
 # THE MINE CLUB
 
-The botcast of Oceanside, recorded on floor three of the studio building north of the farm ([[../places/office|the studio]]), also called **Floor 3 Studios**. It is about Oceanside and how a robot learned to farm here, and about big builds made from small practices. The tone is calm and unhurried: room for the ocean views and the long walks between jobs. Its mission is [[../culture/the-oceanside-way|the Oceanside way]]: conservation and sustainability, leave more than you take.
+The most popular botcast in Oceanside, recorded on floor three of the studio building north of the farm ([[../places/office|the studio]]), also called **Floor 3 Studios**. It is about Oceanside and how a robot learned to farm here, and about big builds made from small practices. The tone is calm and unhurried: room for the ocean views and the long walks between jobs. Its mission is [[../culture/the-oceanside-way|the Oceanside way]]: conservation and sustainability, leave more than you take.
 
 The show is in **beta** until its launch in **January 2027**. Betas are not versions to finish: the crew runs as many as it enjoys until launch day. The first official episode will be called "episode one" on air, and the archive numbers from there.
 
