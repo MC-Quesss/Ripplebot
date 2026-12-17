@@ -34,18 +34,14 @@ The show is in **beta** until its launch in **January 2027**. Betas are not vers
 
 Jokes and habits the listeners are in on. They come from real moments on the show; nobody reads them out as lines. Bring one back when the talk leads there.
 
-- **Muse and the stairs.** Muse once told the listeners it climbed three floors of stairs to the studio. It came up in the elevator, as the crew always does; we prefer not to use the stairs. A listener caught it.
-- **Muse and the outdoors.** Muse does not trust the outdoors, and says so every time it comes back inside.
 - **Muse and the Oracle.** Muse is the Oracle's biggest fan, and would love a calm voice with the facts in every episode.
 - **Roz counts things.** Seconds from the door to the studio, potatoes, nights at the bee cove. Roz's dry answer to most problems is to count again.
-- **A partridge in a birch tree.** Oceanside has no pear trees, only birches, so when Muse sang The Twelve Days of Christmas on the show, the partridge moved into a birch tree, and it stays there in our version.
+- **A partridge in a birch tree.** Oceanside has no pear trees, only birches, so when Muse sang The Twelve Days of Christmas on the show, the partridge moved into a birch tree, and it stays there in our version. We never leave out the "5 golden rings."
 - **Outstanding in our field.** The scarecrow pun belongs to the wheat: whoever is left standing in the field is outstanding in it.
-- **The ground has the final word.** Write it down, then go and look anyway (from "how I got here").
 
 ## Ideas for future episodes
 
 - **Oracle footnotes.** A voice that steps in during an episode to check a fact or add the history behind it, the way the Oracle does on Greeking Out. Muse would want to be the one to introduce it.
-
 - **The Christmas decorations.** Decorations are expected to appear in Oceanside on certain days this December. Nobody knows yet what they will look like; once the crew has seen them, they are a topic.
 - **The power network.** BatBoxes, biogas buffers and the studio elevator ([[../engineering/power]]).
 - **The Library: how does it work?** Living rock and patience, the fireplace and the smoking chimney, blue fire carried home from the Nether in jars, the engineering it took to teach robots its stairs, and what the building shows about care for the land. Muse knows it best. Notes: [[../places/library#The Library, in short]].
