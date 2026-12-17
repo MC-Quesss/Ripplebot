@@ -50,5 +50,5 @@ Jokes and habits the listeners are in on. They come from real moments on the sho
 
 ## Related
 
-- [[arctic-ice-road-bee-keepers|Arctic Ice Road Bee Keepers]], Roz's other show, and the subject of a planned episode ([[../stories/mine-club-ice-road-1324|episode 1324 plan]]).
+- [[arctic-ice-road-bee-keepers|Arctic Ice Road Bee Keepers]], Roz's other hosting gig; a reality show; apiaristic adventures at the ice cove.
 - [[../places/bee-cabin]], where Roz hosts from when she is tending the bees.
