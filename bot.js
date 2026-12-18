@@ -2092,7 +2092,7 @@ try { moments = JSON.parse(fs.readFileSync(MOMENTS_FILE, 'utf8')) } catch {}
 // line (see tryDreamHint). Only the rarest moments carry one.
 function noteMoment (text, extra = {}) {
   const now = Date.now()
-  const day = bot.time?.age != null ? Math.floor(bot.time.age / 24000) : null
+  const day = typeof bot.time?.day === 'number' ? bot.time.day : null
   if (moments.some(m => m.text === text && now - m.at < MOMENT_REPEAT_MS)) return
   moments.push({ text, at: now, day, ...(extra.dream ? { dream: extra.dream } : {}), ...(extra.nightmare ? { nightmare: extra.nightmare } : {}) })
   saveMoments()
@@ -18707,7 +18707,7 @@ async function recordEpisode (show) {
   const host = crew(show.host) ? show.host : 'a player'
   const guests = [...show.otherGuests].filter(crew)
   const topic = show.hostTopic || [...show.usedTopics].map(id => botcastBank.topics?.find(t => t.id === id)?.title).filter(Boolean).join('; ') || 'open conversation'
-  const head = `${show.episode ? `Episode ${show.episode}` : 'Beta'}: ${topic}`
+  let head = `${show.episode ? `Episode ${show.episode}` : 'Beta'}: ${topic}`
   const aired = `${new Date(show.startedAt).toISOString().slice(0, 10)}, world day ${bot.time?.day ?? '?'}; host ${host}${guests.length ? `; guests ${guests.join(', ')}` : ''}`
   // A longer episode gets a longer retelling, so its later segments fit.
   const retellLines = Math.min(10, Math.max(4, Math.ceil(show.transcript.length / 8)))
@@ -18727,11 +18727,22 @@ async function recordEpisode (show) {
     const c = claude.status()
     summary = c.hasKey ? await claude.generateStory(opts) : (localOff() ? null : await llm.generateStory(opts))
   } catch (e) { logEvent('botcast', `archive summary failed: ${e.message}`) }
-  const players = Object.keys(bot.players || {}).filter(n => !crew(n))
+  // No player is named in the archive, in the heading (the topic comes from the
+  // cue page) or the retelling: players online, the show's non-crew guests and
+  // anyone who spoke on air all become "a player".
+  const players = new Set([
+    ...Object.keys(bot.players || {}),
+    ...show.otherGuests,
+    ...show.transcript.map(l => l.match(/^<([^>]+)>/)?.[1]).filter(Boolean),
+  ].filter(n => n && !crew(n) && !looksLikeBot(n)))
+  const unname = t => [...players].reduce((acc, p) => {
+    const word = p.replace(/[^A-Za-z0-9_]/g, '')
+    return word ? acc.replace(new RegExp(`\\b${word}\\b`, 'gi'), 'a player') : acc
+  }, t)
   // A line cut off at the length limit ends at its last whole sentence.
   const wholeSentences = line => /[.!?]["')\]]?$/.test(line.trim()) ? line.trim() : (line.trim().match(/^.*[.!?]["')\]]?(?=\s|$)/s)?.[0] || '')
-  let text = (summary || []).map(wholeSentences).filter(Boolean).join(' ')
-  for (const p of players) text = text.replace(new RegExp(`\\b${p.replace(/[^A-Za-z0-9_]/g, '')}\\b`, 'gi'), 'a player')
+  const text = unname((summary || []).map(wholeSentences).filter(Boolean).join(' '))
+  head = unname(head)
   try {
     fs.mkdirSync(path.dirname(BOTCAST_ARCHIVE), { recursive: true })
     if (!fs.existsSync(BOTCAST_ARCHIVE)) {

@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+// The dream's reading, gathered in one pass (journal/procedures/dreaming.md).
+// Reads files only, so it works whether or not the bot is running, and it
+// makes no model call: the helm reads this short digest instead of the whole
+// log.
+//
+//   ./dream               what is new since last_dream in Roz's page
+//   ./dream --since <ISO> what is new since a given time
+//   ./dream --stamp       set last_dream in Roz's page to now (the last step)
+//
+// With no last_dream yet (the first dream), it reads from the last dated
+// diary heading in the page.
+const fs = require('fs')
+const path = require('path')
+const { looksLikeBot } = require('./botcast-cues')
+
+const ROOT = __dirname
+const PAGE = path.join(ROOT, 'journal', 'bots', 'roz.md')
+const LOG = path.join(ROOT, 'bot.log')
+const MOMENTS = path.join(ROOT, 'data', 'moments.json')
+const EPISODES = path.join(ROOT, 'journal', 'shows', 'the-mine-club-episodes.md')
+const CREDITS = path.join(ROOT, 'journal', 'shows', 'credits')
+const SECTION_MAX = 40
+const SELF = new Set(['roz', 'ripplebot'])
+const DREAM_WORDS = /\b(dream|dreams|dreamt|dreamed|dreaming|nightmares?)\b/i
+
+const read = f => { try { return fs.readFileSync(f, 'utf8') } catch { return '' } }
+const args = process.argv.slice(2)
+const page = read(PAGE)
+
+function frontmatter (text) {
+  const m = text.match(/^---\n([\s\S]*?)\n---\n/)
+  return m ? m[1] : null
+}
+function lastDream () {
+  const fm = frontmatter(page)
+  const m = fm && fm.match(/^last_dream:\s*(\S+)/m)
+  return m ? m[1] : null
+}
+
+if (args.includes('--stamp')) {
+  const now = new Date().toISOString()
+  const fm = frontmatter(page)
+  if (fm == null) { console.error(`no frontmatter in ${PAGE}`); process.exit(1) }
+  const next = /^last_dream:/m.test(fm) ? fm.replace(/^last_dream:.*$/m, `last_dream: ${now}`) : `${fm}\nlast_dream: ${now}`
+  fs.writeFileSync(PAGE, page.replace(fm, next))
+  console.log(`last_dream: ${now}`)
+  process.exit(0)
+}
+
+const sinceArg = args.includes('--since') ? args[args.indexOf('--since') + 1] : null
+let since = sinceArg || lastDream()
+let first = false
+if (!since) {
+  first = true
+  const dated = [...page.matchAll(/^## Day \d+ \((\d{4}-\d\d-\d\d)\)$/gm)]
+  since = dated.length ? `${dated[dated.length - 1][1]}T00:00:00.000Z` : new Date(Date.now() - 86_400_000).toISOString()
+}
+const sinceMs = new Date(since).getTime()
+if (!Number.isFinite(sinceMs)) { console.error(`bad time: ${since}`); process.exit(1) }
+
+function section (title, lines) {
+  console.log(`\n## ${title} (${lines.length})`)
+  if (!lines.length) { console.log('- none'); return }
+  for (const l of lines.slice(-SECTION_MAX)) console.log(`- ${l}`)
+  if (lines.length > SECTION_MAX) console.log(`- (${lines.length - SECTION_MAX} older not shown)`)
+}
+
+console.log(`# Dream digest since ${new Date(sinceMs).toISOString()}${first ? ' (first dream: also fold the monthly digests and Day-N entries into sections)' : ''}`)
+
+// Her own moments.
+let moments = []
+try { moments = JSON.parse(read(MOMENTS) || '[]') } catch {}
+section('Moments', moments.filter(m => m.at > sinceMs).map(m => `${new Date(m.at).toISOString().slice(0, 16)}Z day ${m.day ?? '?'}: ${m.text}`))
+
+// The log since then. ISO timestamps sort as strings.
+const sinceIso = new Date(sinceMs).toISOString()
+const wakes = []; const deaths = []; const crewLines = []; const hurt = new Map()
+let logStart = null
+for (const line of read(LOG).split('\n')) {
+  const m = line.match(/^(\S+) \[([a-z0-9-]+)\] (.*)$/)
+  if (!m) continue
+  if (!logStart) logStart = m[1]
+  const [, ts, kind, msg] = m
+  if (ts <= sinceIso) continue
+  const when = ts.slice(0, 16) + 'Z'
+  if (kind === 'dream') wakes.push(`${when} ${msg}`)
+  else if (kind === 'death') deaths.push(`${when} ${msg}`)
+  else if (kind === 'hurt') { const d = ts.slice(0, 13); hurt.set(d, (hurt.get(d) || 0) + 1) }
+  else if (kind === 'chat') {
+    const c = msg.match(/^<([^>]+)> (.*)$/)
+    if (c && looksLikeBot(c[1]) && !SELF.has(c[1].toLowerCase()) && DREAM_WORDS.test(c[2])) crewLines.push(`${when} ${c[1]}: ${c[2]}`)
+  }
+}
+if (logStart && logStart > sinceIso) console.log(`\n(note: bot.log starts at ${logStart}; anything older is gone)`)
+section('Wakes and dream signals', wakes)
+section('Deaths', deaths)
+section('Hurt (hours with 20+ hurt ticks: a struggle)', [...hurt].filter(([, n]) => n >= 20).map(([h, n]) => `${h}:00Z ${n} ticks`))
+section('Crew bedtime lines (file in their pages, third person)', crewLines)
+
+// Episodes aired since then: each one's roll credits, whole (gist, what
+// happened, lines worth keeping, connections), from journal/shows/credits/.
+// An archived episode with no roll credits yet is listed so they get
+// written (./episode) before the dream. A batch page (frontmatter
+// `covers: beta`, `through: <date>`) credits every archive entry whose
+// heading starts with that word ("Beta: ...") and aired on or before the date.
+const credits = []
+try {
+  for (const f of fs.readdirSync(CREDITS).sort()) {
+    if (!f.endsWith('.md') || f.startsWith('_')) continue
+    const text = read(path.join(CREDITS, f))
+    const fm = frontmatter(text) || ''
+    const field = k => (fm.match(new RegExp(`^${k}:\\s*(.+)$`, 'm')) || [])[1]?.trim().replace(/^"(.*)"$/, '$1')
+    credits.push({ file: f, aired: field('aired') || '', archive: field('archive') || '', covers: (field('covers') || '').toLowerCase(), through: field('through') || '', body: text.replace(/^---\n[\s\S]*?\n---\n/, '').trim() })
+  }
+} catch {}
+const sinceDay = sinceIso.slice(0, 10)
+const fresh = credits.filter(s => s.aired > sinceIso)
+const credited = new Set(credits.map(s => s.archive))
+const batches = credits.filter(s => s.covers && s.through)
+const inBatch = (head, day) => batches.some(b => head.toLowerCase().startsWith(`${b.covers}:`) && day <= b.through)
+const uncredited = read(EPISODES).split(/\n(?=## )/)
+  .map(b => ({ head: b.split('\n')[0].replace(/^##\s*/, '').trim(), day: (b.match(/Aired: (\d{4}-\d\d-\d\d)/) || [])[1] }))
+  .filter(e => e.day && e.day >= sinceDay && !credited.has(e.head) && !inBatch(e.head, e.day))
+  .map(e => e.head)
+console.log(`\n## Episodes aired (${fresh.length} with roll credits)`)
+for (const s of fresh) console.log(`\n### ${s.file}\n${s.body.replace(/^# .*\n+/, '').replace(/^## /gm, '#### ')}`)
+if (!fresh.length) console.log('- none')
+if (uncredited.length) {
+  console.log(`\n## Aired without roll credits (${uncredited.length}): write each first (./episode --list, then ./episode <n>)`)
+  for (const h of uncredited) console.log(`- ${h}`)
+}

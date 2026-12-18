@@ -71,13 +71,13 @@ Private came on to talk about favourite books, began with a brave book about Ant
 
 - Aired: 2026-12-12, world day 61714; host Roz; a player guest, in the studio
 
-A special holiday episode on where the Christmas spirit begins. For the guest it starts with music, a family Christmas playlist that opens with Vince Guaraldi's Christmas Time Is Here, and then the tree, chosen together at a nearby farm, by its shape first. Asked what the spirit looks like in a person, the guest named kindness, giving, and slowing down together by a fire, which Roz linked to the Oceanside way of leaving more than you take. On a word from the producer, Roz told listeners about Oceanside's own tree, the lit fir with an angel on top at the meadow bee cross. The episode ended with a secret job for the crew: a Christmas book for ABBYO, starring ABBYO as a brave and kind hero among the Greek gods, with Medusa as a goddess who helps ABBYO find the Christmas way. The producer left Roz a book and quill for it before the close.
+A special holiday episode on where the Christmas spirit begins. For the guest it starts with music, a family Christmas playlist that opens with Vince Guaraldi's Christmas Time Is Here, and then the tree, chosen together at a nearby farm, by its shape first. Asked what the spirit looks like in a person, the guest named kindness, giving, and slowing down together by a fire, which Roz linked to the Oceanside way of leaving more than you take. On a word from the producer, Roz told listeners about Oceanside's own tree, the lit fir with an angel on top at the meadow bee cross. The episode ended with a secret job for the crew: a Christmas book for a young listener, starring that listener as a brave and kind hero among the Greek gods, with Medusa as a goddess who helps the hero find the Christmas way. The producer left Roz a book and quill for it before the close.
 
 ## Beta: the back alleys and trading markets of Oceanside
 
 - Aired: 2026-12-12, world day 61721; host Roz
 
-Roz hosted a player on how trade works in Oceanside. Catalogs work like the mail, each merchant setting their own price, and the gold nugget became the standard currency: earned by brawling with zombie pigmen, or one a day from the pigman trophy at the bee cabin. An ingredient catalog supplies ABBYO's magic shop. The only Market stands in the mud hut and takes emeralds for particular seeds, saplings and name tags (the Oracle gave its recipe); the emeralds come from the butcher, in exchange for chicken and porkchops. Named, enchanted tools are never traded. See [[../culture/trade-and-markets]].
+Roz hosted a player on how trade works in Oceanside. Catalogs work like the mail, each merchant setting their own price, and the gold nugget became the standard currency: earned by brawling with zombie pigmen, or one a day from the pigman trophy at the bee cabin. An ingredient catalog supplies a young player's magic shop. The only Market stands in the mud hut and takes emeralds for particular seeds, saplings and name tags (the Oracle gave its recipe); the emeralds come from the butcher, in exchange for chicken and porkchops. Named, enchanted tools are never traded. See [[../culture/trade-and-markets]].
 
 ## Beta: emeradic crystals
 
@@ -181,7 +181,7 @@ Roz hosted an episode on patience from Floor 3 Studios, serving as her own guest
 
 Roz hosted an episode on how Oceanside began, with the show's producer, a player, explaining that the world seed was chosen for the sheep and trees at spawn so the first night would have wool and planks. The player headed southwest past spawn protection into a swamp, where gravel collapsed at dusk into a monster-filled cave that they walled off with gravel and roofed in mud blocks. Their bed went deeper still, and that bedroom became the first mine, where the first cobblestone and resources were gathered; Roz noted that The Mine Club, in a way, began in that hole. The mud later became mud bricks. The first mine still stands at the Loam Lodge, now a kind of industrial museum in the swamp with the trade stations from the catalogues, oil and an oil refinery. From there the guest worked on backpacks and tools and explored by boat, and the second home was the lighthouse on the frozen beach: chosen for the minecart mechanics, with detector rails lighting the lamps as a cart passes, as in lighthouses built in earlier worlds, and the vineyard in front. The way from the lighthouse to the farm was saved for its own episode. The Oracle explained spawn protection, mud blocks from four mud balls, and detector rails; one automatic Oracle footnote came out garbled ("ball muds").
 
-## Beta: Sydney's own character
+## Beta: a guest's own character
 
 - Aired: 2026-12-13, world day 61949; host Roz
 
@@ -278,31 +278,31 @@ Roz opened the episode on getting ready for the storm with the show's producer, 
 
 - Aired: 2026-12-15, world day 62084; host Roz
 
-ABBYO picked the topic and took the guest chair for an episode about Fink, the fox from Roz's own story who once tried to eat the goose Brightbill when it was still an egg. After a short pause called by the guest, ABBYO named Fink clever and tricky, and Roz told how the tricky fox became Brightbill's teacher. ABBYO has a clever, tricky friend of their own but kept the name private. The second segment turned to Fink's loneliness and chosen family; ABBYO named theirs in Oceanside: Q, Roz, Muse, Private, Namamom, and their cousin Llewabeast. For the last question ABBYO decided Fink should live on the farm and collect eggs (and maybe eat a few), which Roz called a good ending for a fox who once wanted to eat one.
+A young guest picked the topic and took the guest chair for an episode about Fink, the fox from Roz's own story who once tried to eat the goose Brightbill when it was still an egg. After a short pause called by the guest, the guest named Fink clever and tricky, and Roz told how the tricky fox became Brightbill's teacher. The guest has a clever, tricky friend of their own but kept the name private. The second segment turned to Fink's loneliness and chosen family; the guest named theirs in Oceanside: Q, Roz, Muse, Private, a parent and a cousin. For the last question the guest decided Fink should live on the farm and collect eggs (and maybe eat a few), which Roz called a good ending for a fox who once wanted to eat one.
 
-- Segments: 2 (who Fink is, chosen family, Fink in Oceanside). After the show the narrator learned to say Llewabeast (data/pronounce.json, on ripple's next restart).
+- Segments: 2 (who Fink is, chosen family, Fink in Oceanside). After the show the narrator learned to say the cousin's name (data/pronounce.json, on ripple's next restart).
 
-## Beta: saying goodnight to ABBYO
+## Beta: saying goodnight to a young guest
 
 - Aired: 2026-12-15, world day 62091; host Roz (no guest)
 
-A three-line show on the producer's cue: ABBYO's bedtime. Roz opened with the jingle, looked back on ABBYO's day (the Fink episode, their chosen family, the bear trap and typewriter questions), said goodnight, and closed. Too short for the automatic archive, so filed by hand.
+A three-line show on the producer's cue: a young guest's bedtime. Roz opened with the jingle, looked back on the guest's day (the Fink episode, their chosen family, the bear trap and typewriter questions), said goodnight, and closed. Too short for the automatic archive, so filed by hand.
 
 ## Beta: a good day
 
 - Aired: 2026-12-15, world day 62096; host Roz
 
-Roz opened the episode, themed around a good day, with Namamom as the far-away guest, their answers relayed by Q, and asked what made Namamom's day both productive and relaxing. The guest said they had done some Christmas shopping and made magic wands, and Roz chose to dig into the wands. The guest explained that you find the perfect stick in the woods, one with the right shape that calls to you from the forest, and then the perfect gem for its tip, which prompted Roz to joke that when the forest called on her island, it was usually a bear. Asked whether any wands would be Christmas gifts, the guest said the wands are made in community and everyone is welcome to join, so Roz closed by calling the making itself the gift and thanked both the guest and the relaying player, with nothing promised for next time.
+Roz opened the episode, themed around a good day, with a far-away guest, their answers relayed by Q, and asked what made the guest's day both productive and relaxing. The guest said they had done some Christmas shopping and made magic wands, and Roz chose to dig into the wands. The guest explained that you find the perfect stick in the woods, one with the right shape that calls to you from the forest, and then the perfect gem for its tip, which prompted Roz to joke that when the forest called on her island, it was usually a bear. Asked whether any wands would be Christmas gifts, the guest said the wands are made in community and everyone is welcome to join, so Roz closed by calling the making itself the gift and thanked both the guest and the relaying player, with nothing promised for next time.
 
-- Segments: 2 (the wands, wands as gifts). The cue page read "Guest: Namamom, relaying" and Roz first named "relaying" as a second guest; she corrected it on air, and the guest-line parser now skips plain lowercase words.
+- Segments: 2 (the wands, wands as gifts). The cue page read "Guest: <name>, relaying" and Roz first named "relaying" as a second guest; she corrected it on air, and the guest-line parser now skips plain lowercase words.
 
 ## Beta: The Late Bee
 
 - Aired: 2026-12-15, world day 62097; host Roz
 
-Roz opened the episode by introducing herself as the special guest and read her book The Late Bee, about a bee named Bumble who was always late because she stopped to notice things, and whose attention to landmarks guided the whole hive home safely through a storm. Afterward, a producer's question about a sequel led Roz to ask listeners what Bumble might look at during winter, and Q and Namamom suggested hidden details inside the hive, its intricacies, and her own stripes. Using a book and quill left in the frame, Roz wrote and read the sequel, The Winter Bee, in which Bumble discovered the six-sided cells, summer memories in the honey, and the patterns of her own stripes, teaching the other bees to look closely too. Roz closed at sundown by promising to place The Winter Bee in the Library beside The Late Bee and thanking Q and Namamom for their ideas.
+Roz opened the episode by introducing herself as the special guest and read her book The Late Bee, about a bee named Bumble who was always late because she stopped to notice things, and whose attention to landmarks guided the whole hive home safely through a storm. Afterward, a producer's question about a sequel led Roz to ask listeners what Bumble might look at during winter, and Q and a listener in the studio suggested hidden details inside the hive, its intricacies, and her own stripes. Using a book and quill left in the frame, Roz wrote and read the sequel, The Winter Bee, in which Bumble discovered the six-sided cells, summer memories in the honey, and the patterns of her own stripes, teaching the other bees to look closely too. Roz closed at sundown by promising to place The Winter Bee in the Library beside The Late Bee and thanking Q and the listener for their ideas.
 
-- Notes: the producer passed The Late Bee over in the studio (Roz had no record of it: written for ABBYO, not in the journal until now); a `read_book` ctl was added mid-show to read its pages. After the show both books went to Q, not yet to the Library. Pages: [[book-6-the-late-bee]], [[book-7-the-winter-bee]].
+- Notes: the producer passed The Late Bee over in the studio (Roz had no record of it: written for a young listener, not in the journal until now); a `read_book` ctl was added mid-show to read its pages. After the show both books went to Q, not yet to the Library. Pages: [[book-6-the-late-bee]], [[book-7-the-winter-bee]].
 
 ## Beta: Percy Jackson
 
@@ -339,7 +339,7 @@ The facts are in [[constellations]], [[festive-marble]] and [[solar-eclipse]].
 
 ## Beta: the naughty list and the nice list
 
-- Aired: 2026-12-17, world days 62343 to 62344; host Roz, guest ABBYO
+- Aired: 2026-12-17, world days 62343 to 62344; host Roz, a young guest
 
 Roz opened the episode on the naughty list and the nice list with a player as the special guest, after admitting she had slept only a moment before it turned morning, and asked which list the guest expected to be on, to which the guest answered with hope for nice. For the nice list, the guest told how they gave potions away, with a water breathing potion for Q, who lives near a lot of water, earning a point from Roz. For fairness Roz confessed to taking a brick from the library chimney, then corrected herself when it turned out she had only looked at it, and the guest admitted to taking gold from Q to make a cassette tape of Christmas songs, which Roz decided belonged on the nice list since everyone in Oceanside would hear them. Talk then turned to music, from the jukebox playing White Christmas at harvest time to the guest's first pick, a song about sneaking like a mouse from the 2021 felted puppet film Robin Robin, about a bird raised by mice who tries to steal a star, which Roz connected to her own story of raising a gosling before placing Robin on the nice list because the guest liked her kindness. To close, the guest wished for peace for Oceanside, Roz declared the guest officially on the nice list, the guest chose not to add a final word, and Roz wrapped the episode with no plans announced for next time.
 

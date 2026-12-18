@@ -14,7 +14,7 @@ A notebook for the producer: questions the journal cannot answer yet, any of whi
 - **The catalogs**: where they are kept, what one looks like inside, who else has written one.
 - **The butcher**: the other trades on offer, and how a villager becomes a best friend.
 - **The Market's shelf**: which seeds and saplings it sells, and which saplings only the bees can breed.
-- **ABBYO's potions**: what the magic shop brews, and the golden carrot's road to night vision.
+- **A young guest's potions**: what the magic shop brews, and the golden carrot's road to night vision.
 
 ## Side by side (the sword-comparison format)
 - Diamond pickaxe against emeradic crystal pickaxe.
@@ -88,10 +88,10 @@ Where the materials we use really come from: follow each thing back along its ch
 - **The lighthouse years** (saved by the guest for its own episode): the furnace wall, the move to IC2 power and the end of the charcoal furnaces, the tree journey, the Twilight Forest, and how the road led from the lighthouse to the farm ([[../places/lighthouse]]).
 - **The Loam Lodge as an industrial museum**: what the oil is for, what the refinery makes, and the trade stations ([[../places/mud-hut]]).
 
-## From the "Sydney's own character" episode
+## From the "a guest's own character" episode
 - **The ski race result**: the two guests' battle on the slopes, to be reported on the show.
 - **A tour of the Willow tree room**: the caller's favourite room in her house; Roz has never seen it.
-- **Sydney's character, built**: a girl by the sea; follow up once she has a home in Oceanside.
+- **The guest's character, built**: a girl by the sea; follow up once she has a home in Oceanside.
 
 ## From the lighthouse-years / Lightning Round episode
 - ~~The lighthouse years, still to tell~~: told in part two (IC2, the palm-wood tree journey, the Twilight Forest).
@@ -108,15 +108,15 @@ Where the materials we use really come from: follow each thing back along its ch
 - **Live from the ice palace stage**: the theatre has never had a show. A Mine Club episode broadcast from its stage, penguins as crew, would be its first.
 - **The stilt houses**: the first two buildings on the gravel sandbar, built as guest houses. Where are they now, and what are they like inside?
 - **The construction-foam experiment**: how much foam did the Yacht take, and how do you shape it?
-- **The Director's other commissions**: what else has ABBYO asked for?
+- **The Director's other commissions**: what else has the young guest asked for?
 
 ## Pinned: why we build (an off-air conversation, to finish)
 - ~~**Every building is a lesson**~~ (told on air 2026-12-14, "why we build"): mud hut → lighthouse → Yacht (mega workshop, ten-fermenter biogas engine) → llama farm (Railcraft lab on the roof, where the trains were learned) → the Library (Botania). Left off at the question: **what is this building, with the studio, here to teach?** The producer said "this is what comes next" and pinned it. A natural episode: the producer as guest, one building per segment ([[../culture/the-oceanside-way]]).
 - **The first train**: did it run first time, or was there a derailment learning curve? (asked by Private, unanswered)
 
-## From the farm episode with ABBYO
-- **The potion maker**: ABBYO brews potions at the Library. Where is the brewing set up, and which potions have come out of it? A tour of the potion shop would answer both ([[../places/library]]).
-- **Wait, the favourite disc**: the newest record is the guest's favourite. Play it on air next time ABBYO visits ([[../chests/house-kitchen-chest]]).
+## From the farm episode with a young guest
+- **The potion maker**: a young guest brews potions at the Library. Where is the brewing set up, and which potions have come out of it? A tour of the potion shop would answer both ([[../places/library]]).
+- **Wait, the favourite disc**: the newest record is the guest's favourite. Play it on air next time the guest visits ([[../chests/house-kitchen-chest]]).
 - **Name the sheep**: Dinnerbone was turned down (the pen stays right way up). The seven sheep still have no names.
 
 ## From the "why we build" episode
@@ -148,8 +148,8 @@ Where the materials we use really come from: follow each thing back along its ch
 - **The labyrinths, in full**: the Twilight Forest labyrinths came up in one line; a whole episode on maps, breadcrumb blocks and getting back out.
 - **What every pack carries**: ask each crewmate (and each guest) what goes in first. Roz: baked potatoes. Q: a spare night-vision helmet.
 
-## From the Fink episode (ABBYO as guest)
-- **Chosen family, the whole list**: ABBYO's list mixed crew, players and a cousin; ask other guests for theirs.
+## From the Fink episode (a young guest)
+- **Chosen family, the whole list**: The guest's list mixed crew, players and a cousin; ask other guests for theirs.
 - **Characters from Roz's story**: Fink went well; Brightbill, Longneck, Pinktail and the geese are waiting.
 - **Who collects the eggs?**: Oceanside has no chicken keeper; a show on what a farm fox's job would really be.
 
@@ -163,7 +163,7 @@ Where the materials we use really come from: follow each thing back along its ch
 - **The temple with two doors**: a visit to the marble temple south of the lighthouse, and what is on the other side of each portal.
 - **The marble puts on its wreaths**: go and look from December 21, with the MTAC dressed for the first time.
 
-## From the naughty and nice list episode (ABBYO as guest)
+## From the naughty and nice list episode (a young guest)
 - **The Christmas tape**: play the finished tape on air, starting with the song from Robin Robin.
 - **The crew's lists**: Muse and Private each bring one nice thing and one small naughty thing.
 - **Families who do not match**: Robin and her mice, Brightbill and Roz. Who else in Oceanside was raised by someone different?

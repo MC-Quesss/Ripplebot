@@ -1,0 +1,52 @@
+#!/usr/bin/env node
+// A Mine Club show's transcript, read from bot.log, for writing its show
+// roll credits at the helm (journal/procedures/botcast.md, "Roll credits").
+// Prints to the console only: the transcript is never written to a file.
+// Makes no model call.
+//
+//   ./episode            the latest show
+//   ./episode --list     recent shows, newest last, with their numbers
+//   ./episode <n>        show n from --list
+//
+// A show runs from "[botcast] on air" to "[botcast] off air", plus the chat of
+// the minute after (the wrap, the goodbyes); its title is the "[botcast]
+// archived" line that follows. Shows older than the log's start
+// are gone (the log keeps its last 10 MB).
+const fs = require('fs')
+const path = require('path')
+
+const LOG = path.join(__dirname, 'bot.log')
+const KEEP = /^\[(chat|botcast|printout|jingle|oracle)\]$/
+const AFTER_MS = 60_000 // the wrap and the goodbyes come just after "off air"
+
+const shows = []
+let cur = null
+for (const line of fs.readFileSync(LOG, 'utf8').split('\n')) {
+  const m = line.match(/^(\S+) (\[[a-z0-9-]+\]) (.*)$/)
+  if (!m) continue
+  const [, ts, kind, msg] = m
+  if (kind === '[botcast]' && /^on air/.test(msg)) {
+    if (!cur || cur.off) { cur = { on: ts, off: null, title: null, lines: [] }; shows.push(cur) }
+  } else if (kind === '[botcast]' && /^off air/.test(msg) && cur && !cur.off) {
+    cur.off = ts; cur.lines.push(`${ts.slice(11, 19)} ${kind} ${msg}`)
+    continue
+  } else if (kind === '[botcast]' && /^archived /.test(msg) && cur && cur.off && !cur.title) {
+    cur.title = msg.replace(/^archived /, '')
+    continue
+  }
+  if (!cur || !KEEP.test(kind)) continue
+  if (!cur.off || (kind === '[chat]' && Date.parse(ts) - Date.parse(cur.off) <= AFTER_MS)) cur.lines.push(`${ts.slice(11, 19)} ${kind} ${msg}`)
+}
+// A show with no chat (an "on air" that was ended at once) is no show.
+const real = shows.filter(s => s.lines.some(l => l.includes('[chat]')))
+
+const args = process.argv.slice(2)
+if (args.includes('--list')) {
+  real.forEach((s, i) => console.log(`${i + 1}. ${s.on.slice(0, 16)}Z ${s.title || (s.off ? '(not archived)' : '(on air now)')} (${s.lines.filter(l => l.includes('[chat]')).length} lines)`))
+  process.exit(0)
+}
+const n = args[0] ? Number(args[0]) : real.length
+const s = real[n - 1]
+if (!s) { console.error(`no show ${args[0] || ''} (see ./episode --list)`); process.exit(1) }
+console.log(`# ${s.title || '(not archived)'}\non air ${s.on}, off air ${s.off || '(still on air)'}\n`)
+for (const l of s.lines) console.log(l)

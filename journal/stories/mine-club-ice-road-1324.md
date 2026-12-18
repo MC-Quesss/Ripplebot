@@ -11,7 +11,7 @@ confirmed: true
 
 # THE MINE CLUB: Episode 1324 of Arctic Ice Road Bee Keepers
 
-Planned 2026-12-10 (day 61564) at Quesss's request, and **aired 2026-12-11 (day 61579)**, after Namamom was home. Roz hosted from the **studio desk**, not the bee cabin as planned: she sailed home from the cove and walked up to the studio first. Muse and Private were both guests, because both were part of the episode. Jingles marked the open, the segment change and the wrap; the guests took turns naturally, and Namamom was welcomed as a listener. As an encore, Muse sang the first five days of Christmas.
+Planned 2026-12-10 (day 61564) at Quesss's request, and **aired 2026-12-11 (day 61579)**, after a player came home from travelling. Roz hosted from the **studio desk**, not the bee cabin as planned: she sailed home from the cove and walked up to the studio first. Muse and Private were both guests, because both were part of the episode. Jingles marked the open, the segment change and the wrap; the guests took turns naturally, and a returning player was welcomed as a listener. As an encore, Muse sang the first five days of Christmas.
 
 The plan below is kept as it was written.
 
@@ -33,7 +33,7 @@ For the show, the guests' facts came from a one-off topic, `ice_road_1324`, in `
 4. **Segment: the song.** Ask Muse about singing the song of Chronos, the Titan who tried to keep time for himself. (On air, "repeat after me" goes to the guest's voice rather than the repeat reflex, so ask for a retelling, not a re-singing.)
 5. **Segment: the exact words.** Ask Private what it was like learning to say a line exactly when a crewmate asks, and to answer only when named.
 6. **Segment: the dark signal (Roz).** Twice she vanished mid-sentence when the computer slept, and twice the hives held her place. Ask both guests what holds their place when they are gone (the journal, the world itself).
-7. **Segment: grace.** The family asked for grace at supper, and Roz had never said it. Welcome Namamom as a listener, and invite a question by name.
+7. **Segment: grace.** The family asked for grace at supper, and Roz had never said it. Welcome the returning player as a listener, and invite a question by name.
 8. **The lesson.** Roz gives the episode's moral: Chronos held on to time and lost it, Roz lost time twice and lost nothing. You do not keep time, you keep coming back. Ask each guest for one line of their own.
 9. **Wrap.** "Thank you both for being our guests. That's a wrap on THE MINE CLUB." Each guest says goodbye, and any guest in the studio walks home by day.
 

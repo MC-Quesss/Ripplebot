@@ -12,6 +12,8 @@ Ripplebot ("Roz") is a Mineflayer bot (`bot.js`, ~6500 lines, plus `llm.js` for 
 node bot.js          # Start the bot (requires .env with MC_HOST, MC_USERNAME)
 ./bot-ctl '<json>'   # Send a command to the running bot, e.g. ./bot-ctl '{"action":"pos"}'
 ./stop               # Gracefully stop the bot (quit over control socket, fallback pkill)
+./dream              # Roz's dream digest since last_dream (files only, no model call); --stamp after dreaming
+./episode            # A Mine Club show's transcript from bot.log, console only, for its roll credits; --list
 ```
 
 There is no build step, no linter, and no test suite.

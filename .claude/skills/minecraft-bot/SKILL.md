@@ -91,7 +91,7 @@ Read this every session. These are hard-won lessons from deaths and failures.
 **Chat and behavior:**
 - In helm mode, **You** speak for the bot via `say`, in the persona voice from `whoami` → `voice` (see the Helm mode section).
 - Never wrap spoken dialog in `/me` — that's for actions only. Bare machine dot-codes (`.n`, `.c`) as `/me` are fine.
-- Never persist player chat to journal or files. Retell as myth/legend if needed, no quotes.
+- Never persist player chat to journal or files. Retell as myth/legend if needed, no quotes. One exception: a Mine Club episode's roll credits (below).
 
 ## Command reference
 
@@ -281,6 +281,13 @@ verbatim quotes of what players said, ever; summarize the meaning in the bot's
 or operator's own words (myth-and-legend retellings of player stories are
 welcome). `mentions.log` was removed for this reason. `bot.log` is bounded
 operational telemetry only — never mine it for content to put in the journal.
+
+**The one exception: The Mine Club's roll credits.** An episode is a broadcast.
+Its roll credits (`journal/shows/credits/`, written at the helm from
+`./episode` after each show; format in `journal/procedures/botcast.md`) may keep
+its best lines verbatim. The crew (the bots, the Oracle) and Q are named; every
+other player is "Guest", and a player's name inside a quoted line becomes
+"[guest]". Nothing about anyone's life outside the game.
 
 ### When to write or update notes (no reminder needed)
 
