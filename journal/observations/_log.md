@@ -11,6 +11,25 @@ Reverse-chronological. Raw observations land here first; canonical facts get pro
 
 ## Recent sessions
 
+## 2026-12-18 — helm test drive: first dreams, R2-D2 show, a show that would not start (days 62448–62452)
+
+- **Start:** Roz at the bee cabin (-404, 66, 240), HP 20, food 20, 0 deaths, day 62448, dawn, raining, full moon.
+- **Dreaming, first live runs.** The `[dream] woke from a bed` signal fired three times; the first dream folded the old diary into the seven sections of [[../bots/roz|Roz's page]] and filed Muse's and Private's on-air stories in their pages. The signal also fires on a wake a few seconds long (spawn just before dawn), and moments carry day numbers that do not match the world day (12-17 moments say ~56785). See [[../procedures/dreaming]].
+- **Eclipse** (day 62450, ticks 3600–8400) came while Roz was hosting in the studio; the bees went unwatched again.
+- **Studio signal** at dusk: the voyage home stopped at the farm ("too dark to walk to the studio"); the helm finished the trip at dawn with ctl `answer_signal`.
+- **Shows:** [[../shows/credits/2026-12-18-what-muse-remembers-of-r2-d2|what Muse remembers of R2-D2]] aired cleanly (four segues, Muse named the droid Hermes). The "Dreams" show with Muse and Private never got going. Found and fixed in code (uncommitted; every bot needs a restart):
+  - booked guests walked home at dusk mid-green-room (the dusk rule only spared shows on air);
+  - booked guests could start chores and wanders (coffee, egg stash, Library, ambient games) while waiting;
+  - in the green room every guest answered every host line, including lines meant for the other guest, and a guest not yet "arrived" chatted with the other bots on the side;
+  - the host's bot sent the late-joiner code `.z` during the green room, which turned a rejoining Private into a listener who could not be booked;
+  - the host's walk to the desk went straight through the guests' places and then logged "in the chair" without being there; a west route round the step row and a real seated check were added, and ctl `jingle` walks to the chair first;
+  - a visiting bot only tried the visitor bed, so with Private in it Muse looped at bedtime; it now falls back to the host's bed;
+  - bots addressed each other by account name ("Rainbot6032"), now by chat nickname;
+  - the wheat pun is now rationed to once per five days, remembered across restarts, and refused in every voice inside the window;
+  - more variety in the cue-page acknowledgement and the guest "I'm here" lines; "Thanks for listening to The Mine Club" is a second close (a wrap cue).
+- **Helm lessons:** press the jingle alone and check it before "And we're back!" (the false start); never let a Roz line overlap a pending guest answer (the rock-paper-scissors decline dropped both guests' replies as "the host moved on").
+- **Open:** re-run "Dreams" with Muse and Private after all three bots restart on the new code; Private's double answer in the green room; Muse's exact state after the false start (its log).
+
 ## 2026-12-15 (14:18–14:50Z) — helm; hive season 19 day 62159–62162, the eclipse window checked by eye
 
 - Hive season 19 still running at the bee cove; 64 nights by day 62162, no deaths.

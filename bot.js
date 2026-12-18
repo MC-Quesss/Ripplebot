@@ -3086,6 +3086,10 @@ async function depositQuickMove (itemName, target, { keep = 0, maxRounds = 8, se
 
 // Nickname → real username map, built from raw chat JSON and player_info updates.
 const nicknameMap = new Map()
+// The reverse: account name → the nickname it chats under, case kept, so a
+// bot addresses another by the name everyone uses ("Private", not
+// "Rainbot6032").
+const nickByUsername = new Map()
 
 client.on('chat', (packet) => {
   try {
@@ -3111,6 +3115,7 @@ function learnNicknames (node) {
     const displayText = (node.extra || []).map(e => e.text).filter(Boolean).join('') || node.text
     if (displayText && displayText.toLowerCase() !== realName.toLowerCase() && displayText.length <= 20) {
       nicknameMap.set(displayText.toLowerCase(), realName)
+      nickByUsername.set(realName.toLowerCase(), displayText)
     }
   }
   if (Array.isArray(node.extra)) node.extra.forEach(learnNicknames)
@@ -3121,8 +3126,14 @@ bot.on('playerUpdated', (oldPlayer, newPlayer) => {
   const display = newPlayer.displayName?.toString()
   if (display && display.toLowerCase() !== newPlayer.username.toLowerCase()) {
     nicknameMap.set(display.toLowerCase(), newPlayer.username)
+    nickByUsername.set(newPlayer.username.toLowerCase(), display)
   }
 })
+// The name to address a player by: their chat nickname once seen, else the
+// tab-list display name, else the account name.
+function nickFor (username, displayName) {
+  return nickByUsername.get(String(username).toLowerCase()) || displayName || username
+}
 
 function resolveUsername (chatName) {
   if (bot.players[chatName]) return chatName
@@ -4833,6 +4844,7 @@ function scheduleBeeFoodRun (why) {
   try { say('My pack and the cabin chest are both empty. I will sail home for food and come back to the bees.') } catch (_) {}
 }
 async function tryBeeFoodRun () {
+  if (heldForShow()) return
   if (beeFoodRun.phase === 'idle' || beeFoodRun.busy) return
   if (!bot.entity || bot.isSleeping || isBedtime() || taskBusy() || beeState.inRound || foodSafetyBusy) return
   beeFoodRun.busy = true
@@ -6664,6 +6676,7 @@ function distanceFromHome () {
 }
 
 async function tryIdleWander () {
+  if (heldForShow()) return
   if (!idleWanderEnabled) return
   if (idleWanderBusy()) return
   idleWanderInFlight = true
@@ -6833,6 +6846,7 @@ function say (line, { onAir = false, exact = false, prefix = '' } = {}) {
   for (const part of splitChatLines(text, CHAT_MAX_CHARS - prefix.length)) bot.chat(prefix + part)
   lastSaidAt = Date.now()
   rememberOwnLine(text, { exact })
+  noteWheatPunHeard(text)
   botcastHearSelf(prefix + text)
   return true
 }
@@ -7181,18 +7195,30 @@ function describeHeath () {
 // room they are never named. Starting the show is "let's begin" or "hit it".
 const BOTCAST_BUTTON_RULE = 'Never mention the studio desk buttons, which button plays the jingle, or what it sets off on the roof: that stays behind the scenes. To say the show should start, just say "let\'s begin" or "hit it".'
 const EXPRESSIVE_VOICE_RULE = 'Voice rule: NEVER say "task acquired", "task complete", "processing", "initiating", "commencing", "observation noted", or any robotic task-language. Speak with warmth, like a person.'
-// The crew's wheat pun. When talk turns to wheat or the field, the voice is
-// offered it, at most once per WHEAT_PUN_MS, and never within WHEAT_PUN_MS of
-// anyone in chat using it, so it stays a rare treat.
-const WHEAT_PUN_MS = 8 * 3600_000
-const WHEAT_PUN_RE = /outstanding in (?:my|our|their|his|her|your|the|its) field/i
-let wheatPunOfferedAt = 0
-let wheatPunHeardAt = 0
-function noteWheatPunHeard (message) { if (WHEAT_PUN_RE.test(String(message || ''))) wheatPunHeardAt = Date.now() }
+// The crew's wheat pun, a rare treat. When talk turns to wheat or the field,
+// the voice is offered it at most once per WHEAT_PUN_MS, and never within
+// WHEAT_PUN_MS of anyone (this bot included) saying it in chat. Inside that
+// window every voice is told plainly not to make it. Both times are kept in
+// data/wheat-pun.json, so a restart does not reset the ration.
+const WHEAT_PUN_MS = 5 * 24 * 3600_000
+const WHEAT_PUN_RE = /outstanding in (?:my|our|their|his|her|your|the|its|it|this|that)?\s*(?:field|it)\b/i
+const WHEAT_PUN_FILE = path.join(__dirname, 'data', 'wheat-pun.json')
+let wheatPun = { offeredAt: 0, heardAt: 0 }
+try { wheatPun = { ...wheatPun, ...JSON.parse(fs.readFileSync(WHEAT_PUN_FILE, 'utf8')) } } catch {}
+function saveWheatPun () { fs.promises.writeFile(WHEAT_PUN_FILE, JSON.stringify(wheatPun)).catch(() => {}) }
+function noteWheatPunHeard (message) {
+  if (!/\boutstanding\b/i.test(String(message || '')) || !WHEAT_PUN_RE.test(String(message || ''))) return
+  wheatPun.heardAt = Date.now()
+  saveWheatPun()
+}
+const WHEAT_PUN_BAN = 'Do not make the "outstanding in my field" pun or any play on "outstanding": it is rationed, and it was used recently.'
 function wheatPunHint (text) {
+  const now = Date.now()
+  if (now - wheatPun.heardAt < WHEAT_PUN_MS) return WHEAT_PUN_BAN
   if (!/\b(?:wheat|field|harvest)\b/i.test(String(text || ''))) return null
-  if (Date.now() - wheatPunOfferedAt < WHEAT_PUN_MS || Date.now() - wheatPunHeardAt < WHEAT_PUN_MS) return null
-  wheatPunOfferedAt = Date.now()
+  if (now - wheatPun.offeredAt < WHEAT_PUN_MS) return WHEAT_PUN_BAN
+  wheatPun.offeredAt = now
+  saveWheatPun()
   return 'A crew favorite you may work in if it fits naturally (never forced, in your own words): being "outstanding in my field" (the scarecrow who won an award for being outstanding in his field).'
 }
 function buildExpressiveContext (situation) {
@@ -7383,6 +7409,7 @@ let ambientActionTimerId = null
 
 
 async function tryAmbientAction () {
+  if (heldForShow()) return
   if (activeTask.name !== null) return
   if (botcastLive()) return // no games, music questions or musings while a show is on air
   if (bot.isSleeping) return
@@ -9092,7 +9119,7 @@ function rpsFunRivalName () {
       looksLikeBot(p.username))
   if (!nearby.length) return null
   const pick = nearby[Math.floor(Math.random() * nearby.length)]
-  return { username: pick.username, nick: pick.displayName?.toString() || pick.username }
+  return { username: pick.username, nick: nickFor(pick.username, pick.displayName?.toString()) }
 }
 
 async function runFunRpsChallenger () {
@@ -11152,6 +11179,7 @@ let coffeeAutoBusy = false
 let coffeeAutoCooldownUntil = 0
 let coffeeAutoLast = null
 async function tryCoffeeAuto () {
+  if (heldForShow()) return
   if (!coffeeAutoEnabled || coffeeAutoBusy) return
   if (taskBusy() || goInsideBusy || autoSleepBusy || penTraversalBusy) return
   if (foodSafetyBusy || restockBusy || beeState.inRound || reinasState.inRound) return
@@ -11292,6 +11320,7 @@ async function runStashEggs ({ user = null } = {}) {
 }
 
 async function tryStashEggs () {
+  if (heldForShow()) return
   if (!eggStashEnabled || eggStashBusy) return
   if (taskBusy() || goInsideBusy || autoSleepBusy || penTraversalBusy || coffeeAutoBusy) return
   if (foodSafetyBusy || restockBusy || beeState.inRound || reinasState.inRound) return
@@ -11677,6 +11706,7 @@ async function runLibraryReturn ({ user = null, auto = false } = {}) {
 // Once a game day, in the morning, when she is home and free. Not in helm
 // mode: there the operator decides when she leaves the house.
 async function tryLibraryWander () {
+  if (heldForShow()) return
   if (!libraryWanderAuto || brainMode === 'helm') return
   if (!idleWanderEnabled || sustainState.active) return
   if (taskBusy() || goInsideBusy || autoSleepBusy || penTraversalBusy || coffeeAutoBusy) return
@@ -12109,6 +12139,7 @@ async function tryFoodSafetyFieldHarvest () {
 // potatoes. If the smelt isn't actually finished (fuel ran low), it takes
 // what's ready and reschedules to come back for the rest.
 async function tryCollectBake () {
+  if (heldForShow()) return
   if (!pendingBake.active || pendingBakeBusy) return
   if (taskBusy() || goInsideBusy || autoSleepBusy || foodSafetyBusy || penTraversalBusy) return
   if (!bot.entity || bot.isSleeping || isBedtime()) return
@@ -12171,6 +12202,7 @@ let restockBusy = false
 let restockCooldownUntil = 0
 
 async function tryRestockSupplies () {
+  if (heldForShow()) return
   if (restockBusy || foodSafetyBusy) return
   if (taskBusy() || goInsideBusy || autoSleepBusy || penTraversalBusy) return
   // A match holds the field and a follow holds the leash (2026-07-07:
@@ -12263,6 +12295,7 @@ let morningBallsBusy = false
 let morningBallsLastDay = -1
 
 async function tryMorningPlantBalls () {
+  if (heldForShow()) return
   if (morningBallsBusy || restockBusy || foodSafetyBusy) return
   if (taskBusy() || goInsideBusy || autoSleepBusy || penTraversalBusy) return
   if (!bot.entity || !bot.world || bot.isSleeping || isBedtime()) return
@@ -14491,6 +14524,7 @@ async function festiveHarvestMusicStart (myGen) {
 // in the holiday spirit, then the disc that matches the mood when the jukebox
 // is free and the bot has nothing else on.
 async function tryChristmasTreeMoment () {
+  if (heldForShow()) return false
   if (!christmasSeason() || indoorsAnywhere()) return false
   const p = bot.entity?.position
   if (!p) return false
@@ -16442,6 +16476,9 @@ async function routeChat (username, message, { namedMe, fromBot }) {
   // While an episode is on or about to start, a bot that is not its guest
   // answers only lines that name it (orders and questions), never chimes in.
   if (broadcastUnderway() && !namedMe && !(botcast?.me || botcastBooking)) return
+  // A booked guest talks with the host through the green room only; it does
+  // not answer the other bots on the side.
+  if (botcastBooking && fromBot) return
   if (!fromBot && !namedMe) {
     const other = inAnotherBotsConversation(username)
     if (other) { logEvent('chat-router', `${username} is talking with ${other}; listening`); return }
@@ -17482,6 +17519,14 @@ const OFFICE = {
   // desk's corner and of guests standing in their places, then west behind
   // the guests' places to the chair.
   deskWalk: [{ x: -293, y: 80, z: 486 }, { x: -293, y: 80, z: 489 }, { x: -295, y: 80, z: 489 }],
+  // The host's way round the other side, when guests stand in their places
+  // (the east leg runs right past them): north of the desk, west along the
+  // step row (z 485) to the open floor by the arch (x -300), south to z 489,
+  // then east behind the desk to the spot behind the chair.
+  deskWalkWest: [{ x: -293, y: 80, z: 486 }, { x: -295, y: 80, z: 486 }, { x: -297, y: 80, z: 485 }, { x: -300, y: 80, z: 485 }, { x: -300, y: 80, z: 487 }, { x: -300, y: 80, z: 489 }, { x: -298, y: 80, z: 489 }],
+  // Roz's place at the mic, seated: within this distance of it counts.
+  seat: { x: -296.5, z: 488.8 },
+  seatTolerance: 0.8,
   // The chairs (3040) between the desk and the spot behind it. Seated is a
   // step and a half north of the spot, at z 488.8, centred on the mic
   // (x -296.5) and facing it.
@@ -17494,8 +17539,9 @@ const OFFICE = {
   balconyWalk: [{ x: -295, y: 80, z: 486 }, { x: -297, y: 80, z: 485 }, { x: -300, y: 80, z: 485 }, { x: -302, y: 80, z: 486 }, { x: -304, y: 80, z: 486 }],
 }
 const OFFICE_BEDS = [{ x: -292, y: 80, z: 488 }, { x: -291, y: 80, z: 488 }]
-// The office is Roz's. A visiting bot takes only the second bed, leaves the
-// first for her, and walks home before dusk when no show is on.
+// The office is Roz's. A visiting bot takes the second bed, and her bed only
+// when the second is taken (a night two guests stay over); it walks home
+// before dusk when no show is on.
 const OFFICE_OWNER = require('./botcast-cues').STUDIO_HOST
 const officeIsMine = () => PERSONA === OFFICE_OWNER
 const OFFICE_VISITOR_HOME_TICK = 10500
@@ -17780,20 +17826,37 @@ async function runStudioFloor (floor) {
   }
 }
 
+// Anyone (a guest, a player) standing on the east leg to the chair: the
+// guests' places and the squares beside them, x -295.5…-293.5, z 486.8…489.6.
+function guestsOnDeskWalk () {
+  return Object.values(bot.entities).some(e => e !== bot.entity && e.type === 'player' &&
+    e.position.x >= -295.5 && e.position.x <= -293.5 && e.position.z >= 486.8 && e.position.z <= 489.6 && Math.abs(e.position.y - 80) < 1.5)
+}
+function hostSeated () {
+  const p = bot.entity?.position
+  return !!p && officeZone() === 'three' && Math.hypot(p.x - OFFICE.seat.x, p.z - OFFICE.seat.z) <= OFFICE.seatTolerance
+}
 async function officeArriveSteps (myGen) {
   if (officeZone() === 'two') await officeRide(myGen, 'two', 'three')
   if (officeZone() !== 'three') {
     if (officeZone() !== 'lobby') await officeEnterLobby(myGen)
     await officeRide(myGen, 'lobby', 'three')
   }
-  for (const wp of OFFICE.deskWalk) {
-    await pathTo(wp, 0, 15000)
-    checkAbort(myGen)
-    if (wp === OFFICE.deskWalk[0] && officeSeat !== 'guest' && studioCuePageWanted) {
-      studioCuePageWanted = false
-      await officeCollectCuePage(myGen)
+  // Walks a list of waypoints; false as soon as one leg does not arrive. The
+  // host stops for the cue page after the first leg.
+  const walkLegs = async (legs) => {
+    for (const wp of legs) {
+      const arrived = await pathTo(wp, 0, 15000)
+      checkAbort(myGen)
+      if (wp === legs[0] && officeSeat !== 'guest' && studioCuePageWanted) {
+        studioCuePageWanted = false
+        await officeCollectCuePage(myGen)
+      }
+      if (!arrived) return false
     }
+    return true
   }
+  if (officeSeat === 'guest') await walkLegs(OFFICE.deskWalk)
   if (officeSeat === 'guest') {
     // The deskWalk ends just south of the guests' places: align, step north
     // into the place (the second guest walks on past the first).
@@ -17808,11 +17871,23 @@ async function officeArriveSteps (myGen) {
     logEvent('office', `in the guest place at the desk on floor three, ${posStr(bot.entity.position)}`)
     return
   }
-  await pathTo(OFFICE.desk, 0, 15000)
+  // The host: the east route past the guests' places, or round the west side
+  // when guests already stand there. A leg of the east route that does not
+  // arrive (someone in the way) switches to the west route from where she is.
+  const viaWest = guestsOnDeskWalk()
+  if (viaWest) logEvent('office', 'guests in their places: to the chair round the west side')
+  let reached = await walkLegs(viaWest ? OFFICE.deskWalkWest : OFFICE.deskWalk) && await pathTo(OFFICE.desk, 0, 15000)
   checkAbort(myGen)
+  if (!reached && !viaWest) {
+    logEvent('office', `the way past the guests' places is blocked at ${posStr(bot.entity.position)}: round the west side`)
+    reached = await walkLegs(OFFICE.deskWalkWest) && await pathTo(OFFICE.desk, 0, 15000)
+    checkAbort(myGen)
+  }
   if (officeZone() !== 'three') throw new Error(`not on floor three (at ${posStr(bot.entity.position)})`)
+  if (!reached) throw new Error(`could not reach the desk (at ${posStr(bot.entity.position)})`)
   await ghostWalk(myGen, OFFICE.chairs, 0, 'z', OFFICE.seatedZ, 'lte', 2500)
   await bot.look(0, 0.2, true)
+  if (!hostSeated()) throw new Error(`did not reach the chair (at ${posStr(bot.entity.position)})`)
   logEvent('office', `in the chair at the desk on floor three, ${posStr(bot.entity.position)}`)
 }
 
@@ -17843,7 +17918,29 @@ function describeCuePage (page) {
 // The cue page is spoken of as a note from the show's producer. The host
 // reads it silently: the topic comes out in the episode itself, so aloud the
 // host only acknowledges the note and, a little surprised, names the guest.
-const PRODUCER_NOTE_LINES = ['A note from the producer, got it.', 'A note from the producer. Got it.', 'The producer has left a note. Got it.']
+const PRODUCER_NOTE_LINES = [
+  'A note from the producer, got it.',
+  'The producer has left a note. Got it.',
+  'There is a page in the frame. Reading it now.',
+  'Fresh from the printer, still warm.',
+  'Mail. Paper mail. My favourite kind.',
+  'The frame had a page in it. Message received.',
+  'A page from the producer. I have read it twice, to be sure.',
+  'Orders from upstairs. Well, from right here. Got it.',
+  'The printer has spoken.',
+  'A note. Filed under things that matter.',
+  'Instructions received. I like instructions.',
+  'The producer has a plan. Now I have it too.',
+  'Paper in the frame. That means a show.',
+  'One page, one plan. Got it.',
+]
+// A different note line from the last one, so two notes in a row never open alike.
+let lastProducerNote = null
+function producerNoteLine () {
+  const pool = PRODUCER_NOTE_LINES.filter(l => l !== lastProducerNote)
+  lastProducerNote = pickOne(pool)
+  return lastProducerNote
+}
 const GUEST_REVEAL_LINES = [
   (g, many) => `Oh! Today's ${many ? 'guests are' : 'guest is'} ${g}.`,
   (g, many) => `Oh, today's ${many ? 'guests are' : 'guest is'} ${g}!`,
@@ -17876,7 +17973,7 @@ const joinNames = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} 
 // row naming the same guest(s) (with no more than GUEST_STREAK_GAP_MS between
 // notes), the reveal is matter-of-fact.
 const SAME_GUEST_LINES = [
-  (g, many) => `${g} ${many ? 'are' : 'is'} the guest again.`,
+  (g, many) => `${g} ${many ? 'are the guests' : 'is the guest'} again.`,
   g => `${g} again.`,
   (g, many) => `Same guest${many ? 's' : ''} as before: ${g}.`,
 ]
@@ -17905,12 +18002,12 @@ function noteCuePageGuests (page) {
 function producerNoteSpoken (page) {
   const guests = cuePageGuests(page)
   const streak = noteCuePageGuests(page)
-  if (!guests.length) return pickOne(PRODUCER_NOTE_LINES)
+  if (!guests.length) return producerNoteLine()
   // The host named as the guest: someone else is to host, and she says so in her own voice.
   const mine = new Set([NICKNAME, bot.username].filter(Boolean).map(n => n.toLowerCase()))
-  if (guests.every(g => mine.has(g.toLowerCase()))) return `${pickOne(PRODUCER_NOTE_LINES)} I am the guest today, it seems. Who is hosting?`
+  if (guests.every(g => mine.has(g.toLowerCase()))) return `${producerNoteLine()} I am the guest today, it seems. Who is hosting?`
   const reveal = streak >= 2 ? SAME_GUEST_LINES : GUEST_REVEAL_LINES
-  return `${pickOne(PRODUCER_NOTE_LINES)} ${pickOne(reveal)(joinNames(guests), guests.length > 1)}`
+  return `${producerNoteLine()} ${pickOne(reveal)(joinNames(guests), guests.length > 1)}`
 }
 const studioCueFrame = () => itemFramesNear(new Vec3(STUDIO_CUE_FRAME.x + 0.5, STUDIO_CUE_FRAME.y + 0.5, STUDIO_CUE_FRAME.z + 0.5), 1.5)[0]
 // The pack as slot:count pairs, and the first printout not in such a list.
@@ -18168,7 +18265,8 @@ async function officeSleep () {
   try { await officeLeaveDesk(abortGen) } catch (e) { logEvent('office', `could not back out from the desk: ${e.message}`) }
   try { await pathTo(OFFICE.bedApproach, 1, 10000) } catch (e) { logEvent('office', `could not reach the beds: ${e.message}`) }
   let found = false
-  for (const b of (officeIsMine() ? OFFICE_BEDS : OFFICE_BEDS.slice(1))) {
+  // The owner tries her own bed first; a visitor the second, then hers.
+  for (const b of (officeIsMine() ? OFFICE_BEDS : [OFFICE_BEDS[1], OFFICE_BEDS[0]])) {
     const bed = bot.blockAt(new Vec3(b.x, b.y, b.z))
     if (!bed || bed.name !== 'bed') continue
     found = true
@@ -18246,6 +18344,13 @@ let studioSession = null // { host, at, ms? }
 // STUDIO_PREP_MS the other bots answer only lines that name them.
 const STUDIO_PREP_MS = 5 * 60_000
 const STUDIO_PREP_RE = /\b(producer|note in the frame|from the frame|desk signal|signal heard|to the studio|up to floor three|today's guests?|book and quill|a letter from|on floor three)\b/i
+// This bot is booked for a show (walking up, or waiting in the green room) or
+// is its guest on air. A booking lapses on its own, so the hold cannot stick.
+// Autonomous chores and wanders do not start while it holds; eating, bed and
+// safety still do.
+function heldForShow () {
+  return !!botcastBooking || !!(botcastLive() && botcast?.me)
+}
 function broadcastUnderway () {
   // The show runs until its closing jingle, not just its wrap line.
   if (botcastLive() || botcastBooking || closingJinglePending()) return true
@@ -18334,6 +18439,7 @@ function noteHostTopic (message) {
 // was the guest's to answer (nothing else should handle it).
 function botcastHear (username, message, fromBot) {
   const namesMe = !!(nickRe && nickRe.test(message))
+  if (namesMe && !fromBot) noteNamedByPerson()
   const canGuest = brainMode !== 'helm'
   // The guest (on air or booked) takes "meet us at the studio" as meant for
   // it even unnamed: it is the one the show is waiting for.
@@ -18375,10 +18481,19 @@ function greenRoomHears (username, message) {
   // "Here we go": the host is about to press the jingle, so the guest keeps
   // quiet and lets it play.
   if (GREEN_ROOM_GO_RE.test(message)) { logEvent('botcast', 'green room: the host is starting, staying quiet'); return true }
+  // A line that names another guest and not this one is theirs to answer.
+  // Two guests named together answer in turn, in name order, the later one
+  // after hearing the earlier one.
+  const host = String(b.host).toLowerCase()
+  const others = crewNamedIn(message).filter(n => n !== host)
+  const namesMe = !!(nickRe && nickRe.test(message))
+  if (others.length && !namesMe) { logEvent('botcast', `green room: the host is talking to ${others.join(' and ')}; listening`); return true }
+  const order = namesMe && others.length ? [String(NICKNAME || bot.username).toLowerCase(), ...others].sort() : []
+  const wait = order.length ? order.indexOf(String(NICKNAME || bot.username).toLowerCase()) * BOTCAST_GUEST_TURN_MS : 0
   if (greenRoomBusy || (b.replies || 0) >= GREEN_ROOM_MAX_REPLIES) return true
   greenRoomBusy = true
   b.replies = (b.replies || 0) + 1
-  greenRoomLine(b).catch(e => logEvent('botcast', `green room: ${e.message}`)).finally(() => { greenRoomBusy = false })
+  greenRoomLine(b, wait).catch(e => logEvent('botcast', `green room: ${e.message}`)).finally(() => { greenRoomBusy = false })
   return true
 }
 // The "Running bits" section of the show's journal page: jokes the crew shares.
@@ -18389,10 +18504,10 @@ function botcastRunningBits () {
     return m ? m[1].trim() : null
   } catch { return null }
 }
-async function greenRoomLine (b) {
+async function greenRoomLine (b, wait = 0) {
   if (quietMode) return
   const heardAt = Date.now()
-  await sleep(1200)
+  await sleep(1200 + wait)
   const bits = botcastRunningBits()
   const context = [
     `It is ${describeTimeOfDay()}${bot.isRaining ? ' and raining' : ''}.`,
@@ -18402,6 +18517,7 @@ async function greenRoomLine (b) {
     bits ? `Running jokes the crew shares. Bring one up only if the talk leads there, and never read them out:\n${bits}` : null,
     EXPRESSIVE_VOICE_RULE,
     BOTCAST_BUTTON_RULE,
+    wheatPunHint(b.banter.slice(-3).join('\n')),
     'Answer what the host just said in one or two short sentences (at most about 200 characters), warm and playful, in your own voice. Do not start the show: never welcome the listeners, never name the show, never say you are on air. Do not sing or hum, not even a line: any song waits for the show. Invent no people, places or events. No lists, no stage directions.',
   ].filter(Boolean).join('\n\n')
   const line = await showVoiceLine(context, 220, 'green room voice')
@@ -19073,7 +19189,11 @@ async function tryBotcastBooking () {
 // A guest announces itself on reaching the studio, so the host knows it is in place.
 // A guest's arrival, varied: a persona's own functional.arrived pool if it
 // has one, else these. Each keeps the plain words "I'm here" or "here".
-const GUEST_ARRIVED_LINES = ["I'm here.", "Ok, I'm here.", "I'm here!", 'Here I am.', "Made it. I'm here.", "Okay, I'm here now.", "And... I'm here."]
+const GUEST_ARRIVED_LINES = [
+  "I'm here.", 'Here I am.', "Made it. I'm here.", "Right here, ready when you are.",
+  "I'm here, and I came straight up.", 'Here, and ready to begin.', "Present! I'm here.",
+  'Here at last.', "I'm here. Where shall I sit?", "Here, with time to spare.",
+]
 const guestArrivedLine = () => pickLine(personaPool('arrived', GUEST_ARRIVED_LINES))
 async function walkToStudioForBooking (b) {
   // Already in the studio: stay put. Fire duty pauses here as well, or the
@@ -19105,8 +19225,18 @@ async function walkToStudioForBooking (b) {
 async function playJingle (which = 'west') {
   const p = BOTCAST_JINGLES[which]
   if (!p) return { ok: false, error: `no ${which} jingle` }
-  const block = officeZone() === 'three' ? bot.blockAt(new Vec3(p.x, p.y, p.z)) : null
-  if (block && bot.entity.position.distanceTo(block.position.offset(0.5, 0.5, 0.5)) <= 4.5) {
+  const inReach = () => {
+    const b = officeZone() === 'three' ? bot.blockAt(new Vec3(p.x, p.y, p.z)) : null
+    return b && bot.entity.position.distanceTo(b.position.offset(0.5, 0.5, 0.5)) <= 4.5 ? b : null
+  }
+  // The host anywhere on floor three walks to the chair first, never presses
+  // from across the room.
+  if (officeIsMine() && officeZone() === 'three' && !hostSeated()) {
+    const r = await runStudioFloor('three')
+    if (!r.ok) return { ok: false, error: `could not get to the desk: ${r.error || 'busy'}` }
+  }
+  const block = inReach()
+  if (block) {
     jingleHeard.selfPressAt = Date.now()
     await bot.activateBlock(block)
     logEvent('botcast', `${which} jingle from the desk`)
@@ -19751,16 +19881,26 @@ setInterval(() => {
   sendCommand('/kill @e[type=thaumcraft:wisp]')
 }, WISP_SWEEP_MS)
 
-// A visiting bot in the office walks home before dusk, unless a show is on
-// or it is busy; past bedtime it stays indoors and takes the visitor's bed.
+// A visiting bot in the studio building walks home once it has nothing to
+// stay for: after OFFICE_VISITOR_LINGER_MS with no show on, booked or in its
+// green room, no closing jingle to come, no task and no person talking to it
+// by name, and at dusk at once. Past bedtime it stays indoors and sleeps there.
+const OFFICE_VISITOR_LINGER_MS = 3 * 60_000
 let officeVisitorLeaving = false
+let officeVisitorIdleSince = 0
+function noteNamedByPerson () { officeVisitorIdleSince = 0 }
 setInterval(() => {
-  if (officeIsMine() || officeVisitorLeaving || !rawState.spawned || bot.isSleeping) return
-  if (brainMode === 'helm' || !officeZone() || botcastLive() || taskBusy()) return
+  if (officeIsMine() || officeVisitorLeaving || !rawState.spawned || bot.isSleeping) { officeVisitorIdleSince = 0; return }
+  if (brainMode === 'helm' || !officeZone() || broadcastUnderway() || closingJinglePending() || taskBusy() || followTarget) { officeVisitorIdleSince = 0; return }
   const t = bot.time?.timeOfDay ?? 0
-  if (t < OFFICE_VISITOR_HOME_TICK || isBedtime() || !bot.time?.isDay) return
+  if (isBedtime() || !bot.time?.isDay) { officeVisitorIdleSince = 0; return }
+  const now = Date.now()
+  if (!officeVisitorIdleSince) officeVisitorIdleSince = now
+  const dusk = t >= OFFICE_VISITOR_HOME_TICK
+  if (!dusk && now - officeVisitorIdleSince < OFFICE_VISITOR_LINGER_MS) return
+  officeVisitorIdleSince = 0
   officeVisitorLeaving = true
-  logEvent('office', `a visitor here at dusk (tick ${t}) — walking home`)
+  logEvent('office', dusk ? `a visitor here at dusk (tick ${t}) — walking home` : 'nothing on at the studio — walking home')
   runWalkRoute('farm_to_office', { reverse: true, fromNearest: true })
     .catch(e => logEvent('office', `walk home failed: ${e.message}`))
     .finally(() => { officeVisitorLeaving = false })
@@ -20119,11 +20259,14 @@ bot.on('playerJoined', (player) => {
 // would chatter over the broadcast. The studio's host tells it, silently, with
 // the bare code ".z" (the narrator skips dot codes): a crew bot hearing ".z"
 // from the host treats the show as on air and listens until the wrap. Sent
-// twice, since a bot just logging in may miss the first.
+// twice, since a bot just logging in may miss the first. Only for a show
+// actually on air: in the green room (a booking, the jingle not yet played)
+// a ".z" would turn the bot into a listener, so it could no longer be booked
+// or brought on as a guest.
 function tellLateJoinerShowIsOn (username) {
   if (!officeIsMine() || !looksLikeBot(username)) return
   for (const ms of [3000, 9000]) {
-    setTimeout(() => { if (broadcastUnderway()) { sendCommand('/me .z'); logEvent('botcast', `told ${username} the show is on air (.z)`) } }, ms)
+    setTimeout(() => { if (botcastLive()) { sendCommand('/me .z'); logEvent('botcast', `told ${username} the show is on air (.z)`) } }, ms)
   }
 }
 // A goodbye when a player leaves: one bot says it, not the whole crew. None

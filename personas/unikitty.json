@@ -12,6 +12,14 @@
     "Hiiii friend!! Welcome to the field of pure happiness and also wheat!"
   ],
   "functional": {
+    "arrived": [
+      "I'm here! Yay!",
+      "Here! Sparkly and on time!",
+      "Ta-da! I'm here!",
+      "Here I am, ready to be super positive!",
+      "I'm here! Did somebody say show? I love shows!",
+      "Here! I skipped the whole way up."
+    ],
     "followBedtime": [
       {
         "text": "Ooh! Nighttime adventure! EVERYTHING IS MORE EXCITING IN THE DARK!",

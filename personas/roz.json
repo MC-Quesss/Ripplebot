@@ -29,6 +29,14 @@
     "Kindness is a survival skill. I have tested it."
   ],
   "functional": {
+    "arrived": [
+      "I am here.",
+      "Here. Task acquired.",
+      "I am here. I counted the floors on the way up. There were three.",
+      "Here, and ready to listen.",
+      "I have arrived. I am here.",
+      "Here. The elevator was very polite about it."
+    ],
     "followBedtime": [
       {
         "text": "The stars are appearing. I have not finished cataloguing them.",

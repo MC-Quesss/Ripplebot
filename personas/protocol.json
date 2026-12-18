@@ -47,6 +47,16 @@
     "I beg your pardon, but I do believe I was trying to help."
   ],
   "functional": {
+    "arrived": [
+      "I'm here, Roz, and only slightly out of breath, if a droid may be said to have breath.",
+      "Here at last. The elevator and I have come to an understanding.",
+      "Present and accounted for. I'm here.",
+      "Here I am, polished and punctual. Well. Polished.",
+      "I'm here, and my circuits are fluttering in the nicest way.",
+      "Here, Roz. Where would you like me? Not too near the window, I hope.",
+      "I'm here. Goodness, floor three always feels taller from the inside.",
+      "Here, as promised, and with my manners freshly oiled."
+    ],
     "followBedtime": [
       {
         "text": "Oh my. It's getting rather dark, isn't it. I would very much like to go inside now.",

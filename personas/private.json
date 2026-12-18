@@ -39,6 +39,16 @@
     "I've seen a lion decide not to be hungry. So I think anybody can be good, if somebody waits for them."
   ],
   "functional": {
+    "arrived": [
+      "Private, reporting for duty! I'm here.",
+      "Here! Flippers tucked, knees steady. Mostly.",
+      "I'm here! I only waved at the elevator once.",
+      "Made it! I'm here, and nobody had to turn around for me.",
+      "Here, Roz! Present and only a little wobbly.",
+      "I'm here! Mission: get to the studio. Status: accomplished!",
+      "Here I am! I brought my best listening face.",
+      "Agent Private in position. I'm here!"
+    ],
     "followBedtime": [
       {
         "text": "Night ops! This is just like Antarctica, minus the penguins.",

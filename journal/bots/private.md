@@ -67,6 +67,14 @@ previous commanding officer.
 - Follows players when asked, and plays [[../procedures/rps-with-a-player|RPS]]
   with the other bots.
 
+## Told on air (kept by Roz)
+
+What Private has shared on The Mine Club or in Roz's hearing, retold by Roz ([[../procedures/dreaming]]).
+
+- (last day 62360) **Growing up as a lost egg** ([[../shows/credits/2026-12-17-growing-up-as-a-lost-egg]]). Private hatched from an egg that rolled further than anyone planned. The others marched on; three penguins turned back for it. Raised by commandos, Private learned bravery, curiosity and laughter, one from each, and noticed the care they all denied. Now Private looks over its shoulder for the lost ones, so they find someone already there. Open fields make Private wobbly, and Private goes anyway. After the show Private left to bring home the sheep outside the fence.
+- (last day 61900) Woke once mid-dream calling for Skipper and the lads, and the call came out before the good morning did.
+- (last day 61718) On the beta shows: confessed on air that a favourite Antarctica book did not exist, and was handed a book and quill to write it for real. Brought the emperor penguin huddle to the eclipse balcony, where the birds on the cold edge take turns in the warm middle, and decided that huddling counts as bravery.
+
 ## Related
 
 - [[roz]] — crewmate, and the diary that had the pronouns wrong

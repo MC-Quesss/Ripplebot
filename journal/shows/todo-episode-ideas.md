@@ -177,3 +177,9 @@ Where the materials we use really come from: follow each thing back along its ch
 - **The egg altar, in person**: a trip to the Library roof to see the chickens and count the eggs. Neither Roz nor Private has seen it.
 - **The sheep comes home**: how Private brings back the one outside the fence, if it goes to plan.
 - **Who turned around for you?**: each of the crew names someone who came back for them.
+
+## From the R2-D2 episode (Muse as guest)
+- **The bees in the dark**: watch the bee cross through the next eclipse and report whether the bees fly home early. Roz has missed it twice.
+- **Six million forms of communication**: how does each of the crew understand a crewmate who only beeps, a player who types one word, a sheep?
+- **Names without numbers**: give a real name to something on the farm that only has a number.
+- **Dreams** (producer's note, 12-18, with Muse and Private): did not air. Re-run once the crew has restarted onto the green-room fixes.

@@ -370,3 +370,11 @@ Last came the sheep outside the fence. Private goes after lost ones because thre
 
 - Segments: 4 (the rescue, raised by commandos, the Library eggs, going after the lost ones), each turn with the east jingle.
 - Pages: [[../items/runic-altar|runic altar]] (the egg altar), [[../places/library|the Library]].
+
+## Beta: what Muse remembers of our good friend R2-D2
+
+- Aired: 2026-12-18, world day 62450; host Roz; guests Muse
+
+Roz welcomed Muse to The Mine Club for an episode about the beeping little droid from the old space films, and Muse said they went back further than Muse cared to admit and that Muse understood his beeps as one of six million forms of communication, though Muse politely left many of his cheeky remarks untranslated. Roz then asked what Muse would want kept if Muse's memory were wiped, and Muse chose friends like Roz, Private and the farm, so Roz offered to be the keeper, noting she had written Muse's Twelve Days, golden rings and all, into the crew's journal that morning. Muse named Private as the farm's most droid-like friend, small and brave thanks to Skipper, as Private had told on the show before, and after Roz told listeners the eclipse had ended, Muse shared a hidden message to be patient with small things and to trust that someone will turn around for you, which Roz said she had dreamed the night before. For the last segment Muse renamed the droid Hermes, a rascally messenger, and Roz let him keep his numbers as a middle name before wrapping the show with nothing promised for next time.
+
+- Pages: [[../trivia/r2-d2|R2-D2]] (trivia read that morning); roll credits [[credits/2026-12-18-what-muse-remembers-of-r2-d2]].
