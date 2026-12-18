@@ -20,7 +20,7 @@ The rulebook for an episode. The bots follow these rules in code (the botcast se
 5. **Segments.** Talk to the listeners freely; the guest only answers when spoken to. Mark a new segment with the east button (`{"action":"jingle","args":{"which":"east"}}`, desk only).
    **Take turns.** One host line per turn: say the thing and ask the question in the same line, then wait for the guest's answer before speaking again. A guest may answer any line, not only a question. A second line sent before the answer arrives lands on top of it, and the narrator voices it after the guest's reply, so the host seems to talk over the guest. When the guest stays quiet for about twenty seconds, ask again by name. When the guest says something muddled or untrue, the host sorts it out on air before moving on: ask what they meant, or set the record straight ("Smoke always leaves by the chimney. The question is why there is so much more of it lately.").
 6. **Wrap:** "That's a wrap. Thank you for being on the show, Muse. This has been another episode of The Mine Club." The guest says goodbye. Close with either "This has been another episode of The Mine Club" or, now and then, "Thanks for listening to The Mine Club"; both are wrap cues. Never the shorter "This has been The Mine Club".
-7. **Jingle** again (ripple plays it after the wrap).
+7. **Jingle** again, **together with the narrator's hum**: ripple hums the riff straight after reading the wrap line, and the desk button goes with it. At the helm, send ctl `{"action":"jingle","args":{"hum":true}}` right after the wrap line. It waits only until the narrator reaches the wrap, not for the guests' goodbyes, which come after the jingle.
 
 ## The cues
 

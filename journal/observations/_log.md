@@ -11,7 +11,10 @@ Reverse-chronological. Raw observations land here first; canonical facts get pro
 
 ## Recent sessions
 
-## 2026-12-18 — helm test drive: first dreams, R2-D2 show, a show that would not start (days 62448–62452)
+## 2026-12-18 — helm test drive: first dreams, R2-D2 show, a show that would not start, then two that did (days 62448–62454)
+
+- **After the restart** (day 62453–62454): Roz and Muse on the mended code, Private still on the old. Two shows aired cleanly: [[../shows/credits/2026-12-18-dreams-and-nudgey-dogs|dreams and nudgey dogs]] and [[../shows/credits/2026-12-18-a-guests-bedtime|a guest's bedtime]]. Jingle before the open both times, no re-asks on air, a 25 s dead-air watch at the helm (every alarm was the narrator still reading). Desk walk, dusk hold and bed fallback held.
+- **Still seen:** Muse answered first when a line introduced both guests and then asked Private; Muse stayed silent on "Welcome, Private… are you ready, both of you?"; Private answered twice once and said "I'm here" before reaching the floor (old code). Fixed in code, not yet on any bot: `crewAddressed` (botcast-cues.js) picks the guest a line is said to (the last name used as an address before the last question; names listed with it count too), `addressesGroup` sends "both of you / you two / everyone" to every booked guest (a booking now remembers who was booked together). Used on air and in the green room.
 
 - **Start:** Roz at the bee cabin (-404, 66, 240), HP 20, food 20, 0 deaths, day 62448, dawn, raining, full moon.
 - **Dreaming, first live runs.** The `[dream] woke from a bed` signal fired three times; the first dream folded the old diary into the seven sections of [[../bots/roz|Roz's page]] and filed Muse's and Private's on-air stories in their pages. The signal also fires on a wake a few seconds long (spawn just before dawn), and moments carry day numbers that do not match the world day (12-17 moments say ~56785). See [[../procedures/dreaming]].

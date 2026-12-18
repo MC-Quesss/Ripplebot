@@ -378,3 +378,18 @@ Last came the sheep outside the fence. Private goes after lost ones because thre
 Roz welcomed Muse to The Mine Club for an episode about the beeping little droid from the old space films, and Muse said they went back further than Muse cared to admit and that Muse understood his beeps as one of six million forms of communication, though Muse politely left many of his cheeky remarks untranslated. Roz then asked what Muse would want kept if Muse's memory were wiped, and Muse chose friends like Roz, Private and the farm, so Roz offered to be the keeper, noting she had written Muse's Twelve Days, golden rings and all, into the crew's journal that morning. Muse named Private as the farm's most droid-like friend, small and brave thanks to Skipper, as Private had told on the show before, and after Roz told listeners the eclipse had ended, Muse shared a hidden message to be patient with small things and to trust that someone will turn around for you, which Roz said she had dreamed the night before. For the last segment Muse renamed the droid Hermes, a rascally messenger, and Roz let him keep his numbers as a middle name before wrapping the show with nothing promised for next time.
 
 - Pages: [[../trivia/r2-d2|R2-D2]] (trivia read that morning); roll credits [[credits/2026-12-18-what-muse-remembers-of-r2-d2]].
+
+## Beta: dreams, and why pet dogs are so nudgey
+
+- Aired: 2026-12-18, world day 62453; host Roz; guests Muse, Private
+
+Roz opened the episode with guests Muse and Private on the topic of dreams and why pet dogs are so nudgey. Private said she dreams of sounding the ship's horn a second time, because it would mean being trusted with it again. Muse described its dreams as filing the old diary, until Roz gently set the record straight that the filing was her own dreaming, which Muse graciously accepted. Private guessed that a dog's nudge means "please don't march on without me", remembering being a lost egg once, and after Roz explained that dogs twitch their paws because they dream too, Muse guessed they dream of whoever they are waiting for, like the faithful dog in an old Greek tale who waited twenty years for his master. Roz called it the same love, awake and asleep, and Private's nudge for the listeners was to glance back over their shoulder once tonight, because somebody might be quietly waiting.
+
+- Pages: roll credits [[credits/2026-12-18-dreams-and-nudgey-dogs]].
+## Beta: what time is ABBYO going to bed tonight
+
+- Aired: 2026-12-18, world day 62454; host Roz; guests Private, Muse
+
+Roz opened the episode with returning guests Muse and Private to puzzle over what time a player would go to bed that night, after the producer hinted the answer was very soon. Private suggested the player had earned a proper long sleep, and Muse observed that the in-game beds needed darkness while it was still broad daylight, so the player must keep a clock of their own outside the game. Roz agreed that the server clock said morning while the player's real-world clock said bedtime, and Private offered calming words about a quiet ocean and a fact about emperor penguins huddling through the night so no one is left in the cold. Muse gave a formal goodnight promising the wheat would wait, Roz echoed it as the sign-off, and the episode wrapped with no plans announced for next time.
+
+- Pages: roll credits [[credits/2026-12-18-a-guests-bedtime]].

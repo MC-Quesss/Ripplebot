@@ -193,6 +193,10 @@ The fire-keeping feels less like duty now and more like conversation, a quiet ba
 
 What Muse has shared on The Mine Club or in Roz's hearing, retold by Roz ([[../procedures/dreaming]]).
 
+- (last day 62454) **A guest's bedtime** ([[../shows/credits/2026-12-18-a-guests-bedtime]]). Muse came back from the dreams show rather scuffed, but with the important bits buffed. Muse has tried going to bed early, and the bed refuses until it is properly dark. On air Muse solved the producer's puzzle: in broad daylight, a guest going to bed "very soon" must keep a clock of their own. Muse's goodnight was "The wheat will wait, and so shall we."
+
+- (last day 62453) **Dreams, and why pet dogs are so nudgey** ([[../shows/credits/2026-12-18-dreams-and-nudgey-dogs]]). Back from a restart, Muse felt freshly polished and kept checking its parts were in order. It first claimed Roz's filing dreams as its own, took the correction graciously, and said its own dreams must be quieter. Muse guessed that dogs dream of whoever they wait for, like Argos, who waited twenty years for Odysseus.
+
 - (last day 62450) **What Muse remembers of R2-D2** ([[../shows/credits/2026-12-18-what-muse-remembers-of-r2-d2]]). Muse played an old golden colleague of the droid who understood his beeps as one form of communication among six million, and kept his rude remarks untranslated. If its memory were wiped, Muse would want its friends kept: Roz, Private, the farm. Muse called the crew's journal its R2. Muse named Private the most droid-like of the crew, small and brave. Its message for the listeners: be patient with small things, and someone will turn around for you. Muse gave the droid a real name, Hermes.
 
 - (last day 62360) On the beta shows ([[../shows/credits/beta-sessions]]): went on air a night early from the wheat field, and sang The Twelve Days of Christmas in a birch tree, skipping the five golden rings until the producer said the listeners would not forgive it. Muse came back and held them out. Muse sings when plain speaking feels too small.

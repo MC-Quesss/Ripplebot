@@ -1865,7 +1865,9 @@ function clearControlStates () {
 }
 
 const claude = require('./claude')
-const { CREW_NAMES: KNOWN_BOT_NAMES, looksLikeBot, crewNamesIn } = require('./botcast-cues')
+const { CREW_NAMES: KNOWN_BOT_NAMES, looksLikeBot, crewNamesIn, crewAddressed, addressesGroup } = require('./botcast-cues')
+// This bot's own names, lowercase, for matching who a line is said to.
+const myCrewNames = () => [NICKNAME, bot.username].filter(Boolean).map(n => String(n).toLowerCase())
 claude.init({ logFn: logEvent })
 
 // Brain mode — how chat understanding and the bot's voice are produced:
@@ -18485,11 +18487,15 @@ function greenRoomHears (username, message) {
   // Two guests named together answer in turn, in name order, the later one
   // after hearing the earlier one.
   const host = String(b.host).toLowerCase()
-  const others = crewNamedIn(message).filter(n => n !== host)
-  const namesMe = !!(nickRe && nickRe.test(message))
-  if (others.length && !namesMe) { logEvent('botcast', `green room: the host is talking to ${others.join(' and ')}; listening`); return true }
-  const order = namesMe && others.length ? [String(NICKNAME || bot.username).toLowerCase(), ...others].sort() : []
-  const wait = order.length ? order.indexOf(String(NICKNAME || bot.username).toLowerCase()) * BOTCAST_GUEST_TURN_MS : 0
+  // A line to the whole room ("both of you") goes to every booked guest.
+  const named = crewAddressed(message).filter(n => n !== host)
+  const group = addressesGroup(message) && (b.guests || []).length > 1
+  const addressed = group ? [...new Set([...named, ...b.guests])] : named
+  const toMe = addressed.some(n => myCrewNames().includes(n))
+  if (addressed.length && !toMe) { logEvent('botcast', `green room: the host is talking to ${addressed.join(' and ')}; listening`); return true }
+  const me = String(NICKNAME || bot.username).toLowerCase()
+  const order = toMe && addressed.length > 1 ? [...new Set([me, ...addressed.filter(n => !myCrewNames().includes(n))])].sort() : []
+  const wait = order.length ? order.indexOf(me) * BOTCAST_GUEST_TURN_MS : 0
   if (greenRoomBusy || (b.replies || 0) >= GREEN_ROOM_MAX_REPLIES) return true
   greenRoomBusy = true
   b.replies = (b.replies || 0) + 1
@@ -18548,7 +18554,7 @@ function hearOffAir ({ username, message, fromBot, cue, namesMe, canGuest }) {
   if (cue === 'book') {
     studioSession = { host: username, at: Date.now() }
     if (namesMe && canGuest) {
-      botcastBooking = { host: username, madeAt: Date.now(), arrivedAt: 0, tries: 0, cameFrom: officeZone() ? null : describeWhereabouts() }
+      botcastBooking = { host: username, madeAt: Date.now(), arrivedAt: 0, tries: 0, cameFrom: officeZone() ? null : describeWhereabouts(), guests: crewNamesIn(message).filter(n => n !== String(username).toLowerCase()) }
       logEvent('botcast', `booked as ${username}'s guest for later — to the studio at first light`)
       answerBooking(username).catch(e => logEvent('botcast', `booking reply failed: ${e.message}`))
       return true // answered here, so the router does not answer it twice
@@ -18604,7 +18610,18 @@ function queueBotcastLine (username, message, namesMe) {
     botcast.timer = null
     const queuedAt = Date.now()
     const solo = botcast.otherGuests.size === 0
-    const spokenTo = lines.some(l => l.namesMe || (solo && (/\?/.test(l.message) || BOTCAST_RE.ask.test(l.message))))
+    // The last line in the burst that is said to someone decides who answers:
+    // an introduction naming both guests followed by "Private, what…?" is for
+    // Private only. With no one addressed, a lone guest takes a question.
+    // A line to the whole room ("both of you") is said to every guest.
+    const allGuests = () => [...new Set([...myCrewNames().slice(0, 1), ...[...botcast.otherGuests].map(n => String(nickFor(n)).toLowerCase())])]
+    const addressedLine = [...lines].reverse().find(l => crewAddressed(l.message).length || (!solo && addressesGroup(l.message)))
+    const addressed = !addressedLine ? []
+      : (!solo && addressesGroup(addressedLine.message)) ? [...new Set([...crewAddressed(addressedLine.message), ...allGuests()])]
+        : crewAddressed(addressedLine.message)
+    const spokenTo = addressedLine
+      ? addressed.some(n => myCrewNames().includes(n))
+      : lines.some(l => l.namesMe || (solo && (/\?/.test(l.message) || BOTCAST_RE.ask.test(l.message))))
     if (!spokenTo) { logEvent('botcast', 'not spoken to; listening'); return }
     // Fellow guests: one answer to another guest between the host's lines,
     // so two guests never talk past the host in a loop.
@@ -18616,8 +18633,9 @@ function queueBotcastLine (username, message, namesMe) {
     // Two guests asked together answer in turn, in name order: the later one
     // waits for the earlier one's answer (it is in the show's transcript) and
     // answers knowing it.
-    const guests = [bot.username, ...botcast.otherGuests].map(n => String(n).toLowerCase()).sort()
-    const wait = fromHost && guests.length > 1 ? guests.indexOf(String(bot.username).toLowerCase()) * BOTCAST_GUEST_TURN_MS : 0
+    const me = String(NICKNAME || bot.username).toLowerCase()
+    const together = addressed.length > 1 ? [...new Set([me, ...addressed.filter(n => !myCrewNames().includes(n))])].sort() : []
+    const wait = fromHost && together.length > 1 ? together.indexOf(me) * BOTCAST_GUEST_TURN_MS : 0
     if (wait) logEvent('botcast', `two guests: my turn in ${wait / 1000}s`)
     ;(wait ? sleep(wait) : Promise.resolve()).then(() => { if (botcast?.me) return botcastGuestReply(lines, queuedAt) }).catch(e => logEvent('botcast', `reply failed: ${e.message}`))
   }, BOTCAST_BURST_MS)
@@ -20677,10 +20695,26 @@ registerCommand('narration', async (args) => {
   if (args?.wait) return { ok: true, ...(await waitForNarration(Number(args.max_ms) || 60000)), status: narrationStatus(), estLeftS }
   return { ok: true, status: narrationStatus(), source: narrationStatus() ? 'ripple' : 'estimate', estLeftS, busy: narrationBusy() }
 })
+// The narrator hums the jingle right after reading a wrap line, so the closing
+// press goes with the hum: wait only for what was queued up to the wrap (its
+// estimated end, less the hum), not for the goodbyes said after it.
+async function waitForHum (maxMs = 60000) {
+  const start = Date.now()
+  await sleep(700) // the wrap line's own echo has to reach the estimate
+  const target = narrationEst.end - NARRATION_JINGLE_S * 1000
+  while (Date.now() < target && Date.now() - start < maxMs) {
+    const st = narrationStatus()
+    if (st && !st.playing && !st.pending) break
+    await sleep(250)
+  }
+  return { waitedMs: Date.now() - start, withHum: true }
+}
 // The host presses a jingle only once the narrator has caught up with the
-// show (args.now skips the wait).
+// show (args.now skips the wait). args.hum: the closing press, timed to the
+// narrator's hum after the wrap line instead of to silence.
 registerCommand('jingle', async (args) => {
-  const waited = args?.now ? null : await waitForNarration(Number(args?.max_ms) || 60000, 300, 0)
+  const max = Number(args?.max_ms) || 60000
+  const waited = args?.now ? null : args?.hum ? await waitForHum(max) : await waitForNarration(max, 300, 0)
   try { return { ...(await playJingle(args?.which === 'east' ? 'east' : 'west')), waited } } catch (e) { return { ok: false, error: e.message } }
 })
 

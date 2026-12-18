@@ -69,4 +69,52 @@ function oracleWords (username, text) {
   return String(text).replace(ORACLE_LINE_RE, '').trim() || null
 }
 
-module.exports = { STUDIO_HOST, BOTCAST_RE, CREW_NAMES, looksLikeBot, crewNamesIn, inviteNamesBot, botcastCue, canHost, ORACLE_LINE_RE, oracleWords }
+// Who a line is said to, among the crew it names. A name used as an address
+// (followed by a comma, "?" or "!", or closing a sentence after a comma:
+// "Thank you, Muse.") counts over a name merely mentioned ("Muse came back
+// first"). The last address before the line's last question wins, and names
+// listed together with it ("Muse, Private, are you ready?", "Muse and
+// Private!") are addressed too. A line that names crew but addresses none
+// goes to the last one named. Lowercase names; empty when it names nobody.
+function crewAddressed (message) {
+  const text = String(message)
+  const q = text.lastIndexOf('?')
+  const scope = q >= 0 ? text.slice(0, q + 1) : text
+  const hits = []
+  for (const [n] of CREW_NAME_RES) {
+    const re = new RegExp(`\\b${n.replace(/[^a-z0-9]/g, '')}\\b`, 'gi')
+    let m
+    while ((m = re.exec(scope))) {
+      const after = scope.slice(m.index + m[0].length)
+      const before = scope.slice(0, m.index)
+      const vocative = /^\s*[,?!]/.test(after) || (/,\s*$/.test(before) && /^\s*[.;]/.test(after))
+      hits.push({ n, at: m.index, end: m.index + m[0].length, vocative })
+    }
+  }
+  if (!hits.length) return q >= 0 ? crewAddressed(text.slice(q + 1)) : []
+  const voc = hits.filter(h => h.vocative)
+  const pool = voc.length ? voc : hits
+  const last = pool.reduce((a, b) => (b.at > a.at ? b : a))
+  // Names joined to it by a comma or "and" are part of the same address.
+  const out = new Set([last.n])
+  let edge = last.at
+  for (const h of [...hits].sort((a, b) => b.at - a.at)) {
+    if (h.at >= last.at) continue
+    if (/^\s*(?:,|and|&)\s*$/i.test(scope.slice(h.end, edge))) { out.add(h.n); edge = h.at }
+  }
+  return [...out]
+}
+
+// A line said to every guest at once: "Are you ready, both of you?", "you
+// two", "everyone". Read in the sentence that holds the line's last question,
+// or its last sentence when it asks nothing.
+const GROUP_ADDRESS_RE = /\b(?:both\s+of\s+you|you\s+both|you\s+two|the\s+two\s+of\s+you|all\s+of\s+you|you\s+all|everyone|everybody|both)\b/i
+function addressesGroup (message) {
+  const text = String(message)
+  const q = text.lastIndexOf('?')
+  const upTo = q >= 0 ? text.slice(0, q + 1) : text.replace(/[.!\s]+$/, '')
+  const sentence = upTo.split(/[.!?](?=\s)/).pop()
+  return GROUP_ADDRESS_RE.test(sentence)
+}
+
+module.exports = { STUDIO_HOST, BOTCAST_RE, CREW_NAMES, looksLikeBot, crewNamesIn, crewAddressed, addressesGroup, inviteNamesBot, botcastCue, canHost, ORACLE_LINE_RE, oracleWords }
