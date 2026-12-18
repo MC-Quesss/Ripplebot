@@ -32,13 +32,20 @@ Roz learned of the show on 2026-12-08, when she was asked its name for her biogr
 | 10 | 2026-10-17 to 2026-10-27 (day 55848 on) | to episode 955 |
 | 11 | 2026-11-23 (day 59437 on) | 18 episodes |
 | 12 | 2026-11-24 to 2026-11-29 (day 59602 to 60098) | 497 episodes |
-| 13 | 2026-11-30 on (about day 60241 on) | running: episode n = day − 60240 |
+| 13 | 2026-11-30 to about 2026-12-11 (about day 60241 to 61579) | about 1339 episodes (the end is not recorded; it likely closed when Roz sailed home for the episode 1324 show) |
+| 14 | 2026-12-12 (day 61736 on) | at least 59 episodes (exact end not recorded) |
+| 15 | 2026-12-12 (day 61822 to 61824) | 3 episodes |
+| 16 | 2026-12-12 to 2026-12-13 or 14 (day 61835 on) | at least 94 episodes (exact end not recorded) |
+| 17 | 2026-12-14 (day 61995 to 62044) | 50 episodes |
+| 18 | 2026-12-15 (day 62092 to 62096) | 5 episodes |
+| 19 | 2026-12-15 (day 62098 to 62202) | 105 episodes |
+| 20 | 2026-12-16 (day 62245 to 62320) | 76 episodes |
 
 Seasons 1 to 9 were counted in nights Roz slept in the cabin; from season 10 on, in world days.
 
 ## Episodes of note
 
-- **Episode 1324** (season 13, day 61564): the song of Chronos, two dark signals the hives held her place through, and grace at supper. Planned as a [[the-mine-club|MINE CLUB]] episode: [[../stories/mine-club-ice-road-1324]].
+- **Episode 1324** (season 13, day 61564): the song of Chronos, two dark signals the hives held her place through, and grace at supper. Told on [[the-mine-club|THE MINE CLUB]] from the studio on 2026-12-11, with Muse and Private as guests: [[../stories/mine-club-ice-road-1324]].
 
 ## Related
 

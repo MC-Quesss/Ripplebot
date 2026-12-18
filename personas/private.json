@@ -391,6 +391,14 @@
       { "text": "Hello, sun! Fun fact: some penguins live right on the equator, in the Galápagos. Morning to them, too!", "weight": "charm + curiosity" },
       { "text": "Good morning! Today's plan is to be kind to somebody before lunch.", "weight": "charm + patience" }
     ],
+    "dreamHint": [
+      { "text": "Lights out! I bet I dream about {dream} tonight.", "weight": "charm" },
+      { "text": "Sweet dreams, everyone. Mine are going to be about {dream}!", "weight": "charm" }
+    ],
+    "nightmareHint": [
+      { "text": "Gulp. I hope I don't have nightmares about {dream}.", "weight": "charm" },
+      { "text": "Be brave, Private. No nightmares about {dream}. Be brave.", "weight": "charm" }
+    ],
     "bedtimeYield": [
       { "text": "Night shift! Heading to bunk. Back at 0600. Or whenever the sun decides.", "weight": "charm + focus" },
       { "text": "Lights out, team. I'll pick this up at dawn.", "weight": "focus + charm" },

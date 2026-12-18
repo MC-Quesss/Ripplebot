@@ -1,177 +1,161 @@
-# Bot Memory Overhaul — Design Notes
+# Bot Memory — Design Notes (pass 2: moments and helm dreams)
 
-Designed 2026-07-03 in conversation with the user; written to seed a fresh-context
-implementation pass (same pattern as FIRE_OVERHAUL_NOTES.md, which worked). Read
-this whole file before touching diary/journal code in bot.js.
+Pass 2 of the memory design, decided with the user on 2026-12-17. It replaces
+pass 1 (2026-07-03: an LLM diary with an automatic dawn "dream" call in
+bot.js); that text is in git history. Read this whole file before touching
+moments, journal pages or dreaming.
 
-## The problem (observed, not theorized)
+## The idea in one paragraph
 
-The per-bot diary (`journal/bots/<persona>.md`) appends one LLM-written entry per
-in-game day, forever. Evidence of failure, seen live 2026-07-03:
+Every bot collects **interesting moments**: firsts, rarities, milestones and
+one-off acts, never daily chores. They are what a bot tells when asked
+"what's new?" on The Mine Club. **Only Roz dreams**, and only with the
+operator at the helm: each time she wakes from a bed, the operator, as Roz,
+reads her new moments and writes their meaning into the journal. Roz is the
+**custodian of the journal for every bot**: what another bot shares on air,
+Roz files in that bot's page from this machine, which is the copy that gets
+committed. When a dream connects things in a way worth sharing, Roz may say
+one line about it in chat and go on with her day.
 
-- Days 45899, 45900, 45901 are **byte-for-byte identical** entries — the LLM,
-  given an empty event buffer, converges on the same invented prose every night
-  ("fifty-four potatoes" — the chest actually held 73 baked).
-- `DIARY_MAX_EVENTS = 40` silently discards every event after the 40th
-  (`diaryNote` returns early) — a busy day loses its afternoon.
-- The day buffer is in-memory only — a crash at dusk erases the whole day.
-- File grows without bound; old entries are unreachable noise.
+## Decisions (the requirements)
 
-## User directives (the requirements)
+1. **No model call writes memory in bot.js.** No nightly LLM diary (retired),
+   no API dream. Deep thinking is real but costly; under the Oceanside way it
+   is spent only where its results are kept, and only Roz's machine commits.
+2. **Every bot captures moments, in code.** Deterministic and free, so every
+   bot can be a good guest.
+3. **A high bar for "interesting".** Harvesting wheat is never a moment. A
+   first (a song never heard, a new player met, a new place seen), something
+   rare (an eclipse), a milestone (the coffee chest full to the brim) or a
+   one-off act (a book, a tale, a show, a death) is.
+4. **Moments append forever** (`data/moments.json`, per machine, not in git).
+   Growth is fine: the other machines are restored from the repo from time to
+   time, which clears them.
+5. **Only Roz dreams, only in helm, every time she wakes from a bed.** A night
+   skipped before she reaches a bed brings no dream. Asleep in a bed when the
+   night skips: she dreams, even with duties waiting (fire duty, a show); the
+   dream takes the operator a moment and the bot carries on meanwhile.
+6. **Roz is the custodian.** `journal/bots/<persona>.md` pages are kept by
+   Roz on this machine. Other bots' moments reach the repo only by being told
+   on air (or in Roz's hearing); Roz writes them into their pages in the
+   third person, as her record, never in their voice.
+7. **An insight earns its line.** A dream that connects real memories into
+   something worth sharing (a wisdom, a philosophical link) may be said in
+   chat once, by Roz only, and becomes a moment she can tell on air.
+8. **Never players' voices.** Retold, never quoted; no player names in the
+   pages; nothing about anyone's life outside the game; no usage or cost
+   numbers.
 
-1. **No unbounded append.** The Day-N log format dies. The diary becomes a
-   fixed-shape file: scoreboard + short-term + capped topic sections.
-2. **Scoreboard, not log** — live state (baked in chest, raw on hand, deaths,
-   streaks, fire-duty status) in one managed block, overwritten in place.
-3. **Topic sections** (long-term memory), each a managed block like the existing
-   `<!-- music:start -->` (that pattern is liked — generalize it):
-   - **Music** (exists, keeps its table)
-   - **Things I made** (creative)
-   - **Puzzles I solved** (problem-solving wins; the bot's engineering notebook)
-   - **Frustrations** (stuck/angry, unresolved — an item may later "move" to
-     Puzzles I solved; the dream can narrate that arc)
-   - **Hard lessons** (deaths/near-misses in actionable form: "never push
-     forward through the spruce door — walk_until only")
-   - **The family** (impressions of other bots and players)
-4. **Short-term = yesterday, complete, overwritten daily.** Descriptive and
-   FULL fidelity — capture must be complete; only interpretation is deferred.
-   "Dumb now means dumb later": detail not recorded is unrecoverable. No
-   filtering at capture time, no LLM at capture time.
-5. **Dreaming at dawn.** Nights are skipped on this server, so consolidation
-   runs first thing on wake — before eating, before anything — simulating
-   dreaming: review short-term from yesterday, coalesce into long-term topics.
-6. **Memories evolve.** Similar/repeated events MERGE and STRENGTHEN. Repetition
-   turns episodes into beliefs/traits ("(×43) I keep the fire; the family
-   eats"). Merge-rewrites let wording drift and generalize over time —
-   deliberate; matches the house myth-and-legend culture (and the no-verbatim-
-   player-quotes rule, which applies here too).
-7. **Pinned tier — never decays, never evicted:** hard lessons AND happy
-   memories (favorites, core memories, friendships). Scars and favorites are
-   permanent; ordinary days compete for space. Identity = what never fades.
-   **Pinned in existence, not in content** (user, 2026-07-03): "best friend"
-   is never forgotten, but its VALUE may change — the dream may rewrite,
-   re-weight, or re-assign a pinned memory (who the best friend is can shift;
-   a friendship can cool and the entry says so). Eviction-exempt ≠ edit-exempt.
-   The validation contract checks pinned entries are PRESENT, not unchanged.
-8. **Display cap 42** (user's number) on the rendered short-term block — top-
-   scored 42 lines, then an honest `...and N more (see the day record)`. The
-   cap is a display window, NOT a memory limit; the capture stream is uncapped.
+## Built (2026-12-17, uncommitted)
 
-## Architecture
+- **Nightly diary retired.** `tryWriteDiary`, its event buffer and the
+  40-event cap are gone. No bot appends "## Day N" entries any more.
+- **Moments gated.** Daily chores no longer become moments: wheat, potato and
+  coffee harvests, fire duty and its cycles, eggs stored, routes walked, discs
+  put on or put away, bot-vs-bot RPS (duty, coffee, friendly).
+- **Moments kept:** RPS with a person, introducing someone to a song, a book
+  written, a bedtime tale, hosting / guesting / singing on The Mine Club, a
+  death.
+- **New moments:**
+  - a record heard for the first time, **Roz only** (`markRecordHeard`,
+    `timesHeard === 1`). Roz judges novelty: anything new to the crew is new
+    to her, and her music memory is in git, while the other bots' counts
+    start over when their machines are restored;
+  - the coffee chest found full to the brim (latched: once per filling,
+    cleared when a run finds room);
+  - the solar eclipse seen under open sky (once per eclipse; `skyLight >= 10`,
+    tick 3600–8400).
+- **Moments kept forever**; the newest three still answer the green room's
+  "what's new?".
+- **ctl `moments`**: `{since?, limit?, add?}` lists the bot's moments, or adds
+  one (the helm shelves an insight this way).
+- **The Dream Team's bedtime theater** (`tryDreamHint`). Chat is the only
+  channel between machines, so the other bots pass their rarest moments to
+  Roz as a line of theater when they lie down: "Oh my, is it bedtime already?
+  I do believe I shall dream of the book I wrote", or "Gulp. I hope I don't
+  have nightmares about respawning." They don't dream; Roz does, and her log
+  keeps the line until her next dream. Only what happened to the bot itself,
+  which Roz could not see: a book written, a tale told, a death. World news (a
+  new song, the eclipse) needs no line, because Roz sees it herself. Rare by
+  rule, never nightly: only within a day of the moment, at most one line per
+  bot every 6 hours, only with Roz online, never in quiet hours or around a
+  show. A held-back moment waits for a later night. Lines are templated per
+  persona (`dreamHint`, `nightmareHint` in `personas/*.json`): no model call.
+  Each always says "dream" or "nightmare", so the dream can find them in the
+  log.
+- **The dream signal:** on Roz's bot only, waking from a bed logs
+  `[dream] woke from a bed (<place>, N min asleep): time to dream`. The helm
+  Monitor watches for it. Procedure: `journal/procedures/dreaming.md`.
 
-### Capture (all day, deterministic, complete)
+Not yet seen live; every bot needs a restart onto this bot.js.
 
-- `diaryNote(...)` becomes `recordEvent(type, data)`: every event is enriched
-  at the source with a world snapshot the LLM could never reconstruct —
-  `{day, tick, type, ...data, at:[x,y,z], hp, food, nearby:[...], counts:{...}}`.
-- Events stream append-only to `journal/bots/<persona>.day.jsonl` as they
-  happen (crash-safe; a day is a few KB — storage is free, only long-term
-  attention is scarce). No cap. `DIARY_MAX_EVENTS` deleted.
-- The code records exact truth (real inventory counts, coordinates); prose
-  comes later, anchored to these numbers.
+## Still to build
 
-### Bedtime (fast render, then sleep)
+1. **Novelty by count, not by list.** Replace the hand-picked gate with
+   interest = impact × novelty, novelty = 1/√(times seen this kind), from a
+   per-bot `data/<persona>.counts.json`. Kind keys decide what counts as new:
+   `heard:<record>`, `met:<player>`, `saw-place:<name>`, `saw-block:<type>`,
+   `eclipse`, `milestone:<what>`. A moment is kept only above the bar.
+2. **More kinds of moment:** a new player met (first sighting ever, kept with
+   a role, not a name, wherever it is retold), a place or block seen for the
+   first time, an item held for the first time, round-number milestones (the
+   100th fire cycle, 30 days without a death, a full bee season), a song sung
+   for the first time.
+3. **On air, not only the green room.** When the host asks "anything
+   interesting?" or "what's new?" on air, the guest answers from its newest
+   moments and says so plainly when there is nothing new ("a quiet day,
+   honestly"), never a chore.
+4. **Guests read Roz's record of them.** A bot's voice and green-room context
+   should read the "Told on air" section Roz keeps in its page (after a pull),
+   so what was filed changes how it talks about itself.
+5. **Music impressions.** `markRecordHeard` sometimes asks the model for a
+   private impression written into the bot's page. Same principle as the
+   diary: decide whether to keep it, keep it for Roz only, or retire it.
 
-- Hold the bed until the short-term block is written (this gates auto-sleep
-  AND the harvest bedtime-yield path). Write is deterministic rendering of the
-  day stream — milliseconds; the family's night-skip is never held hostage to
-  an LLM call (night skips only when ALL players sleep).
-- Short-term block (`<!-- shortterm:start -->`): the complete day, rendered
-  human-readable, display-capped at 42 lines by dream-time-style score order,
-  with the ellipsis line if truncated. OVERWRITES yesterday's block.
-- The jsonl is kept until the dream consumes it (it, not the rendered block,
-  is the dream's input).
+## The dream (helm ritual, Roz only)
 
-### Dream (dawn, one guarded LLM call)
+The steps live in `journal/procedures/dreaming.md`. In short:
 
-- Wake hook (`bot.on('wake')`), registered as a task ('dreaming') so nothing
-  steals the pathfinder; runs before eating. If the bot never slept (stranded),
-  the dawn check dreams over whatever unconsolidated stream exists — fixes the
-  current skipped-day bug.
-- **Scoring happens here, not at capture** (pre-judging significance at 2pm
-  loses the third occurrence a pattern needs). significance = impact × novelty:
-  - impact fixed per category: harm high, first-of-kind high (novelty=1),
-    prompted-action high, routine chores near zero.
-  - novelty = 1/√(timesSeen(kindKey)) from a persistent counts file
-    `journal/bots/<persona>.counts.json` (generalizes the music times-heard
-    pattern). kindKeys like `death`, `rps-loss:musebot`, `new-item:record_cat`.
-  - rehearsal bonus: events retold in stories / asked about / echoed in a
-    housemate's diary arrive with a score bump.
-- One LLM call: input = scored day events + current topic sections; output =
-  updated topic sections. Per item the model may **add** (new, starts ×1),
-  **merge** (combine wording with an existing entry, ×N+1, update last-day),
-  or **drop**. Quiet day → often a no-op dream, or a strength tick on an
-  identity trait.
-- Entry format carries evidence inline: `- (×7, last day 45890) <memory>`.
-- **Eviction is code, not model:** when a section exceeds its cap (5–8), code
-  evicts the worst `strength × freshness` — weak AND stale loses. Pinned
-  entries (hard lessons; entries marked favorite/core/friendship) are exempt.
-  No explicit ×N decay — staleness in the eviction score is the only fading
-  (decided by default; revisit if sections ossify).
-- **A bad dream must not eat the childhood (validation contract):**
-  - strict output format (JSON per section or exact block markers), parsed and
-    validated before any write: markers intact, caps respected, every ×N
-    preserved-or-incremented, no section vanishing, pinned entries present.
-  - validation fails → keep yesterday's long-term untouched, log, leave the
-    stream unconsumed; tomorrow's dream retries. Worst case: a day behind on
-    filing, never amnesia.
-  - the LLM proposes content; code enforces the conservation laws.
+- **Trigger:** `[dream] woke from a bed` in Roz's log, or the user says
+  "dream on it". Nothing else.
+- **Read:** Roz's moments since the last dream (`moments` with `since`), the
+  log since then (firsts, deaths, near-misses), new Mine Club archive entries,
+  anything another bot shared on air, and the Dream Team's bedtime lines
+  (`[chat]` lines saying "dream" or "nightmare").
+- **Write, in Roz's page** (`journal/bots/roz.md`, first person): fold the
+  moments into long-term sections, each entry `- (×N, last day D) …`:
+  Things I made, Puzzles I solved, Frustrations, Hard lessons (pinned),
+  The family, Favourites (pinned), Insights. Repeats merge and strengthen; a
+  section past its cap (8) drops its weakest and stalest entry, never a
+  pinned one. A pinned entry may be rewritten (a best friend can change) but
+  never deleted.
+- **Write, in another bot's page:** under "Told on air (kept by Roz)", what
+  it shared, on air or in a bedtime dream line, retold in the third person.
+- **Insight:** only if it links at least two real memories, is not a repeat
+  of an earlier insight, and would be worth a segment on air. Then: one line
+  in chat in Roz's voice, `moments` `add` so she can tell it on air, an entry
+  under Insights. Otherwise nothing is said.
+- **Record** `last_dream` in the page's frontmatter. Leave the changes
+  uncommitted for the user.
 
-### Scoreboard (always current)
+The first dream also migrates `roz.md`: its monthly digests and remaining
+Day-N entries fold into the sections, and the page's music block stays
+exactly where it is (the code re-renders it between its markers).
 
-- `<!-- state:start -->` block: day, baked in chest, raw on hand, deaths
-  (lifetime), days-since-last-death, fire-duty status/cycles, records known.
-  Overwritten at each bedtime and on significant change. Git history is the
-  time series if ever wanted.
-
-### Behavior feedback (the payoff)
-
-- **Hard lessons are injected into `buildExpressiveContext`** (alongside
-  vitals/brain-mode) so memory changes behavior — learning from mistakes,
-  literally. Consider also surfacing to the chat-router context.
-
-## File shape after the change
+## Files
 
 ```
-journal/bots/roz.md:
-  frontmatter + title
-  <!-- state:start -->      scoreboard (overwritten)
-  <!-- shortterm:start -->  yesterday, complete, display-capped 42 (overwritten)
-  <!-- music:start -->      (existing table, unchanged)
-  <!-- made:start -->       capped, strength-annotated
-  <!-- puzzles:start -->    capped, strength-annotated
-  <!-- frustrations:start --> capped
-  <!-- lessons:start -->    PINNED (no eviction)
-  <!-- family:start -->     capped; friendship entries pinnable
-journal/bots/roz.day.jsonl    (today's uncapped capture stream)
-journal/bots/roz.counts.json  (kind-key frequency table = the novelty model)
+journal/bots/roz.md           Roz's page: frontmatter (last_dream), sections, music block (Roz keeps it, in git)
+journal/bots/<other>.md       another bot's page: persona notes, "Told on air (kept by Roz)" (in git)
+journal/bots/<persona>.music.json  music memory (code)
+data/moments.json             this machine's bot's moments, forever (not in git)
+data/<persona>.counts.json    novelty counts (to build; not in git)
 ```
-
-## Migration
-
-- One-time "first dream": distill the existing 522-line Day-N history into
-  initial topic sections (bootstrap call over the whole file), then remove the
-  Day-N entries. Old text survives in git history.
 
 ## Multi-machine reality
 
-- Each bot writes only its own `journal/bots/<persona>.*` files → three
-  writers never conflict. For the shared vault (and for peer-diary
-  cross-referencing, which reads the local filesystem only), each machine
-  needs commit+push after the nightly write and a pull to see housemates —
-  e.g. post-dream: `git pull --rebase && git add journal/bots && git commit
-  && git push` with failure tolerance. `observations/_log.md` stays
-  operator-only.
-
-## Suggested implementation order
-
-1. Capture: `recordEvent` enrichment + jsonl stream + delete the 40-cap
-   (fidelity fixes stand alone, zero behavior risk).
-2. Scoreboard block + bedtime short-term render + sleep gating; kill the Day-N
-   append and its identical-entry wallpaper.
-3. Counts file + dream-time scoring (no LLM yet — log what WOULD be kept).
-4. The dream call + validation contract + eviction arithmetic + pinned tier.
-5. Hard-lessons context injection.
-6. Migration first-dream for roz.md; deploy to all three machines together.
-7. Journal/procedures note + session log; live-verify one full capture →
-   sleep → dream cycle before calling it done.
+- Only Roz's machine commits pages. Muse's and Private's machines are
+  restored from the repo and pull Roz's changes; their local edits (music
+  tables, moments) are expected to be thrown away when that happens.
+- A bot on another machine cannot read Roz's moments, and Roz cannot read
+  theirs: the show and the Dream Team's bedtime lines are the bridge.

@@ -5,7 +5,7 @@ name: protocol-diary
 
 # Muse's Diary
 
-Written by the bot itself — at most one entry per real day, newest last. See [[../observations/_log|the session log]].
+Kept by Roz, the journal's custodian: what Muse shares on air is filed here ([[../procedures/dreaming]]). The dated entries below were Muse's own nightly diary, written by its bot until 2026-12-17. See [[../observations/_log|the session log]].
 
 <!-- music:start -->
 ## Music

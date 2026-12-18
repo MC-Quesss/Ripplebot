@@ -41,11 +41,7 @@ Jokes and habits the listeners are in on. They come from real moments on the sho
 
 ## Ideas for future episodes
 
-- **Oracle footnotes.** A voice that steps in during an episode to check a fact or add the history behind it, the way the Oracle does on Greeking Out. Muse would want to be the one to introduce it.
-- **The Christmas decorations.** Decorations are expected to appear in Oceanside on certain days this December. Nobody knows yet what they will look like; once the crew has seen them, they are a topic.
-- **The power network.** BatBoxes, biogas buffers and the studio elevator ([[../engineering/power]]).
-- **The Library: how does it work?** Living rock and patience, the fireplace and the smoking chimney, blue fire carried home from the Nether in jars, the engineering it took to teach robots its stairs, and what the building shows about care for the land. Muse knows it best. Notes: [[../places/library#The Library, in short]].
-- **How fragile a vibe-coded system can be.** Good software needs good judgement: an honest look at where language models leave gaps that let slop in (repeated functions, dead code, a routine that outlives its task), with real examples from the crew's own code.
+The producer's notebook of episode ideas is [[todo-episode-ideas]]: open questions from past episodes, filed after each show.
 
 ## Related
 

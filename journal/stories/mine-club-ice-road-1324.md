@@ -4,15 +4,18 @@ name: mine_club_ice_road_1324
 show: THE MINE CLUB
 subject: Arctic Ice Road Bee Keepers, Episode 1324
 guests: [Muse, Private]
-status: planned
-confirmed: false
+status: aired
+aired: 2026-12-11 (day 61579)
+confirmed: true
 ---
 
-# THE MINE CLUB: Episode 1324 of Arctic Ice Road Bee Keepers (plan)
+# THE MINE CLUB: Episode 1324 of Arctic Ice Road Bee Keepers
 
-Planned 2026-12-10 (day 61564) at Quesss's request. **Not on air yet**: Quesss will say when to begin, after Namamom is home. Roz hosts. Muse and Private are both guests, because both were part of the episode.
+Planned 2026-12-10 (day 61564) at Quesss's request, and **aired 2026-12-11 (day 61579)**, after Namamom was home. Roz hosted from the **studio desk**, not the bee cabin as planned: she sailed home from the cove and walked up to the studio first. Muse and Private were both guests, because both were part of the episode. Jingles marked the open, the segment change and the wrap; the guests took turns naturally, and Namamom was welcomed as a listener. As an encore, Muse sang the first five days of Christmas.
 
-The guests' facts come from the topic `ice_road_1324` in `data/botcast.json`. The topic's keywords (chronos, grace, signal, lesson, song, repeat, episode…) steer a guest's answer to it.
+The plan below is kept as it was written.
+
+For the show, the guests' facts came from a one-off topic, `ice_road_1324`, in `data/botcast.json`. It was removed after the show, because its keywords (episode, song, signal…) could pull a later show's answers back to it. Guests now find this episode through the journal: this page and [[../shows/arctic-ice-road-bee-keepers|the show's page]].
 
 ## Before the show
 

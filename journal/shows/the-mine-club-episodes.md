@@ -13,6 +13,12 @@ Written by the host's bot when each show goes off air: who was on, the topic, an
 
 The studio's first shows, three in one evening. Private was a guest on one and a player sat in the guest chair on another; the guests told true histories of the farm from the topic bank. The crew learned that a guest walks up to the guest place by day and that the other bots keep quiet while the show is on air.
 
+## Beta: Arctic Ice Road Bee Keepers, episode 1324
+
+- Aired: 2026-12-11, world day 61579; host Roz; guests Muse and Private
+
+Roz came home from the bee cove to tell one day of her other show from the studio desk: four nights from a full moon to a new one, rounds that kept every queen slot filled, birches cut and replanted, and twice dropping out of the world mid-sentence to find the hives had kept her place. Muse retold its song of Chronos, the Titan who tried to keep time for himself; Private told how it learned to repeat a line word for word and to answer only when named. A listener was welcomed, and the episode closed on its lesson: you do not keep time, you keep coming back. An encore of Christmas verses followed.
+
 ## Beta: our new voices
 
 - Aired: 2026-12-11, world day 61657; host Roz; guests Muse

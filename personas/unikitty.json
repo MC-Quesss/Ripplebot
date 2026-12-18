@@ -273,6 +273,14 @@
       "Oh you know, just vibing! This is the best day EVER!",
       "Just thinking about how great today is! What's up with YOU?!"
     ],
+    "dreamHint": [
+      { "text": "Sleepy time! I'm SO going to dream about {dream}!", "weight": "charm" },
+      { "text": "Night night! Tonight's dream: {dream}! I can feel it!", "weight": "charm" }
+    ],
+    "nightmareHint": [
+      { "text": "Eek! No nightmares about {dream}, okay brain? Only happy dreams!", "weight": "charm" },
+      { "text": "Please, please, no nightmares about {dream} tonight!", "weight": "charm" }
+    ],
     "bedtimeYield": [
       { "text": "Sleepy time! But I'll be BACK tomorrow and it'll be GREAT!", "weight": "charm + chaos" },
       { "text": "Night night, field! I'll finish this in the morning! PROMISE!", "weight": "charm + focus" },

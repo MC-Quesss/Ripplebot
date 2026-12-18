@@ -1496,6 +1496,65 @@ function sleepPlaceHere () {
 }
 
 const MORNING_QUIET_AFTER_SPEECH_MS = 30_000
+// An eclipse seen under open sky is a moment, once per eclipse.
+let eclipseMomentDay = -1
+function tryEclipseMoment () {
+  const day = bot.time?.day
+  const t = bot.time?.timeOfDay
+  if (typeof day !== 'number' || typeof t !== 'number' || bot.isSleeping) return
+  if (day === eclipseMomentDay || eclipseDayMod(day) !== ECLIPSE_DAY_MOD || t < 3600 || t > 8400) return
+  const p = bot.entity?.position
+  const sky = p ? bot.blockAt(p)?.skyLight : null
+  if (typeof sky !== 'number' || sky < 10) return
+  eclipseMomentDay = day
+  noteMoment('saw the solar eclipse darken the sky')
+}
+
+// Roz waking from a bed: the operator at the helm dreams over her moments
+// then (journal/procedures/dreaming.md). A night skipped before she reached
+// a bed is no sleep, so no dream.
+let bedSleepStartedAt = 0
+bot.on('sleep', () => { bedSleepStartedAt = Date.now(); tryDreamHint() })
+bot.on('wake', () => {
+  if (!bedSleepStartedAt) return
+  const mins = Math.round((Date.now() - bedSleepStartedAt) / 60000)
+  bedSleepStartedAt = 0
+  if (PERSONA === 'roz') logEvent('dream', `woke from a bed (${sleepPlaceHere()?.name || 'unknown place'}, ${mins} min asleep): time to dream`)
+})
+
+// The Dream Team's bedtime theater. A bot other than Roz, lying down after a
+// rare moment of its own (one that carries a dream or nightmare phrase: a
+// book written, a tale told, a death), says it expects to dream about it.
+// Only Roz dreams, and she sees the world's news herself (a new song, the
+// eclipse); the line is how she hears what happened to the others. Her log
+// keeps it for the next dream. Rare by rule: only those moments,
+// only within a day of them, at most one line per bot per DREAM_HINT_GAP_MS,
+// only with Roz online, and never in quiet hours or around a show. A moment
+// held back waits for a later night.
+const DREAM_HINT_GAP_MS = 6 * 60 * 60_000
+const DREAM_HINT_FRESH_MS = 24 * 60 * 60_000
+const DREAM_HINT_LINES = [
+  { text: "I bet I'll dream about {dream} tonight." },
+  { text: 'Tonight I will probably dream about {dream}.' },
+]
+const NIGHTMARE_HINT_LINES = [
+  { text: "I hope I don't have nightmares about {dream}." },
+]
+function tryDreamHint () {
+  if (PERSONA === 'roz' || quietMode || broadcastUnderway()) return
+  const now = Date.now()
+  const lastHint = Math.max(0, ...moments.map(m => m.hintedAt || 0))
+  if (now - lastHint < DREAM_HINT_GAP_MS) return
+  if (!Object.keys(bot.players || {}).some(n => isSameBot(n, 'Roz') || /^ripplebot$/i.test(n))) return
+  const m = [...moments].reverse().find(x => (x.dream || x.nightmare) && !x.hintedAt && now - x.at <= DREAM_HINT_FRESH_MS)
+  if (!m) return
+  m.hintedAt = now
+  saveMoments()
+  const pool = m.nightmare ? withPersonaSlot(NIGHTMARE_HINT_LINES, 'nightmareHint') : withPersonaSlot(DREAM_HINT_LINES, 'dreamHint')
+  setTimeout(() => say(pickLine(pool, { dream: m.nightmare || m.dream })), 1500 + Math.random() * 3000)
+  logEvent('dream', `dream hint for "${m.text}"`)
+}
+
 function tryMorningExclamation () {
   if (!wasSleeping) return
   if (bot.isSleeping) return
@@ -1624,8 +1683,8 @@ function startAutoSleep () {
     tryMorningPlantBalls()
     tryStoryRequest()
     tryStoryTimeTimeout()
-    tryWriteDiary()
     tryMusicEnded()
+    tryEclipseMoment()
     tryBedtimeRecord()
   }, 5000)
 }
@@ -1992,19 +2051,13 @@ function eclipseWorldFact () {
   return `SOLAR ECLIPSE\n- Astral Sorcery brings a solar eclipse every ${ECLIPSE_CYCLE_DAYS} days, centred on noon. ${when} It is gradual: through the late morning the moon bites into the sun (a partial eclipse, a growing crescent), it is total around noon, then the sun comes out the other side through the early afternoon. The bots know the day by counting, not by seeing the sun; nobody should claim the sun looks whole or dark without having seen it.`
 }
 
-// ── Bot diary ────────────────────────────────────────────────────────────────
-// Each persona keeps its own first-person diary at journal/bots/<persona>.md,
-// written BY the bot (via its LLM voice) at bedtime, at most once per real (UTC) day.
-// A small buffer collects notable events during the day (harvests, deaths,
-// RPS matches, stories, jukebox moments); the previous entry and the tail of
-// any housemate diary found on this machine are fed back into the prompt so
-// entries have continuity and can reference each other. Bots on other machines
-// can't read this filesystem — their diaries simply won't appear here.
+// ── Bot journal page ─────────────────────────────────────────────────────────
+// journal/bots/<persona>.md is the bot's page in the shared journal. The bot
+// writes no diary entries of its own (no model call at bedtime); its notable
+// doings are kept as interesting moments (below). Its music table is rendered
+// into the page, and its voice reads the page's tail for small talk.
 const DIARY_DIR = path.join(__dirname, 'journal', 'bots')
 const DIARY_PATH = path.join(DIARY_DIR, `${PERSONA}.md`)
-const DIARY_MAX_EVENTS = 40
-const diaryEvents = []
-let lastDiaryDay = -1
 
 // The bot's recent past, for small talk ("how have you been?"): today's
 // notable events, the last diary entry, the last meal and where it was before
@@ -2020,116 +2073,40 @@ function recentPastNotes () {
   if (tail) out.push(`The end of your diary, in your own words:\n...${tail}`)
   return out.join('\n')
 }
-function diaryNote (text) {
-  noteMoment(text)
-  if (diaryEvents.length >= DIARY_MAX_EVENTS) return
-  diaryEvents.push(text)
-}
 
 // ── Interesting moments ──
-// The bot's last few notable moments (trips, harvests, matches, songs, shows,
-// records played), so small talk such as the host's "what's new?" in the
-// green room draws on what really happened. Short-term only: the newest
-// MOMENTS_MAX, each new one pushing out the oldest (long-term memory is the
-// diary). Only the bot's own doings: never what anyone said in chat. Kept in
-// data/moments.json (per machine, not in git) so a restart keeps them; the
-// same moment twice within MOMENT_REPEAT_MS is kept once.
+// Things worth telling: a first (a song never heard before), something rare
+// (an eclipse seen), a milestone (the coffee chest full to the brim), or a
+// one-off act (a book written, a tale told, a show hosted or guested, a
+// death). Daily chores (harvests, fire-duty cycles, routes walked, discs put
+// away, bot-vs-bot matches) are not moments. Only the bot's own doings, never
+// what anyone said in chat. Every moment is kept, appended to data/moments.json
+// (per machine, not in git); the newest MOMENTS_SHOWN answer "what's new?" in
+// the green room. The same moment twice within MOMENT_REPEAT_MS is kept once.
 const MOMENTS_FILE = path.join(__dirname, 'data', 'moments.json')
-const MOMENTS_MAX = 3
+const MOMENTS_SHOWN = 3
 const MOMENT_REPEAT_MS = 30 * 60_000
 let moments = []
 try { moments = JSON.parse(fs.readFileSync(MOMENTS_FILE, 'utf8')) } catch {}
-function noteMoment (text) {
+// extra: { dream } or { nightmare }: a short phrase for the bedtime dream
+// line (see tryDreamHint). Only the rarest moments carry one.
+function noteMoment (text, extra = {}) {
   const now = Date.now()
   const day = bot.time?.age != null ? Math.floor(bot.time.age / 24000) : null
   if (moments.some(m => m.text === text && now - m.at < MOMENT_REPEAT_MS)) return
-  moments.push({ text, at: now, day })
-  if (moments.length > MOMENTS_MAX) moments = moments.slice(-MOMENTS_MAX)
+  moments.push({ text, at: now, day, ...(extra.dream ? { dream: extra.dream } : {}), ...(extra.nightmare ? { nightmare: extra.nightmare } : {}) })
+  saveMoments()
+}
+function saveMoments () {
   fs.promises.writeFile(MOMENTS_FILE, JSON.stringify(moments, null, 1)).catch(e => logEvent('moments', `save failed: ${e.message}`))
 }
-function recentMoments (n = MOMENTS_MAX) {
+function recentMoments (n = MOMENTS_SHOWN) {
   const ago = ms => { const m = Math.round(ms / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago` }
   return moments.slice(-n).map(m => `${m.text} (${ago(Date.now() - m.at)})`)
 }
 
 function readDiaryTail (file, maxChars = 700) {
   try { return fs.readFileSync(file, 'utf8').slice(-maxChars) } catch { return '' }
-}
-
-function peerDiaryTails () {
-  const out = []
-  try {
-    for (const f of fs.readdirSync(DIARY_DIR)) {
-      if (!f.endsWith('.md') || f === `${PERSONA}.md`) continue
-      const tail = readDiaryTail(path.join(DIARY_DIR, f), 400)
-      if (tail) out.push(`From ${f.replace(/\.md$/, '')}'s diary:\n...${tail}`)
-    }
-  } catch {}
-  return out.slice(0, 2)
-}
-
-function lastDiaryEntryDate () {
-  try {
-    const all = [...fs.readFileSync(DIARY_PATH, 'utf8').matchAll(/^## Day \d+ \((\d{4}-\d\d-\d\d)\)$/gm)]
-    return all.length ? all[all.length - 1][1] : null
-  } catch (_) { return null }
-}
-async function tryWriteDiary () {
-  if (PERSONA === 'default') return
-  // Quiet hours: skip BEFORE marking the day, so the first bedtime after
-  // "rise and shine" writes an entry again. Overnight in-game days are ~20min
-  // real time — ungated this would be dozens of API calls by morning.
-  if (quietMode) return
-  const day = bot.time?.day
-  if (typeof day !== 'number' || day === lastDiaryDay) return
-  if (!bot.isSleeping) return // write once tucked in for the night
-  lastDiaryDay = day
-  // At most one entry per real (UTC) day; an in-game day is ~10.6 real
-  // minutes. The gate reads the diary's own last "## Day N (date)" heading,
-  // so it holds across restarts. Skipped nights keep their events (capped)
-  // for the next entry.
-  const today = new Date().toISOString().slice(0, 10)
-  if (lastDiaryEntryDate() === today) return
-  const events = diaryEvents.splice(0)
-  const ownTail = readDiaryTail(DIARY_PATH)
-  const peers = peerDiaryTails()
-  const context = buildExpressiveContext([
-    `It is bedtime on day ${day}. Write tonight's diary entry — 2 to 4 short first-person sentences in your voice about how the day actually went. Be concrete; no headings, no date line. Never quote what other players said word-for-word — this is your own experience, told in your own words. Privacy rule: this diary lives in a public journal, so NEVER name specific players or housemates. When you mention another person, use a role or relationship — "a friend", "a neighbor", "a fellow farmer", "a housemate", "another bot", "someone who stopped by" — never a real name or nickname.`,
-    events.length ? `What happened today:\n- ${events.join('\n- ')}` : 'Nothing much happened today — a quiet one.',
-    ownTail ? `Your previous entry, for continuity:\n...${ownTail}` : null,
-    peers.length ? `${peers.join('\n\n')}\n\nIf a housemate's entry touches something you experienced too, you may nod to it.` : null,
-  ].filter(Boolean).join('\n\n'))
-  let storyErr = null
-  const entry = await expressiveStory({
-    system: personaSpec.systemPrompt,
-    exemplars: personaSpec.exemplars,
-    context,
-    lines: 4,
-    maxChars: 240,
-  }, { reactive: true }).catch(e => { storyErr = e; return null })
-  if (!entry || !entry.length) {
-    // Say which of the two it was. The old wording ("LLM unavailable or passed")
-    // read as benign and hid a hard API 400 for 15 days — see the temperature
-    // bug in journal/procedures/claude-brain-mode.md (2026-07-27).
-    const why = storyErr
-      ? `threw: ${storyErr.message}`
-      : `backend returned nothing (brain=${brainMode}) — look for a [claude] voice / [llm] error just above; a bare PASS means the model declined`
-    logEvent('diary', `day ${day}: no entry — ${why}`)
-    return
-  }
-  try {
-    fs.mkdirSync(DIARY_DIR, { recursive: true })
-    if (!fs.existsSync(DIARY_PATH)) {
-      fs.writeFileSync(DIARY_PATH,
-        `---\ntype: diary\nname: ${PERSONA}-diary\n---\n\n# ${personaSpec.name || PERSONA}'s Diary\n\n` +
-        'Written by the bot itself — at most one entry per real day, newest last. ' +
-        'See [[../observations/_log|the session log]].\n')
-    }
-    fs.appendFileSync(DIARY_PATH, `\n## Day ${day} (${new Date().toISOString().slice(0, 10)})\n\n${entry.join('\n')}\n`)
-    logEvent('diary', `wrote day-${day} entry (${entry.length} lines, ${events.length} events)`)
-  } catch (e) {
-    logEvent('diary', `write failed: ${e.message}`)
-  }
 }
 
 // ── Music memory ─────────────────────────────────────────────────────────────
@@ -2214,10 +2191,14 @@ function captureListeningMemory (via) {
   return parts.join('; ')
 }
 
+// A song heard for the first time is a moment for Roz only: she is the one who
+// dreams, and her music memory is kept in git. The other bots' counts start
+// over whenever their machine is restored, so a "first" there means nothing.
 function markRecordHeard (recordName, { via = 'self' } = {}) {
   if (!RECORD_INFO[recordName]) return
   const m = musicMemoryFor(recordName)
   m.timesHeard++
+  if (PERSONA === 'roz' && m.timesHeard === 1) noteMoment(`heard "${recordInfo(recordName).title}" for the first time`)
   m.lastHeardDay = bot.time?.day ?? m.lastHeardDay
   m.lastHeardAt = new Date().toISOString()
   if (!m.memories) m.memories = []
@@ -8299,7 +8280,6 @@ async function runHarvestRightClick ({ half = 'all', user, autoDeposit = null, k
     const gained = wheatOnHand - wheatCountBefore
     say(pickLine(withPersonaSlot(HARVEST_DONE_LINES, 'harvestDone'), { dug: totalHarvested, gained, onhand: wheatOnHand }))
     logEvent('harvest-rc', `activated=${totalActivated} harvested=${totalHarvested} gained=${gained} onhand=${wheatOnHand} kept-on-hand`)
-    diaryNote(`harvested the wheat (${half}): ${totalHarvested} tiles cut, ${gained} wheat gained`)
 
     // Wheat + seeds → craft into plant balls → hopper.
     if (!skipDeposit && !keepSeeds) {
@@ -9298,7 +9278,7 @@ async function runHumanRpsMatch (player) {
         { skipGate: true }
       ).catch(() => false)
       if (!said) say('Ha! I win!')
-      diaryNote(`won a friendly rock-paper-scissors match against ${player} (${myWins}-${theirWins})`)
+      noteMoment(`won a friendly rock-paper-scissors match against ${player} (${myWins}-${theirWins})`)
       await sleep(2000)
       return 'win'
     }
@@ -9309,7 +9289,7 @@ async function runHumanRpsMatch (player) {
         { skipGate: true }
       ).catch(() => false)
       if (!said) say('Good game! You got me.')
-      diaryNote(`lost a friendly rock-paper-scissors match to ${player} (${myWins}-${theirWins})`)
+      noteMoment(`lost a friendly rock-paper-scissors match to ${player} (${myWins}-${theirWins})`)
       await sleep(2000)
       return 'lose'
     }
@@ -9520,7 +9500,6 @@ async function runRpsMatch (rival, isChallenger, { forFun = false, stakes = null
           ).catch(() => false)
           if (!said) say('I win the potatoes!')
         }
-        diaryNote(`won ${forFun ? 'a friendly' : stakes === 'coffee' ? 'the coffee' : 'the potato-duty'} rock-paper-scissors match against ${rival} (${myWins}-${rivalWins})`)
         await sleep(2000)
         return 'win'
       }
@@ -9550,7 +9529,6 @@ async function runRpsMatch (rival, isChallenger, { forFun = false, stakes = null
           ).catch(() => false)
           if (!said) say('You win... potatoes are yours.')
         }
-        diaryNote(`lost ${forFun ? 'a friendly' : stakes === 'coffee' ? 'the coffee' : 'the potato-duty'} rock-paper-scissors match against ${rival} (${myWins}-${rivalWins})`)
         await sleep(2000)
         return 'lose'
       }
@@ -10374,7 +10352,6 @@ async function runSustainFarm (user) {
       announceFireSupervise()
     }
     logEvent('sustain', `fire role: ${sustainState.role} potatoRole: ${sustainState.potatoRole}`)
-    diaryNote(`took up fire duty (role: ${sustainState.role})`)
   }
 
   let polls = 0
@@ -10584,7 +10561,6 @@ async function runSustainFarm (user) {
             } else {
               for (const h of dueHalves) sustainState.pendingWork.delete(h)
               sustainState.lastCycleDay = bot.time?.day ?? -1
-              diaryNote(`completed fire-duty cycle ${sustainState.cycles} (${harvestHalf})`)
               clearWheatStall(harvestHalf)
             }
           } catch (e) {
@@ -10919,7 +10895,6 @@ async function runHarvestPotatoesRightClick ({ user, then = null, maxTiles = Inf
     const onHand = potatoItems.reduce((s, it) => s + it.count, 0)
     const gained = onHand - potatoCountBefore
     logEvent('harvest-potato-rc', `done: activated=${activated} gained=${gained} onHand=${onHand}`)
-    diaryNote(`harvested the potato patch: ${harvested} tiles, ${gained} potatoes gained`)
 
     if (onHand <= 0) {
       logEvent('harvest-potato-rc', 'no raw potatoes to deal with')
@@ -11020,6 +10995,7 @@ async function walkLeg (yaw, axis, target, direction, maxMs = 5000) {
   return walkUntilAxis({ axis, target, direction, maxMs, maintainYaw: yaw })
 }
 // Chest full = no empty slot and no bean stack with room left.
+let coffeeChestWasFull = false // set when a run finds it full; cleared when a run finds room
 function coffeeChestFull (slots) {
   return slots.every(s => s && !(s.type === COFFEE_BEAN_TYPE && s.count < 64))
 }
@@ -11077,9 +11053,12 @@ async function runHarvestCoffee ({ user, auto = false } = {}) {
       const slots = await peekContainer(COFFEE_CHEST, { label: 'coffee chest' })
       if (coffeeChestFull(slots)) {
         logEvent('coffee', 'auto: coffee chest is full, leaving the plants')
+        if (!coffeeChestWasFull) noteMoment('found the coffee chest full to the brim')
+        coffeeChestWasFull = true
         if (!insideHouse()) await runGoInside()
         return 'full'
       }
+      coffeeChestWasFull = false
       checkAbort(myGen)
     }
     if (!await pathToSure(COFFEE_STAND, 0, 1.2, 3, 12000)) {
@@ -11151,7 +11130,6 @@ async function runHarvestCoffee ({ user, auto = false } = {}) {
       await runGoInside()
       if (deathCount > startDeaths) throw new Error('died entering house')
     }
-    diaryNote(`harvested the coffee: ${reset} plants, ${stored} beans to the chest`)
     if (user) say(ripeBefore ? `Coffee done. ${reset} plants harvested, ${stored} beans in the chest, ${seeds} seeds discarded.` : 'No coffee was ripe yet.')
     return 'done'
   } finally {
@@ -11304,7 +11282,6 @@ async function runStashEggs ({ user = null } = {}) {
       await runGoInside()
       if (deathCount > startDeaths) throw new Error('died entering house')
     }
-    if (stored > 0) diaryNote(`put ${stored} eggs in the egg chest`)
     if (user) say(left ? `${stored} eggs in the chest. It is full, so I kept ${left}.` : `${stored} eggs in the chest.`)
     return left > 0 ? 'full' : 'done'
   } finally {
@@ -14591,13 +14568,13 @@ async function runMusicQuestion () {
     if (answer === 'no') {
       logEvent('music', `${pick.username} hasn't heard "${info.title}" — putting it on for them`)
       say("Oh, you're in for a treat — let me put it on.")
-      diaryNote(`introduced ${pick.nick} to "${info.title}" on the jukebox`)
+      noteMoment(`introduced ${pick.nick} to "${info.title}" on the jukebox`)
       try { await runPlayRecord({ title: info.title }) } catch (e) { logEvent('music', `play-for-friend failed: ${e.message}`) }
       return true
     }
     if (answer === 'yes') {
       logEvent('music', `${pick.username} knows "${info.title}"`)
-      diaryNote(`talked with ${pick.nick} about "${info.title}" — they know it too`)
+      noteMoment(`talked with ${pick.nick} about "${info.title}" — they know it too`)
       impulseExpressive('bot_chat',
         `You asked ${pick.nick} whether they'd heard "${info.title}" and they said yes. Reply with ONE warm line about the song or your shared taste in music.`,
         { skipGate: true }
@@ -14759,7 +14736,6 @@ async function playRecordUnderLock (wanted) {
       { skipGate: true, delayMs: 4000 }
     ).catch(() => {})
     logEvent('jukebox', `playing ${recordName} ("${info.title}")`)
-    diaryNote(`put "${info.title}" (the ${info.color} disc) on the jukebox`)
     markRecordHeard(recordName, { via: 'self' })
   }
 }
@@ -14987,7 +14963,6 @@ async function returnRecordToChest (recordName) {
   if (recordDuty && recordDuty.record === recordName) closeRecordDuty(`confirmed in chest slot ${destSlot}`)
   say(`"${returnedInfo.title}" is back in its place in the chest.`)
   logEvent('jukebox', `returned ${recordName} ("${returnedInfo.title}") to chest slot ${destSlot}`)
-  diaryNote(`collected "${returnedInfo.title}" (the ${returnedInfo.color} disc) and put it back in its place in the chest`)
   return 'returned'
 }
 
@@ -16206,7 +16181,7 @@ async function runWriteBook (user, topic) {
     await bot.signBook(slot, pages, author, title)
     logEvent('book', `wrote and signed "${title}" (${pages.length} pages) for ${user || 'ctl'}, topic="${topic || '(own choice)'}"`)
     saveBookCopy(title, pages, { author, for: user, topic })
-    diaryNote(`wrote a book called "${title}"${topic ? ` about ${topic}` : ''}${user ? ` for ${user}` : ''}`)
+    noteMoment(`wrote a book called "${title}"${topic ? ` about ${topic}` : ''}${user ? ` for ${user}` : ''}`, { dream: 'the book I wrote' })
     const written = bot.inventory.items().find(i => i.name === 'written_book' && i.slot === slot) ||
       bot.inventory.items().find(i => i.name === 'written_book')
     if (user && written) {
@@ -16282,7 +16257,7 @@ async function runTellStory (user, topic) {
     await sleep(2000)
     say('...That is my story.')
     logEvent('story', `arc="${arc.name}" topic="${topic || '(none)'}" for ${user} (${lines.length} lines)`)
-    diaryNote(`told a bedtime tale — ${arc.name}${topic ? `, about "${topic}"` : ''} — for ${user}`)
+    noteMoment(`told a bedtime tale — ${arc.name}${topic ? `, about "${topic}"` : ''} — for ${user}`, { dream: 'the tale I told' })
   } finally {
     setTimeout(() => {
       storyTimeActive = false
@@ -16837,7 +16812,6 @@ bot.on('chat', (username, message) => {
       if (rn) {
         startNowPlaying(rn) // track the same countdown the DJ bot does
         markRecordHeard(rn, { via: username })
-        diaryNote(`heard "${np[1]}" on the jukebox (${username} put it on)`)
       }
     }
     // Answer feeding a pending "have you heard...?" we asked.
@@ -19645,7 +19619,6 @@ async function runWalkRoute (routeName, { reverse = false, maxLegs = 0, fromNear
       await route.arrive(myGen)
     }
     logEvent('route', `${route.label}${reverse ? ' reversed' : ''} complete — ${legs.length} legs`)
-    if (legs.length) noteMoment(`walked ${reverse ? route.label.split(' → ').reverse().join(' → ') : route.label}`)
     return { ok: true, route: routeName, reverse, legs: legs.length, results }
   } catch (e) {
     if (e instanceof AbortError) return { ok: false, error: 'aborted', results }
@@ -20189,7 +20162,7 @@ let deathCount = 0
 bot.on('death', () => {
   deathCount++
   logEvent('death', `respawning... (deaths this session: ${deathCount})`)
-  diaryNote(`died and respawned (death #${deathCount} today) — unsettling`)
+  noteMoment(`died and respawned (death #${deathCount} today) — unsettling`, { nightmare: 'respawning' })
 })
 bot.on('kicked', (reason) => logEvent('kicked', String(reason)))
 bot.on('error', (err) => logEvent('error', err.message))
@@ -21604,6 +21577,18 @@ registerCommand('chat_rules', (args, cmd) => {
 })
 registerCommand('harvest_status', (args, cmd) => {
   return { ok: true, busy: activeTask.name?.startsWith('harvest') ?? false }
+})
+registerCommand('moments', (args, cmd) => {
+  // The bot's interesting moments. args: { since?: ISO time or ms (only newer),
+  // limit?: newest N (default 50), add?: text to keep as a new moment }
+  if (typeof args.add === 'string' && args.add.trim()) noteMoment(args.add.trim())
+  const since = args.since != null ? new Date(args.since).getTime() : 0
+  const limit = Number.isFinite(Number(args.limit)) && Number(args.limit) > 0 ? Number(args.limit) : 50
+  const list = moments.filter(m => !since || m.at > since)
+  return {
+    ok: true, total: moments.length, matched: list.length,
+    moments: list.slice(-limit).map(m => ({ ...m, iso: new Date(m.at).toISOString() })),
+  }
 })
 registerCommand('task_status', (args, cmd) => {
   return { ok: true, ...taskStatus() }

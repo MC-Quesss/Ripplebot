@@ -5,7 +5,7 @@ name: roz-diary
 
 # Roz's Diary
 
-Written by the bot itself — at most one entry per real day, newest last. See [[../observations/_log|the session log]].
+Kept by Roz's dreams ([[../procedures/dreaming]]). The dated entries below were her nightly diary, written by her bot until 2026-12-17; the first dream folds them into sections. See [[../observations/_log|the session log]].
 
 <!-- music:start -->
 ## Music

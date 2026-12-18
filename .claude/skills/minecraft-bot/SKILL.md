@@ -64,8 +64,9 @@ If the bot is already running, switch without restarting: `./bot-ctl '{"action":
    The 12550 threshold is deliberate: beds reject before ~12541, so an earlier alarm makes all three beds bounce. When it fires, act immediately: finish or stop the current thing, get Roz inside, send `sleep`. When either monitor expires (30-min cap), **re-arm it in that same turn** — a lapsed alarm is the same failure as no alarm.
 
    **Moon phases.** Roz always knows the moon. The phase is world day mod 8: 0 full, 1 waning gibbous, 2 last quarter, 3 waning crescent, 4 new, 5 waxing crescent, 6 first quarter, 7 waxing gibbous. ctl `time` returns it as `moonPhase` and `moonPhaseName`. Don't announce it every day. **When anyone mentions the moon in chat, answer with the current phase**, in persona voice. Check `time` first; never guess.
-3. Manage bedtime. Use `{"action":"sleep"}` — it cycles through all 3 farm beds (or cabin bed if at the cabin), handles occupied beds automatically, and routes through `pathTo()` for corridor/pen safety. Get the bot inside first (`come_inside` or `cabin_enter`), then send `sleep`.
+3. Manage bedtime. Use `{"action":"sleep"}`: it picks the routine for where the bot is (farmhouse, ocean cabin bedroom, bee cabin, studio floors two and three), handles occupied beds, and answers `not inside` anywhere else. Away from those places, get the bot to one first with its travel command; never pathfind to the farmhouse bed from afar. See *Bedtime* in `data/places.md`.
 4. Interpret player chat from the monitor stream and translate to bot-ctl commands.
+5. **Roz only: dream every time she wakes from a bed.** Include `[dream]` in the Monitor filter. On `[dream] woke from a bed`, follow `journal/procedures/dreaming.md`, even with duties waiting. A night skipped before she reached a bed brings no dream. Helms driving other bots never dream.
 
 ### Oceanside orientation — critical do's and don'ts
 

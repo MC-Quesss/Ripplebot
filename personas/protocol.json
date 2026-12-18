@@ -402,6 +402,14 @@
         "weight": "charm + curiosity"
       }
     ],
+    "dreamHint": [
+      { "text": "Oh my, is it bedtime already? I do believe I shall dream of {dream}.", "weight": "charm" },
+      { "text": "Goodness. After today I expect I shall dream about {dream} all night.", "weight": "charm" }
+    ],
+    "nightmareHint": [
+      { "text": "Oh dear. I do hope I don't have nightmares about {dream}.", "weight": "charm" },
+      { "text": "I shan't sleep a wink. Nightmares about {dream}, I expect.", "weight": "charm" }
+    ],
     "bedtimeYield": [
       {
         "text": "Oh dear — it's getting dark. I'll finish this in the morning, if that's all right.",
