@@ -590,6 +590,7 @@ function learnPassable (type, via, at) {
   passableSightings.delete(type)
   savePassableTypes()
   logEvent('collision', `learned type ${type} is passable — ${via} stood inside it at ${at}`)
+  relayToKeeper('l', `learned that modded block type ${type} can be walked through: ${via} stood inside one at ${at}`)
   return true
 }
 function notePassableSighting (block, entityId, who, self) {
@@ -1514,7 +1515,12 @@ function tryEclipseMoment () {
 // then (journal/procedures/dreaming.md). A night skipped before she reached
 // a bed is no sleep, so no dream.
 let bedSleepStartedAt = 0
-bot.on('sleep', () => { bedSleepStartedAt = Date.now(); tryDreamHint() })
+bot.on('sleep', () => {
+  bedSleepStartedAt = Date.now()
+  tryDreamHint()
+  try { if (!isDreamKeeper()) relayBedtime() } catch (e) { logEvent('dream-relay', `bedtime line failed: ${e.message}`) }
+})
+bot.on('playerJoined', (p) => { if (String(p?.username || '').toLowerCase() === DREAM_KEEPER.toLowerCase()) dreamRelay.helloSent = false })
 bot.on('wake', () => {
   if (!bedSleepStartedAt) return
   const mins = Math.round((Date.now() - bedSleepStartedAt) / 60000)
@@ -2098,6 +2104,7 @@ function noteMoment (text, extra = {}) {
   if (moments.some(m => m.text === text && now - m.at < MOMENT_REPEAT_MS)) return
   moments.push({ text, at: now, day, ...(extra.dream ? { dream: extra.dream } : {}), ...(extra.nightmare ? { nightmare: extra.nightmare } : {}) })
   saveMoments()
+  relayToKeeper('m', text)
 }
 function saveMoments () {
   fs.promises.writeFile(MOMENTS_FILE, JSON.stringify(moments, null, 1)).catch(e => logEvent('moments', `save failed: ${e.message}`))
@@ -2106,6 +2113,146 @@ function recentMoments (n = MOMENTS_SHOWN) {
   const ago = ms => { const m = Math.round(ms / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago` }
   return moments.slice(-n).map(m => `${m.text} (${ago(Date.now() - m.at)})`)
 }
+
+// ── Dream relay: the crew whispers its day to the dream keeper ─────────────
+// The journal is kept on the dream keeper's machine (Roz's). Every other bot
+// whispers to the keeper's account what it does worth keeping: its moments,
+// adventures, what it learns about the world, where it goes, and at bedtime
+// where it lies down and what it carries. /tell needs the account name, not
+// the nickname. The keeper appends each line to data/dream-inbox.jsonl; the
+// dream (./dream) reads them, and the helm writes them into that bot's page in
+// that bot's own voice. Lines wait in data/dream-outbox.json while the keeper
+// is offline, and go out one at a time, a few seconds apart.
+// Wire format: "dj1 <kind> <day|-> <text>". Kinds: h hello (persona and
+// nickname, once a session), m moment, a adventure, l learned, w whereabouts,
+// z bedtime.
+const DREAM_KEEPER = process.env.DREAM_KEEPER || 'Ripplebot'
+const DREAM_RELAY_TAG = 'dj1'
+const DREAM_RELAY_RE = /^dj1\s+([a-z])\s+(\d+|-)\s+(.+)$/
+const DREAM_RELAY_KINDS = new Set(['h', 'm', 'a', 'l', 'w', 'z'])
+const DREAM_OUTBOX_FILE = path.join(__dirname, 'data', 'dream-outbox.json')
+const DREAM_INBOX_FILE = path.join(__dirname, 'data', 'dream-inbox.jsonl')
+const DREAM_RELAY_GAP_MS = 3000
+const DREAM_RELAY_MAX_QUEUE = 200
+const DREAM_RELAY_TEXT_MAX = 200
+const DREAM_WHERE_STABLE_MS = 60_000 // a new place counts once she has stayed this long
+const DREAM_WHERE_GAP_MS = 5 * 60_000 // whereabouts lines at least this far apart
+const DREAM_SIGHTING_GAP_MS = 60 * 60_000 // one wildlife sighting of a kind an hour
+const isDreamKeeper = () => String(bot.username || '').toLowerCase() === DREAM_KEEPER.toLowerCase()
+let dreamOutbox = []
+try { dreamOutbox = JSON.parse(fs.readFileSync(DREAM_OUTBOX_FILE, 'utf8')) } catch {}
+if (!Array.isArray(dreamOutbox)) dreamOutbox = []
+const dreamRelay = { sentAt: 0, sent: 0, received: 0, helloSent: false, kills: 0, bedDay: null, where: null, whereSince: 0, whereSentAt: 0, pendingWhere: null, sightings: new Map() }
+function saveDreamOutbox () {
+  fs.promises.writeFile(DREAM_OUTBOX_FILE, JSON.stringify(dreamOutbox, null, 1)).catch(e => logEvent('dream-relay', `outbox save failed: ${e.message}`))
+}
+function relayText (text) {
+  const t = String(text).replace(/[\u0000-\u001f\u00a7]/g, ' ').replace(/\s+/g, ' ').trim()
+  return t.length > DREAM_RELAY_TEXT_MAX ? t.slice(0, DREAM_RELAY_TEXT_MAX - 1) + '…' : t
+}
+function relayToKeeper (kind, text) {
+  if (!bot.username || isDreamKeeper() || !DREAM_RELAY_KINDS.has(kind)) return
+  const t = relayText(text)
+  if (!t) return
+  const day = typeof bot.time?.day === 'number' ? bot.time.day : null
+  dreamOutbox.push({ kind, day, text: t, at: Date.now() })
+  if (dreamOutbox.length > DREAM_RELAY_MAX_QUEUE) dreamOutbox.splice(0, dreamOutbox.length - DREAM_RELAY_MAX_QUEUE)
+  saveDreamOutbox()
+}
+function dreamKeeperOnline () {
+  const want = DREAM_KEEPER.toLowerCase()
+  return Object.keys(bot.players || {}).find(n => n.toLowerCase() === want) || null
+}
+function flushDreamRelay () {
+  if (!bot.username || isDreamKeeper() || !rawState.spawned) return
+  const keeper = dreamKeeperOnline()
+  if (!keeper || Date.now() - dreamRelay.sentAt < DREAM_RELAY_GAP_MS) return
+  let e
+  if (!dreamRelay.helloSent) {
+    dreamRelay.helloSent = true
+    e = { kind: 'h', day: bot.time?.day ?? null, text: relayText(`${PERSONA} ${NICKNAME || bot.username}`) }
+  } else {
+    if (!dreamOutbox.length) return
+    e = dreamOutbox.shift()
+    saveDreamOutbox()
+  }
+  dreamRelay.sentAt = Date.now()
+  dreamRelay.sent++
+  bot.chat(`/tell ${keeper} ${DREAM_RELAY_TAG} ${e.kind} ${e.day ?? '-'} ${e.text}`)
+}
+// The keeper's side: a tagged whisper from a crew bot is filed, never answered.
+// Returns true when the whisper was a relay line (filed or refused).
+function receiveDreamWhisper (username, message) {
+  const m = DREAM_RELAY_RE.exec(String(message).trim())
+  if (!m) return false
+  if (!isDreamKeeper() || !looksLikeBot(username) || username === bot.username || !DREAM_RELAY_KINDS.has(m[1])) {
+    logEvent('dream-relay', `not filed: a relay line from ${username}`)
+    return true
+  }
+  const entry = { at: new Date().toISOString(), from: username, kind: m[1], day: m[2] === '-' ? null : Number(m[2]), text: m[3].slice(0, 300) }
+  dreamRelay.received++
+  fs.promises.appendFile(DREAM_INBOX_FILE, JSON.stringify(entry) + '\n').catch(err => logEvent('dream-relay', `inbox write failed: ${err.message}`))
+  logEvent('dream-relay', `${username} ${entry.kind}: ${entry.text.slice(0, 100)}`)
+  return true
+}
+// Where the bot is, as a region of the world: the farm, the Library, the
+// studio, the bee cove, the ocean cabin, a boat, or near a known place.
+function placeRegion () {
+  if (!bot.entity) return null
+  if (bot.vehicle && bot.vehicle.name === 'boat') return 'out in a boat'
+  if (insideLibrary()) return 'the Library'
+  const oz = officeZone()
+  if (oz === 'three') return 'the studio'
+  if (oz === 'two') return 'the studio kitchen'
+  if (oz === 'lobby') return 'the studio lobby'
+  if (insideBeeCabin() || nearBeeCross() || onBeeDock()) return 'the bee cove'
+  if (insideCabinBedroom() || nearCabin()) return 'the ocean cabin'
+  if (distanceFromHome() <= HOME_RADIUS) return 'the farm'
+  const near = knownPlacesFromHere()[0]
+  return near ? `out near ${near.name}` : 'far from the farm'
+}
+function noteWhereabouts () {
+  const region = placeRegion()
+  if (!region) return
+  const now = Date.now()
+  if (region === dreamRelay.where) { dreamRelay.pendingWhere = null; return }
+  if (region !== dreamRelay.pendingWhere) { dreamRelay.pendingWhere = region; dreamRelay.whereSince = now; return }
+  if (now - dreamRelay.whereSince < DREAM_WHERE_STABLE_MS || now - dreamRelay.whereSentAt < DREAM_WHERE_GAP_MS) return
+  const first = dreamRelay.where === null
+  dreamRelay.where = region
+  dreamRelay.pendingWhere = null
+  dreamRelay.whereSentAt = now
+  const p = bot.entity.position
+  relayToKeeper('w', `${first ? 'was at' : 'went to'} ${region} (${Math.round(p.x)}, ${Math.round(p.y)}, ${Math.round(p.z)})`)
+}
+function relaySighting (kind, text) {
+  const last = dreamRelay.sightings.get(kind) || 0
+  if (Date.now() - last < DREAM_SIGHTING_GAP_MS) return
+  dreamRelay.sightings.set(kind, Date.now())
+  relayToKeeper('a', text)
+}
+// What she carries, biggest piles first: "64 wheat, 23 baked potato, …".
+function carriedSummary (max = 8) {
+  const piles = new Map()
+  for (const it of bot.inventory.items()) {
+    const name = itemLabel(it)
+    piles.set(name, (piles.get(name) || 0) + it.count)
+  }
+  const list = [...piles].sort((a, b) => b[1] - a[1])
+  if (!list.length) return 'an empty pack'
+  const shown = list.slice(0, max).map(([n, c]) => `${c} ${n}`).join(', ')
+  return list.length > max ? `${shown} and ${list.length - max} more kinds` : shown
+}
+function relayBedtime () {
+  const day = bot.time?.day ?? null
+  if (day !== null && dreamRelay.bedDay === day) return
+  dreamRelay.bedDay = day
+  const kills = dreamRelay.kills
+  dreamRelay.kills = 0
+  relayToKeeper('z', `lay down at ${placeRegion() || 'a bed'}. Carrying ${carriedSummary()}.${kills ? ` Cleared ${kills} hostile${kills === 1 ? '' : 's'} since the last bedtime.` : ''}`)
+}
+setInterval(() => { try { flushDreamRelay() } catch (e) { logEvent('dream-relay', `send failed: ${e.message}`) } }, 1000)
+setInterval(() => { try { if (!isDreamKeeper() && bot.username) noteWhereabouts() } catch (e) { logEvent('dream-relay', `whereabouts failed: ${e.message}`) } }, 30_000)
 
 function readDiaryTail (file, maxChars = 700) {
   try { return fs.readFileSync(file, 'utf8').slice(-maxChars) } catch { return '' }
@@ -2201,6 +2348,7 @@ function markRecordHeard (recordName, { via = 'self' } = {}) {
   const m = musicMemoryFor(recordName)
   m.timesHeard++
   if (PERSONA === 'roz' && m.timesHeard === 1) noteMoment(`heard "${recordInfo(recordName).title}" for the first time`)
+  else if (m.timesHeard === 1) relayToKeeper('m', `heard "${recordInfo(recordName).title}" for the first time`)
   m.lastHeardDay = bot.time?.day ?? m.lastHeardDay
   m.lastHeardAt = new Date().toISOString()
   if (!m.memories) m.memories = []
@@ -6524,6 +6672,7 @@ async function _runIdleBoating () {
   if (bot.vehicle) {
     const floatMs = 8000 + Math.floor(Math.random() * 12000)
     logEvent('idle-boating', `floating for ${(floatMs / 1000).toFixed(0)}s`)
+    relaySighting('boat', 'took a boat out on the farm pond and just floated for a while')
     await sleep(floatMs)
   }
 
@@ -7534,6 +7683,7 @@ async function checkSquirrelNearby () {
   if (!wildlife || (wildlife.type !== 'squirrel' && wildlife.type !== 'butterfly')) return
   if (!expressiveGateOpen(wildlife.type)) return
   wildlifeCommentedAt.set(wildlife.id, Date.now())
+  relaySighting(wildlife.type, wildlife.type === 'squirrel' ? 'saw a squirrel dart past' : 'watched a butterfly flutter by')
   const prompt = wildlife.type === 'squirrel'
     ? `A squirrel just darted past, about ${Math.round(wildlife.dist)} blocks away. React to it, as action text.`
     : `A butterfly just fluttered by, about ${Math.round(wildlife.dist)} blocks away. React to it, as action text.`
@@ -11618,7 +11768,8 @@ async function runLibraryWander ({ user = null, auto = false } = {}) {
     await reach(fireSpot, 0, 1.0, stage)
     if (!late()) await dwell(fireSpot === LIBRARY_FIRE_SPOTS[0] ? LIBRARY_FIRE_LOOK : lookToward(fireSpot, LIBRARY_FIRE_CENTRE, LIBRARY_FIRE_LOOK.pitch), 'gazing at the fire')
 
-    if (!late()) {
+    const wentUp = !late()
+    if (wentUp) {
       // The proven climb: sneak onto the stairs' centre line at the foot,
       // then face east and hold jump up the vanilla flight.
       stage = 'climbing the stairs'
@@ -11650,6 +11801,7 @@ async function runLibraryWander ({ user = null, auto = false } = {}) {
     stage = 'going home'
     await libraryLeaveAndGoHome(m)
     log(`home (tick ${tod()})`)
+    relayToKeeper('a', wentUp ? 'walked to the Library, sat by the fire, went up among the books, and came home' : 'walked to the Library and sat by the fire; too late in the day for the upstairs')
     libraryWanderLast = { at: new Date().toISOString(), result: 'done' }
     return { ok: true }
   } catch (e) {
@@ -14535,6 +14687,7 @@ async function tryChristmasTreeMoment () {
   const pick = festiveMood()
   const feel = pick.mood === 'upbeat' ? 'bright, playful and full of cheer' : 'wistful and nostalgic, full of a warm longing'
   logEvent('christmas_tree', `tree moment at ${dist} blocks, mood ${pick.mood}`)
+  relaySighting('christmas_tree', `stopped to look at the Christmas tree in the meadow bee cross, feeling ${pick.mood === 'upbeat' ? 'bright and cheerful' : 'wistful'}`)
   await impulseExpressive('christmas_tree',
     `You look over at the Christmas tree: the tall fir in the meadow bee cross, ${dist} blocks to the ${compassFrom(CHRISTMAS_TREE.x - p.x, CHRISTMAS_TREE.z - p.z)}, strung with lights and an angel on top. It is the Christmas tree for all of Oceanside. You feel ${feel}. Say ONE short exclamation of holiday spirit, out loud, in your own voice.`)
   const canPlay = !isBedtime() &&
@@ -17043,6 +17196,7 @@ bot.on('chat', (username, message) => {
   routeChat(username, message, { namedMe: namedMe || implicitlyAddressed, fromBot }).catch(e => logEvent('chat-router', `error: ${e.message}`))
 })
 bot.on('whisper', (username, message) => {
+  if (receiveDreamWhisper(username, message)) return
   logEvent('whisper', `<${username}> ${message}`)
 })
 
@@ -17069,7 +17223,7 @@ const ACTION_COORD_RE = /^\* (\w+) (.+)$/
 bot.on('messagestr', (msg) => {
   // Server sleep notices ("X is now sleeping", "1/2 players sleeping") — the
   // helm operator needs these to know who's in bed. Player chat is excluded.
-  if (!msg.startsWith('<') && /sleep|slept|in bed|wake|woke/i.test(msg)) logEvent('server-sleep', msg)
+  if (!msg.startsWith('<') && !msg.includes(` ${DREAM_RELAY_TAG} `) && /sleep|slept|in bed|wake|woke/i.test(msg)) logEvent('server-sleep', msg)
   const m = ACTION_COORD_RE.exec(msg)
   if (!m) return
   if (!parseFireCoord(m[2])) return // ordinary emote, not a coordination line
@@ -19078,7 +19232,23 @@ async function botcastGuestReply (lines, since = 0) {
   ].filter(Boolean).join('\n\n')), { since })
 }
 
+// Guests booked together say hello in name order: each waits until it has
+// heard the ones before it (at most GUEST_HELLO_WAIT_MS), so no two hellos
+// land at once.
+const GUEST_HELLO_WAIT_MS = 30_000
+async function waitForEarlierGuests (booked) {
+  const me = String(NICKNAME || bot.username).toLowerCase()
+  const order = [...new Set([me, ...booked])].sort()
+  const before = order.slice(0, order.indexOf(me))
+  if (!before.length) return
+  logEvent('botcast', `hello after ${before.join(' and ')}`)
+  const heardFrom = (n) => [...(botcast?.otherGuests || [])].some(u => String(u).toLowerCase() === n || String(nickFor(u)).toLowerCase() === n)
+  const start = Date.now()
+  while (botcast?.me && !before.every(heardFrom) && Date.now() - start < GUEST_HELLO_WAIT_MS) await sleep(500)
+  await sleep(1500)
+}
 function startGuestSpot (message) {
+  const booked = botcastBooking?.guests || []
   botcast.me = true
   botcast.seat = 'here'
   botcast.joinedFrom = officeZone() === 'three' ? null : describeWhereabouts()
@@ -19086,9 +19256,9 @@ function startGuestSpot (message) {
   logEvent('botcast', `guest spot with ${botcast.host}`)
   // An opening that already asks for a song gets the hello, then the song.
   const song = songRequest(message)
-  botcastGuestLine(botcastSituation(
+  waitForEarlierGuests(booked).then(() => botcast?.me && botcastGuestLine(botcastSituation(
     `${botcast.host} has just invited you on air as the guest. They said: "${message}". Say hello to the host and the listeners in one warm line, in your own voice, and say you are glad to be on the show.${song ? ' Do not sing yet: you sing next.' : ''}`
-  )).then(() => { if (song && botcast?.me) return singOnAir(song) })
+  ))).then(() => { if (song && botcast?.me) return singOnAir(song) })
     .catch(e => logEvent('botcast', `hello failed: ${e.message}`))
   goToStudioAsGuest().catch(e => logEvent('botcast', `could not get to the studio: ${e.message}`))
 }
@@ -19603,6 +19773,28 @@ function studioClutterDue () {
   if (!clutter) return false
   return clutter >= STUDIO_CLUTTER_MIN_SLOTS || bot.inventory.emptySlotCount() <= STUDIO_CLUTTER_FREE_MIN
 }
+// Below this many coffee beans in the pack, a trip to the farm brings a stack
+// back from the coffee chest: fuel for the studio's Culinary Generator.
+const CULINARY_BEAN_STOCK = 32
+const COFFEE_CHEST_STAND = { x: -288, y: 63, z: 573 }
+async function topUpCulinaryBeans () {
+  const have = packCount(COFFEE_BEAN_TYPE)
+  if (!officeIsMine() || have >= CULINARY_BEAN_STOCK) return 0
+  await pathTo(COFFEE_CHEST_STAND, 1, 8000)
+  await withContainer(COFFEE_CHEST, async (win) => {
+    let best = -1
+    for (let s = 0; s < win.inventoryStart; s++) {
+      const it = win.slots[s]
+      if (it && it.type === COFFEE_BEAN_TYPE && (best < 0 || it.count > win.slots[best].count)) best = s
+    }
+    if (best < 0) return
+    await benignClick('container', `take beans from slot ${best}`, () => bot.clickWindow(best, 0, 1))
+    await sleep(200)
+  }, { label: 'coffee chest' })
+  const took = packCount(COFFEE_BEAN_TYPE) - have
+  logEvent('culinary', took > 0 ? `took ${took} beans from the coffee chest for the generator (pack now ${have + took})` : 'no beans to take from the coffee chest')
+  return took
+}
 async function runStudioClutterTrip () {
   studioClutter.lastAt = Date.now()
   const gen = abortGen
@@ -19613,6 +19805,8 @@ async function runStudioClutterTrip () {
   if (!down.ok || abortGen !== gen || deathCount > startDeaths) return { ok: false, error: down.error || 'stopped' }
   const r = await throwAtFarmDiscard(() => bot.inventory.items().filter(isPackClutter))
   logEvent('clutter', r.ok ? `threw ${r.dumped} at the farm discard spot` : `discard failed: ${r.error}`)
+  if (abortGen !== gen || deathCount > startDeaths || isBedtime()) return r
+  try { await topUpCulinaryBeans() } catch (e) { logEvent('culinary', `bean top-up failed: ${e.message}`) }
   if (abortGen !== gen || deathCount > startDeaths || isBedtime()) return r
   const up = await runChatWalk('farm_to_office', { fromNearest: true }, 'on the way back to the studio')
   return up.ok ? r : { ok: false, error: up.error }
@@ -19947,6 +20141,7 @@ setInterval(async () => {
   if (killed > 0) {
     logEvent('hostile-watchdog', `eliminated ${killed}/${hostiles.length}`)
     if (nightWatchOn()) nightWatch.kills += killed
+    dreamRelay.kills += killed
     const victoryStyle = personaSpec.combatStyle || 'A small moment of triumph.'
     impulseExpressive('victory',
       `You just protected the area: ${killed} hostile ${killed === 1 ? 'mob' : 'mobs'} dispatched using your powers. ${victoryStyle}`
@@ -21765,6 +21960,16 @@ registerCommand('chat_rules', (args, cmd) => {
 })
 registerCommand('harvest_status', (args, cmd) => {
   return { ok: true, busy: activeTask.name?.startsWith('harvest') ?? false }
+})
+registerCommand('dream_relay', (args) => {
+  // The dream relay's state. args: { relay?: { kind, text } to queue a line
+  // for the keeper (crew bots only) }
+  if (args.relay && typeof args.relay.text === 'string') relayToKeeper(args.relay.kind || 'm', args.relay.text)
+  return {
+    ok: true, keeper: DREAM_KEEPER, isKeeper: isDreamKeeper(), keeperOnline: !!dreamKeeperOnline(),
+    queued: dreamOutbox.length, sent: dreamRelay.sent, received: dreamRelay.received,
+    where: dreamRelay.where, killsSinceBed: dreamRelay.kills, next: dreamOutbox.slice(0, 5),
+  }
 })
 registerCommand('moments', (args, cmd) => {
   // The bot's interesting moments. args: { since?: ISO time or ms (only newer),

@@ -67,9 +67,17 @@ previous commanding officer.
 - Follows players when asked, and plays [[../procedures/rps-with-a-player|RPS]]
   with the other bots.
 
+## In my own words (whispered to Roz)
+
+Private whispers her day to Roz over the dream relay; Roz writes it here at each dream, in Private's own voice ([[../procedures/dreaming]]).
+
+- (none yet)
+
 ## Told on air (kept by Roz)
 
 What Private has shared on The Mine Club or in Roz's hearing, retold by Roz ([[../procedures/dreaming]]).
+
+- (last day 62458) **The eight we keep** ([[../shows/credits/2026-12-18-the-eight-we-keep]]). To Private the eight potatoes are a promise to tomorrow: if a bad day comes, they can go back in the soil and start over. Private's own small daily job is turning wheat into plantballs, eight to a ball, so the engines get a proper meal. Private's goodnight to the listeners was "look after your eights." Where Private comes from, "watch your six" meant I've got you.
 
 - (last day 62454) **A guest's bedtime** ([[../shows/credits/2026-12-18-a-guests-bedtime]]). Private knows that chinstrap penguins take thousands of four-second naps a day. Private told the sleepy guest that the farm would keep till morning, to think of the ocean going quiet, and that emperor penguins huddle so nobody is left in the cold.
 

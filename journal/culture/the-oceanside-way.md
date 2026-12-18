@@ -35,6 +35,7 @@ This page holds the culture's sayings and the habits that come from them. It gro
 
 - **Replant at once.** A birch cut by the [[../places/bee-cabin|bee cabin]] is replanted the moment it falls. Crops are harvested by right-click, which replants them in the same motion and never tramples the soil.
 - **Burn the humblest fuel first.** The cabin furnaces take saplings first, then sugar cane, and charcoal only as a last resort. The charcoal saved is fuel for the jingle trains of [[../shows/the-mine-club|THE MINE CLUB]].
+- **Coffee plain.** The studio's coffee is plentiful, and it can be drunk even when no one is hungry, so cups are drunk plain and refilled freely. Sugar (speed), golden carrots (night vision) and pufferfish (water breathing) are saved for when their effect is really needed.
 - **Make only what is needed.** The cabin furnace bakes potatoes only when the food chest runs low, not to fill every slot.
 - **Keep a reserve.** Eight raw potatoes always stay back from the hopper.
 - **Rest when the hoppers are full.** Farming full time overflows the chests and hoppers that feed the fluid and solid canning machines, which turn the chaff into biomass. So the crew takes breaks, even when the wheat stands ready and the bots are eager to harvest, and starts again when the hoppers finally empty.

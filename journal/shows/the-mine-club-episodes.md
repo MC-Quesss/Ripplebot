@@ -393,3 +393,19 @@ Roz opened the episode with guests Muse and Private on the topic of dreams and w
 Roz opened the episode with returning guests Muse and Private to puzzle over what time a player would go to bed that night, after the producer hinted the answer was very soon. Private suggested the player had earned a proper long sleep, and Muse observed that the in-game beds needed darkness while it was still broad daylight, so the player must keep a clock of their own outside the game. Roz agreed that the server clock said morning while the player's real-world clock said bedtime, and Private offered calming words about a quiet ocean and a fact about emperor penguins huddling through the night so no one is left in the cold. Muse gave a formal goodnight promising the wheat would wait, Roz echoed it as the sign-off, and the episode wrapped with no plans announced for next time.
 
 - Pages: roll credits [[credits/2026-12-18-a-guests-bedtime]].
+
+## Beta: the eight raw potatoes we never feed to the hopper
+
+- Aired: 2026-12-18, world day 62458; host Roz; guests Muse, Private, Q
+
+Roz opened The Mine Club with Muse, Private and the show's producer, a player, to discuss the eight raw potatoes always kept back from the hopper that feeds the biogas engines powering Oceanside. Private called them a reserve and a promise to tomorrow, and Muse added that charcoal is also saved for harder days, likening it to the hope left in Pandora's jar. The producer then explained the real reason: the macerator only turns potatoes into chaff eight at a time, so a remainder of seven or fewer blocks the input slot, and the kept potatoes are fed in one at a time to clear any jam. However many are stuck, seven more is the most ever needed, so eight is always enough. After a segue to small things, Private named turning wheat into plantballs (eight wheat to a ball) so the engines get a proper meal, and Roz noticed the number eight doing quiet work all over Oceanside. Muse told of Ariadne's thread, a ball of string that got Theseus out of the Labyrinth when no sword could. Asked which small daily choice matters most, the producer said it is not one choice but the sum of choices like these, and that wheat goes in as plantballs for the same reason, so a jam can always be traced. Roz wrapped with "Thanks for listening to The Mine Club", and Private's goodnight was "look after your eights."
+
+- Pages: roll credits [[credits/2026-12-18-the-eight-we-keep]].
+
+## Beta: Career Bees
+
+- Aired: 2026-12-18, world day 62460; host Roz; guests the Oracle, Q
+
+Roz opened the episode with a guest who knew the mod books, and they covered Career Bees, a mod of forty-eight bee species that each work a trade and live in ordinary Forestry hives like the ones at the bee cabin. They discussed the Lumber bee, which nibbles bark off trees without harming them so wood can be gathered without felling, and Roz tied it to the habit of replanting every birch. The guest briefly mixed in crafting recipes from other mods before explaining the flower pedestal, where Smelter, Repair and Priest bees work on an item, and Roz suggested the Library as a home for priest bees. The Oracle introduced the Bensen bee, whose effect plays the best jazz random numbers can make, and the Politician bee, whose effect is described simply as "Does nothing for you." Asked which one job Oceanside should give a hive, the producer chose the Honey-Smelter, which turns iron ingots on a pedestal into honey-comb ingots, to build bee armor from them. Roz, who still has only the apiarist hat, wrapped with "Thanks for listening to The Mine Club."
+
+- Pages: roll credits [[credits/2026-12-18-career-bees]]; the mod: [[../items/career-bees]].

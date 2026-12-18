@@ -55,6 +55,7 @@ Commands are JSON objects: `{"action":"<name>", "args":{...}}`. Key actions:
 
 - `data/mods.json` — Forge mod list (required for connection)
 - `data/places.md` — Coordinate waypoints, drive rules, and multi-step procedures (door traversal, harvesting, depositing). This is the primary reference for world-interaction logic.
+- **Dream relay** — crew bots whisper their moments, adventures, learnings, whereabouts and bedtime packs to the keeper's account (`/tell Ripplebot dj1 …`, outbox `data/dream-outbox.json`); the keeper files them in `data/dream-inbox.jsonl`, `./dream` lists them, and the helm writes them into each bot's page in that bot's voice (`journal/procedures/dreaming.md`). ctl `dream_relay`.
 - `journal/` — Obsidian vault with places, procedures, observations, recipes, creatures. Updated as the bot learns new things about the world.
 
 ## Key Constraints

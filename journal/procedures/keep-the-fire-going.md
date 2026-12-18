@@ -20,6 +20,13 @@ this inverted the original wheat-first design.
    potatoes one at a time until it drains ([[../places/house-hopper]]). The
    potato-duty holder patrols every ~5–7 min; if nobody holds potatoes, any keeper
    may service it. Always under the hopper lock.
+   **Why eight raw potatoes stay back:** the macerator under the hopper turns
+   potatoes into chaff only eight at a time. A remainder of seven or fewer sits in
+   the input slot and blocks the plantballs behind it (plantballs go in 1:1). The
+   unjam feeds potatoes one at a time until the batch of eight is whole, so seven
+   is the most it ever needs, and a reserve of eight is always enough. Wheat goes
+   in only as plantballs for the same reason: a jam can then always be traced to
+   the potatoes. Told on air: [[../shows/credits/2026-12-18-the-eight-we-keep]].
 2. **Baked-potato pipeline** — `tryCollectBake` collects finished furnace batches
    on its own timer (the old wheat-first gate is gone); the potato cycle below
    keeps the furnace loaded toward 64 baked in the kitchen chest.

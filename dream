@@ -18,6 +18,9 @@ const ROOT = __dirname
 const PAGE = path.join(ROOT, 'journal', 'bots', 'roz.md')
 const LOG = path.join(ROOT, 'bot.log')
 const MOMENTS = path.join(ROOT, 'data', 'moments.json')
+const INBOX = path.join(ROOT, 'data', 'dream-inbox.jsonl')
+const PERSONA_PAGE = { protocol: 'journal/bots/protocol.md', private: 'journal/bots/private.md', unikitty: 'journal/bots/unikitty.md' }
+const RELAY_KIND = { m: 'moment', a: 'adventure', l: 'learned', w: 'whereabouts', z: 'bedtime' }
 const EPISODES = path.join(ROOT, 'journal', 'shows', 'the-mine-club-episodes.md')
 const CREDITS = path.join(ROOT, 'journal', 'shows', 'credits')
 const SECTION_MAX = 40
@@ -97,6 +100,23 @@ section('Wakes and dream signals', wakes)
 section('Deaths', deaths)
 section('Hurt (hours with 20+ hurt ticks: a struggle)', [...hurt].filter(([, n]) => n >= 20).map(([h, n]) => `${h}:00Z ${n} ticks`))
 section('Crew bedtime lines (file in their pages, third person)', crewLines)
+
+// The dream relay: what the crew whispered to Roz since the last dream, per
+// bot. Filed in each bot's page in that bot's own voice (dreaming.md, step 5).
+const inbox = read(INBOX).split('\n').filter(Boolean).map(l => { try { return JSON.parse(l) } catch { return null } }).filter(Boolean)
+const who = new Map() // username → { persona, nick }, from the newest hello line
+for (const e of inbox) if (e.kind === 'h') { const [persona, ...nick] = String(e.text).split(' '); who.set(e.from, { persona, nick: nick.join(' ') || e.from }) }
+const whispers = inbox.filter(e => e.kind !== 'h' && e.at > sinceIso)
+const bots = [...new Set(whispers.map(e => e.from))]
+console.log(`\n## Whispers from the dream team (${whispers.length}): file in each bot's page, in its own voice`)
+if (!whispers.length) console.log('- none')
+for (const b of bots) {
+  const id = who.get(b) || { persona: '?', nick: b }
+  const lines = whispers.filter(e => e.from === b)
+  console.log(`\n### ${id.nick} (${b}, persona ${id.persona} → ${PERSONA_PAGE[id.persona] || 'page unknown'}) (${lines.length})`)
+  for (const e of lines.slice(-SECTION_MAX)) console.log(`- ${e.at.slice(0, 16)}Z day ${e.day ?? '?'} [${RELAY_KIND[e.kind] || e.kind}] ${e.text}`)
+  if (lines.length > SECTION_MAX) console.log(`- (${lines.length - SECTION_MAX} older not shown)`)
+}
 
 // Episodes aired since then: each one's roll credits, whole (gist, what
 // happened, lines worth keeping, connections), from journal/shows/credits/.
