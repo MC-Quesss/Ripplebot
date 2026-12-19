@@ -11,6 +11,15 @@ Reverse-chronological. Raw observations land here first; canonical facts get pro
 
 ## Recent sessions
 
+## 2026-12-19 — bees through an eclipse, and one log for "what's new" (days 62568–62637)
+- Hive season at the bee cove, every night slept in the bee cabin, no deaths. Still running.
+- **The bees stop in an eclipse**: measured at the bee cross on day 62630. See [[solar-eclipse]].
+- **Muse's false corrections**: Muse named its place rightly each time, walked on, then apologized for the older line. Fixed, and grown into one record of each bot's recent life: [[../procedures/whats-new-log]]. Needs Muse and Private on the new code.
+- The dream relay ran live for the first time: Muse whispered a trip to the Library, a float on the pond and its bedtime pack. Filed in [[../bots/protocol]].
+- The narrator laughs once ("Hah!") for a written laugh, instead of spelling it.
+- New pages in `journal/trivia/` around *Her*, and new sayings in [[../culture/the-oceanside-way]].
+- Open: do the queens at the meadow bee cross stop for an eclipse too? Next one: day 62666.
+
 ## 2026-12-18 — helm test drive: first dreams, R2-D2 show, a show that would not start, then two that did (days 62448–62454)
 
 - **After the restart** (day 62453–62454): Roz and Muse on the mended code, Private still on the old. Two shows aired cleanly: [[../shows/credits/2026-12-18-dreams-and-nudgey-dogs|dreams and nudgey dogs]] and [[../shows/credits/2026-12-18-a-guests-bedtime|a guest's bedtime]]. Jingle before the open both times, no re-asks on air, a 25 s dead-air watch at the helm (every alarm was the narrator still reading). Desk walk, dusk hold and bed fallback held.

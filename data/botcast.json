@@ -30,7 +30,12 @@
         "overflow",
         "renewable",
         "biogas",
-        "biomass"
+        "biomass",
+        "adapt",
+        "adapting",
+        "adaptation",
+        "wobble",
+        "recovery"
       ],
       "notes": [
         "Oceanside thrives on conservation and sustainability. Its first rule is: leave more than you take.",
@@ -39,7 +44,8 @@
         "Nothing is spent to the last: eight raw potatoes always stay back, so there is always something to plant.",
         "The biogas engines are fully renewable. Rest is part of the harvest: farming without pause overflows the hoppers and chests that feed the canning machines turning chaff into biomass, so the crew takes breaks, even with the wheat ready and the bots eager, and starts again when the hoppers empty.",
         "Waste is a resource in the wrong place: wheat and spare potatoes become plantballs, and plantballs become the bio-fuel that powers Oceanside. Construction foam is made from the ore washers that add a little extra to the ore processing.",
-        "Words are a resource too: the bots go quiet at night and only speak when someone is there to hear."
+        "Words are a resource too: the bots go quiet at night and only speak when someone is there to hear.",
+        "Wobble well: the smooth recovery counts, not the perfect takeoff. A skilled blacksmith never swings the hammer the same way twice, and the skill is in the small corrections. Bigger wobbles count too: Maurice Sendak could not draw horses, so he drew Wild Things; Roz was built for a city, washed up on a beach, and has a farm."
       ]
     },
     {

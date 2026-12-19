@@ -44,6 +44,7 @@ The crew's journal pages are kept here, on Roz's machine, so the other bots whis
 | `a` adventure | free play: the Library, a float on the pond, the Christmas tree, a squirrel or butterfly (an hour apart per kind) | what it did |
 | `l` learned | it learns a modded block can be walked through | the block type and where |
 | `w` whereabouts | it moves to a new part of the world and stays a minute (five minutes apart at least) | the region and coordinates |
+| `t` on its mind | it notes a thought, something it is excited about, a question or a hope (ten minutes apart at least) | the kind and the note, in its own words |
 | `z` bedtime | it lies down, once a day | where, what it carries, hostiles cleared |
 
 While Roz is offline the lines wait in that bot's `data/dream-outbox.json` (up to 200) and go out one every three seconds once she is back. Roz appends each to `data/dream-inbox.jsonl` (not in git) and never answers. A tagged whisper from anyone who is not a crew bot is not filed. ctl `dream_relay` shows the state on either side. Only the bot's own doings travel, never anything a player said.
@@ -55,3 +56,5 @@ While Roz is offline the lines wait in that bot's `data/dream-outbox.json` (up t
 - Leave the `<!-- music:start -->` … `<!-- music:end -->` block alone; the code rewrites it.
 
 Related: [[../shows/the-mine-club]], [[botcast]].
+
+See also [[whats-new-log]]: the log on each bot that these whispers come from.

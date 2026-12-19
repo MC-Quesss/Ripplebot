@@ -662,8 +662,10 @@ function installedVoice (want, { cloud = false } = {}) {
 // "*" is the voice for any player not listed. A player's entry may also name a
 // Speechify voice, { "speechify": "speechify:wyatt_32@+25%", "cloud": true }:
 // it is used only while "cloud" is true, which is set once that player has
-// agreed to have their chat read by a cloud voice.
+// agreed to have their chat read by a cloud voice. "say" holds spoken spellings
+// for that player's lines only: { "say": { "haha": "Hah!" } }.
 const PLAYER_SPEEDS = {}
+const PLAYER_SAYS = {}
 const PLAYER_CLOUD = {}
 const PLAYER_VOICES = (() => {
   try {
@@ -671,6 +673,7 @@ const PLAYER_VOICES = (() => {
     return Object.fromEntries(Object.entries(raw).map(([k, v]) => {
       if (v && typeof v === 'object' && !Array.isArray(v)) {
         if (Number(v.speed) > 0) PLAYER_SPEEDS[k.toLowerCase()] = Number(v.speed)
+        if (v.say && typeof v.say === 'object') PLAYER_SAYS[k.toLowerCase()] = spellings(v.say)
         if (v.cloud === true && /^speechify:/i.test(String(v.speechify || ''))) PLAYER_CLOUD[k.toLowerCase()] = v.speechify
         v = v.voice
       }
@@ -714,23 +717,27 @@ function voiceFor (name, text = '', { cloud = true } = {}) {
 // Spoken spellings for names and symbols the voices get wrong:
 // data/pronounce.json, e.g. { "ABBYO": "Abby-yo", ":-)": "smiley face" }.
 // Whole words, any case (a word boundary only where the entry starts or ends
-// with a letter or digit); chat text is unchanged.
+// with a letter or digit); chat text is unchanged. A spelling that ends a
+// sentence itself ("Hah!") takes the place of the comma or stop after the word.
+function spellings (raw) {
+  return Object.entries(raw).map(([word, said]) => {
+    const esc = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const pre = /^\w/.test(word) ? '\\b' : ''
+    const post = /\w$/.test(word) ? '\\b' : ''
+    const stop = /[.!?]$/.test(said) ? '[,.!]*' : ''
+    return [new RegExp(`${pre}${esc}${post}${stop}`, 'gi'), said]
+  })
+}
 const PRONOUNCE = (() => {
   try {
-    const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'pronounce.json'), 'utf8'))
-    return Object.entries(raw).map(([word, said]) => {
-      const esc = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      const pre = /^\w/.test(word) ? '\\b' : ''
-      const post = /\w$/.test(word) ? '\\b' : ''
-      return [new RegExp(`${pre}${esc}${post}`, 'gi'), said]
-    })
+    return spellings(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'pronounce.json'), 'utf8')))
   } catch { return [] }
 })()
 // A score like 1-0 or 2-1 is read "one to nothing" style: "1 to 0". Only a
 // lone pair of short numbers, so dates and longer runs are left alone.
 const SCORE_RE = /(?<![\d-])(\d{1,2})-(\d{1,2})(?![\d-])/g
-function pronounce (text) {
-  for (const [re, said] of PRONOUNCE) text = text.replace(re, said)
+function pronounce (text, name = '') {
+  for (const [re, said] of [...(PLAYER_SAYS[name.toLowerCase()] || []), ...PRONOUNCE]) text = text.replace(re, said)
   return text.replace(SCORE_RE, '$1 to $2')
 }
 function narrate (name, text) {
@@ -849,7 +856,7 @@ function renderAhead () {
     if (!/^speechify:/i.test(String(voice))) continue
     item.rendering = true
     try {
-      const p = spawn(SPEECHIFY_SAY, ['--render-only', String(voice).slice(10), pronounce(item.text)], { stdio: 'ignore' })
+      const p = spawn(SPEECHIFY_SAY, ['--render-only', String(voice).slice(10), pronounce(item.text, item.name)], { stdio: 'ignore' })
       p.on('error', () => {})
     } catch {}
   }
@@ -884,7 +891,7 @@ function narrateNext () {
   const voice = voiceFor(name, raw, { cloud: item.cloud })
   // Each speaker has a voice of their own, so names are not read unless
   // asked for (--say-names), and then only when the speaker changes.
-  const line = pronounce(!NARRATE_NAMES || name === narr.lastSpeaker ? text : `${name}: ${text}`)
+  const line = pronounce(!NARRATE_NAMES || name === narr.lastSpeaker ? text : `${name}: ${text}`, name)
   narr.lastSpeaker = name
   const speed = PLAYER_SPEEDS[name.toLowerCase()]
   if (/^speechify:/i.test(String(voice))) {

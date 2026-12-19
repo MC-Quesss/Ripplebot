@@ -735,7 +735,7 @@ bot.once('spawn', () => {
       bannedFood: [],
     })
     bot.autoEat.enableAuto()
-    bot.on('autoeat_started', (item) => { lastMeal = { name: item?.displayName || item?.name || 'food', at: Date.now() }; logEvent('auto-eat', `eating ${item?.name ?? 'food'}`) })
+    bot.on('autoeat_started', (item) => { noteLately(`ate ${String(item?.displayName || item?.name || 'food').replace(/_/g, ' ')}`); logEvent('auto-eat', `eating ${item?.name ?? 'food'}`) })
     bot.on('autoeat_finished', () => { logEvent('auto-eat', 'done'); bot.unequip('hand').catch(() => {}) })
     logEvent('auto-eat', 'enabled (start at food<=14)')
   }
@@ -1525,6 +1525,7 @@ bot.on('wake', () => {
   if (!bedSleepStartedAt) return
   const mins = Math.round((Date.now() - bedSleepStartedAt) / 60000)
   bedSleepStartedAt = 0
+  noteLately('slept in a bed')
   if (PERSONA === 'roz') logEvent('dream', `woke from a bed (${sleepPlaceHere()?.name || 'unknown place'}, ${mins} min asleep): time to dream`)
 })
 
@@ -2067,17 +2068,146 @@ function eclipseWorldFact () {
 const DIARY_DIR = path.join(__dirname, 'journal', 'bots')
 const DIARY_PATH = path.join(DIARY_DIR, `${PERSONA}.md`)
 
-// The bot's recent past, for small talk ("how have you been?"): today's
-// notable events, the last diary entry, the last meal and where it was before
-// it walked up. Every item is something that really happened.
-let lastMeal = null // { name, at }
-function recentPastNotes () {
+// ── Lately: the "what's new" log ─────────────────────────────────────────────
+// The bot's one record of its recent past.
+// Where it has been, what it has worked on, what it ate and when it slept, in
+// one list that every voice reads: everyday chat, the green room and the dream
+// relay's whereabouts. Each thing is kept once: doing it again moves it to the
+// end and counts it, so twenty bee rounds are one line. Nothing in it is
+// guessed or taken from chat. Kept in data/lately.json (per machine, not in
+// git) so a restart does not wipe it. The things worth telling for longer than
+// LATELY_MS are moments (below), and are not repeated here.
+const LATELY_FILE = path.join(__dirname, 'data', 'lately.json')
+const LATELY_MS = 2 * 60 * 60_000
+const LATELY_SHOWN = 8
+const LATELY_TASK_MIN_MS = 5_000 // a task over sooner than this came to nothing
+// What each task is called when the bot speaks of it. Tasks not listed (a walk
+// between floors, a look in a chest) are too small to remember.
+const LATELY_TASKS = {
+  bee_round: 'was tending the bees',
+  'bee-food': 'was restocking food from the kitchen',
+  empty_saplings: 'was clearing out spare saplings',
+  voyage: 'was on a boat trip',
+  harvest: 'was harvesting the wheat',
+  harvest_potatoes: 'was harvesting potatoes',
+  harvest_potatoes_rc: 'was harvesting potatoes',
+  harvest_coffee: 'was picking coffee',
+  stash_eggs: 'was putting eggs away',
+  stash_wheat: 'was putting wheat away',
+  shear_sheep: 'was shearing the sheep',
+  bake_potatoes: 'was baking potatoes',
+  collect_potatoes: 'was collecting baked potatoes',
+  library_wander: 'was on a walk to the Library',
+  play_record: 'was choosing a record',
+  festive_record: 'was choosing a record',
+  write_book: 'was writing a book',
+  'studio-fridge': 'was fetching food from the studio fridge',
+  culinary: 'was bringing coffee to the studio generator',
+}
+let lately = [] // { text, from, to, n, said? }, the latest last
+try {
+  const kept = JSON.parse(fs.readFileSync(LATELY_FILE, 'utf8'))
+  if (Array.isArray(kept)) lately = kept.filter(e => e && typeof e.text === 'string' && Date.now() - e.to < LATELY_MS)
+} catch {}
+let latelySaveTimer = null
+function saveLatelySoon () {
+  if (latelySaveTimer) return
+  latelySaveTimer = setTimeout(() => {
+    latelySaveTimer = null
+    fs.promises.writeFile(LATELY_FILE, JSON.stringify(lately.map(({ said, ...e }) => e), null, 1)).catch(e => logEvent('lately', `save failed: ${e.message}`))
+  }, 10_000)
+}
+// again: false stretches the entry to now without counting it once more.
+function noteLately (text, { from = Date.now(), again = true } = {}) {
+  const now = Date.now()
+  const i = lately.findIndex(e => e.text === text)
+  const e = i >= 0 ? lately.splice(i, 1)[0] : { text, from, n: 0 }
+  if (again || !e.n) e.n++
+  e.to = now
+  lately.push(e)
+  lately = lately.filter(x => now - x.to < LATELY_MS)
+  saveLatelySoon()
+}
+function noteLatelyTask (name, startedAt) {
+  const text = LATELY_TASKS[name]
+  if (text && startedAt && Date.now() - startedAt >= LATELY_TASK_MIN_MS) noteLately(text, { from: startedAt })
+}
+// The place it is in now, and since when. Open ground between named places is
+// not a place to have been.
+let placeNow = { region: null, since: 0 }
+function trackPlace () {
+  const region = placeRegion()
+  if (!region) return
+  const arrived = region !== placeNow.region
+  if (arrived) placeNow = { region, since: Date.now() }
+  if (!/^(?:out near|far from)/.test(region)) noteLately(`was ${/^out /.test(region) ? region : `at ${region}`}`, { again: arrived })
+  if (!isDreamKeeper() && bot.username) relayWhereabouts()
+}
+// The bot's own latest remark made at a place goes with that place ("at the
+// Library: not a speck of dust"), so small talk has what it noticed and not
+// only where it stood. Its own words only, and never written to disk.
+const LATELY_SAID_MAX = 200
+function noteSaidHere (text) {
+  if (/[\u266A\u266B]/.test(text)) return // a song is no remark about a place
+  const e = lately.find(x => x.text === `was at ${placeNow.region}`)
+  if (e) e.said = text.slice(0, LATELY_SAID_MAX)
+}
+setInterval(() => { try { trackPlace() } catch (e) { logEvent('lately', `place failed: ${e.message}`) } }, 5_000)
+const WHEREABOUTS_RULE = 'The place given here is read from your position at this moment, so it is right. You move about: if an earlier line of yours names another place, it was true when you said it. Never correct it, never apologize for it, never say you misspoke. Name where you are only when someone asks or when it matters to the reply.'
+
+// ── On its mind ──
+// The other half of "what's new": a thought, a thing it is excited about, a
+// question it has, a hope. The Claude brain writes these itself, in the same
+// reply as a chat line (the "mind" field), so they cost no call of their own.
+// They are about the world and the bot's own life, never about a player or
+// what one said: a note naming a player is dropped. The newest MIND_SHOWN of
+// each kind are kept for MIND_MS in data/mind.json (per machine, not in git).
+const MIND_FILE = path.join(__dirname, 'data', 'mind.json')
+const MIND_KINDS = { thought: 'a thought you had', excited: 'something you are excited about', question: 'a question you have', hope: 'a hope of yours' }
+const MIND_MS = 7 * 24 * 60 * 60_000
+const MIND_SHOWN = 2
+const MIND_GAP_MS = 10 * 60_000
+const MIND_TEXT_MAX = 180
+let mind = [] // { kind, text, at }, the latest last
+try {
+  const kept = JSON.parse(fs.readFileSync(MIND_FILE, 'utf8'))
+  if (Array.isArray(kept)) mind = kept.filter(e => e && MIND_KINDS[e.kind] && typeof e.text === 'string')
+} catch {}
+const mindNow = () => mind.filter((e, i) => Date.now() - e.at < MIND_MS && mind.slice(i + 1).filter(x => x.kind === e.kind).length < MIND_SHOWN)
+// Returns why a note was not kept, or null when it was.
+function noteMind (note, { force = false } = {}) {
+  if (!note || typeof note !== 'object') return 'no note'
+  const kind = String(note.kind || '')
+  const text = String(note.text || '').replace(/[\u0000-\u001f\u00a7]/g, ' ').replace(/\s+/g, ' ').trim()
+  let why = null
+  if (!Object.hasOwn(MIND_KINDS, kind)) why = `unknown kind "${kind}"`
+  else if (!text || text.length > MIND_TEXT_MAX) why = text ? 'too long' : 'empty'
+  else if (humansNamedIn(text).length) why = 'it names a player'
+  else if (mind.some(e => e.text.toLowerCase() === text.toLowerCase())) why = 'already noted'
+  else if (!force && mind.length && Date.now() - mind[mind.length - 1].at < MIND_GAP_MS) why = 'too soon after the last one'
+  if (why) { logEvent('mind', `not kept: ${why}`); return why }
+  mind.push({ kind, text, at: Date.now() })
+  mind = mindNow()
+  fs.promises.writeFile(MIND_FILE, JSON.stringify(mind, null, 1)).catch(e => logEvent('mind', `save failed: ${e.message}`))
+  logEvent('mind', `${kind}: ${text}`)
+  relayToKeeper('t', `${kind}: ${text}`)
+  return null
+}
+
+// The bot's recent past in words: what it did lately and its latest moments.
+// Small talk also gets its own remarks at each place and the end of its journal
+// page. Every item is something that really happened.
+function recentPastNotes ({ smallTalk = true } = {}) {
   const out = []
-  const ago = ms => { const m = Math.round(ms / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} minute${m === 1 ? '' : 's'} ago` : `${Math.round(m / 60)} hour${Math.round(m / 60) === 1 ? '' : 's'} ago` }
+  const ago = ms => { const m = Math.round(ms / 60000); return m < 1 ? 'less than a minute ago' : m < 60 ? `${m} minute${m === 1 ? '' : 's'} ago` : `${Math.round(m / 60)} hour${Math.round(m / 60) === 1 ? '' : 's'} ago` }
+  const here = `was at ${placeRegion()}`
+  const did = lately.filter(e => e.text !== here && Date.now() - e.to < LATELY_MS).slice(-LATELY_SHOWN)
+  if (did.length) out.push(`What you have been doing lately (the latest last; "was" does not mean you finished it):\n${did.map(e => `- ${ago(Date.now() - e.to)}: ${e.text}${e.n > 1 ? ` (${e.n} times)` : ''}${smallTalk && e.said ? `. While there you said: "${e.said}"` : ''}`).join('\n')}`)
   const recent = recentMoments()
   if (recent.length) out.push(`What's new with you (your latest moments, most recent last; when asked "what's new", start with the last one):\n${recent.map(m => `- ${m}`).join('\n')}`)
-  if (lastMeal) out.push(`You last ate ${lastMeal.name.replace(/_/g, ' ')}, ${ago(Date.now() - lastMeal.at)}.`)
-  const tail = readDiaryTail(DIARY_PATH, 500).trim()
+  const thoughts = mindNow()
+  if (thoughts.length) out.push(`On your mind (your own notes; tell one when it fits, and do not note the same thing twice):\n${thoughts.map(e => `- ${MIND_KINDS[e.kind]}: ${e.text}`).join('\n')}`)
+  const tail = smallTalk ? readDiaryTail(DIARY_PATH, 500).trim() : ''
   if (tail) out.push(`The end of your diary, in your own words:\n...${tail}`)
   return out.join('\n')
 }
@@ -2125,11 +2255,11 @@ function recentMoments (n = MOMENTS_SHOWN) {
 // is offline, and go out one at a time, a few seconds apart.
 // Wire format: "dj1 <kind> <day|-> <text>". Kinds: h hello (persona and
 // nickname, once a session), m moment, a adventure, l learned, w whereabouts,
-// z bedtime.
+// z bedtime, t on its mind (a thought, a question, a hope).
 const DREAM_KEEPER = process.env.DREAM_KEEPER || 'Ripplebot'
 const DREAM_RELAY_TAG = 'dj1'
 const DREAM_RELAY_RE = /^dj1\s+([a-z])\s+(\d+|-)\s+(.+)$/
-const DREAM_RELAY_KINDS = new Set(['h', 'm', 'a', 'l', 'w', 'z'])
+const DREAM_RELAY_KINDS = new Set(['h', 'm', 'a', 'l', 'w', 'z', 't'])
 const DREAM_OUTBOX_FILE = path.join(__dirname, 'data', 'dream-outbox.json')
 const DREAM_INBOX_FILE = path.join(__dirname, 'data', 'dream-inbox.jsonl')
 const DREAM_RELAY_GAP_MS = 3000
@@ -2142,7 +2272,7 @@ const isDreamKeeper = () => String(bot.username || '').toLowerCase() === DREAM_K
 let dreamOutbox = []
 try { dreamOutbox = JSON.parse(fs.readFileSync(DREAM_OUTBOX_FILE, 'utf8')) } catch {}
 if (!Array.isArray(dreamOutbox)) dreamOutbox = []
-const dreamRelay = { sentAt: 0, sent: 0, received: 0, helloSent: false, kills: 0, bedDay: null, where: null, whereSince: 0, whereSentAt: 0, pendingWhere: null, sightings: new Map() }
+const dreamRelay = { sentAt: 0, sent: 0, received: 0, helloSent: false, kills: 0, bedDay: null, where: null, whereSentAt: 0, sightings: new Map() }
 function saveDreamOutbox () {
   fs.promises.writeFile(DREAM_OUTBOX_FILE, JSON.stringify(dreamOutbox, null, 1)).catch(e => logEvent('dream-relay', `outbox save failed: ${e.message}`))
 }
@@ -2211,16 +2341,25 @@ function placeRegion () {
   const near = knownPlacesFromHere()[0]
   return near ? `out near ${near.name}` : 'far from the farm'
 }
-function noteWhereabouts () {
-  const region = placeRegion()
-  if (!region) return
+// The rule in WHEREABOUTS_RULE, held in code: a sentence in which the bot takes back where it
+// said it was is dropped from a reply before it is spoken. Corrections of any
+// other fact are kept.
+const TAKE_BACK_RE = /\b(?:mis-?spoke|misspoken|correct myself|stand corrected|my mistake|i was (?:wrong|mistaken)|beg your pardon|forgive me|scratch that)\b/i
+const OWN_PLACE_RE = /\b(?:i(?:['\u2019]m| am| was)(?: \w+){0,2} (?:in|at|inside|outside|on|up|upstairs|among|by)\b|about being (?:in|at|inside|outside|on|up|by)\b|where i (?:am|was)\b)/i
+function dropWhereaboutsCorrections (text) {
+  const sentences = String(text).split(/(?<=[.!?\u2026])\s+/)
+  const kept = sentences.filter((s, i) => !(TAKE_BACK_RE.test(s) &&
+    (OWN_PLACE_RE.test(s) || (/\b(?:mis-?spoke|correct myself)\b/i.test(s) && OWN_PLACE_RE.test(sentences[i + 1] || '')))))
+  if (kept.length !== sentences.length) logEvent('say', 'left out a correction of where I was')
+  return kept.join(' ').trim()
+}
+// The dream keeper hears of a place once the bot has stayed there a while.
+function relayWhereabouts () {
   const now = Date.now()
-  if (region === dreamRelay.where) { dreamRelay.pendingWhere = null; return }
-  if (region !== dreamRelay.pendingWhere) { dreamRelay.pendingWhere = region; dreamRelay.whereSince = now; return }
-  if (now - dreamRelay.whereSince < DREAM_WHERE_STABLE_MS || now - dreamRelay.whereSentAt < DREAM_WHERE_GAP_MS) return
+  const { region, since } = placeNow
+  if (region === dreamRelay.where || now - since < DREAM_WHERE_STABLE_MS || now - dreamRelay.whereSentAt < DREAM_WHERE_GAP_MS) return
   const first = dreamRelay.where === null
   dreamRelay.where = region
-  dreamRelay.pendingWhere = null
   dreamRelay.whereSentAt = now
   const p = bot.entity.position
   relayToKeeper('w', `${first ? 'was at' : 'went to'} ${region} (${Math.round(p.x)}, ${Math.round(p.y)}, ${Math.round(p.z)})`)
@@ -2252,7 +2391,6 @@ function relayBedtime () {
   relayToKeeper('z', `lay down at ${placeRegion() || 'a bed'}. Carrying ${carriedSummary()}.${kills ? ` Cleared ${kills} hostile${kills === 1 ? '' : 's'} since the last bedtime.` : ''}`)
 }
 setInterval(() => { try { flushDreamRelay() } catch (e) { logEvent('dream-relay', `send failed: ${e.message}`) } }, 1000)
-setInterval(() => { try { if (!isDreamKeeper() && bot.username) noteWhereabouts() } catch (e) { logEvent('dream-relay', `whereabouts failed: ${e.message}`) } }, 30_000)
 
 function readDiaryTail (file, maxChars = 700) {
   try { return fs.readFileSync(file, 'utf8').slice(-maxChars) } catch { return '' }
@@ -2573,7 +2711,8 @@ const MODDED_HOSTILE_TYPES = [
 
 const JOKES = [
   { setup: 'Why did the bicycle fall over?', punchline: 'Because it was two-tired.' },
-  { setup: 'What do you call a pile of cats?', punchline: 'A meow-ntain.' },
+  { setup: 'What do you call a pile of cats?', punchline: 'A purr pile.' },
+  { setup: 'What do you call a mountain of cats who have rolled through the blueberry bushes?', punchline: 'A purple purr pile.' },
   { setup: 'How many tickles does it take to tickle an octopus?', punchline: 'Ten tickles.' },
   { setup: 'What do you call a fake noodle?', punchline: 'An impasta.' },
   { setup: 'Why don\'t scientists trust atoms?', punchline: 'Because they make up everything.' },
@@ -2737,6 +2876,7 @@ function startTask (name, detail) {
 function endTask (expectedName) {
   if (activeTask.name === expectedName) {
     logEvent('task', `ended: ${expectedName}`)
+    noteLatelyTask(expectedName, activeTask.startedAt)
     activeTask.name = null
     activeTask.detail = null
     activeTask.startedAt = null
@@ -4286,7 +4426,13 @@ async function tendApiary (x, y, z, dryRun = false, opts = {}) {
   if (!b) return { ok: false, error: 'no block' }
   const PRINCESS = 4972, DRONE = BEE_DRONE_TYPE
   const isWintry = (it) => !!(it && it.nbt && JSON.stringify(it.nbt).includes('forestry.speciesWintry'))
-  const desc = (it) => it ? { type: it.type, count: it.count, wintry: isWintry(it) } : null
+  // A queen's life left, as { left, of }. It drops by one per work cycle and
+  // stands still while she cannot work (night, rain, an eclipse).
+  const queenLife = (it) => {
+    const n = it?.nbt?.value
+    return n?.Health && n?.MaxH ? { left: Number(n.Health.value), of: Number(n.MaxH.value) } : null
+  }
+  const desc = (it) => it ? { type: it.type, count: it.count, wintry: isWintry(it), life: queenLife(it) || undefined } : null
   const openHive = async () => {
     const opened = new Promise((resolve, reject) => {
       const t = setTimeout(() => { bot.removeListener('windowOpen', onOpen); reject(new Error('no window opened')) }, 2500)
@@ -4413,7 +4559,7 @@ async function tendApiary (x, y, z, dryRun = false, opts = {}) {
       }
       await sleep(300)
       const after = { queen: desc(win.slots[QUEEN]), drone: desc(win.slots[DRONES]) }
-      logEvent('apiary', `tend ${kind} (${b.position.x}, ${b.position.y}, ${b.position.z})${dryRun ? ' [dry run]' : ''}: queen=${before.queen ? before.queen.type : 'EMPTY'} drone=${before.drone ? before.drone.type : 'EMPTY'} actions=${actions.length}`)
+      logEvent('apiary', `tend ${kind} (${b.position.x}, ${b.position.y}, ${b.position.z})${dryRun ? ' [dry run]' : ''}: queen=${before.queen ? before.queen.type : 'EMPTY'}${before.queen?.life ? ` life=${before.queen.life.left}/${before.queen.life.of}` : ''} drone=${before.drone ? before.drone.type : 'EMPTY'} actions=${actions.length}`)
       return { ok: true, kind, dryRun, before, actions, after }
     } finally {
       bot.closeWindow(win)
@@ -6997,6 +7143,7 @@ function say (line, { onAir = false, exact = false, prefix = '' } = {}) {
   for (const part of splitChatLines(text, CHAT_MAX_CHARS - prefix.length)) bot.chat(prefix + part)
   lastSaidAt = Date.now()
   rememberOwnLine(text, { exact })
+  if (!onAir && !exact && !prefix) noteSaidHere(text)
   noteWheatPunHeard(text)
   botcastHearSelf(prefix + text)
   return true
@@ -7376,7 +7523,9 @@ function buildExpressiveContext (situation) {
   const parts = []
   const atCabin = nearCabin() || insideCabinBedroom()
   const farFromHome = !atCabin && distanceFromHome() > HOME_RADIUS
-  parts.push(`It is ${describeTimeOfDay()}${bot.isRaining ? ' and raining' : ''}. You are ${describeWhereabouts()}.`)
+  parts.push(`It is ${describeTimeOfDay()}${bot.isRaining ? ' and raining' : ''}. You are ${describeWhereabouts()}. ${WHEREABOUTS_RULE}`)
+  const past = recentPastNotes({ smallTalk: false })
+  if (past) parts.push(`${past}\nThis is your true recent past. Draw on it when someone asks how you have been or what you have been up to; never invent other doings, and do not recite it unasked.`)
   if (indoorsAnywhere()) parts.push('You are indoors. From here you cannot see outside: not the fields, the animals, the sky, or the light. Do not describe how anything outside looks right now.')
   // A sheep count fresh for the reply, when the pen is in range.
   try { countPenSheep() } catch {}
@@ -16523,11 +16672,12 @@ function buildClaudeBrainSystemPrompt () {
       : null,
 
     'Respond with ONLY a JSON object — no prose, no markdown:\n' +
-    '{"chat": "your reply or null", "actions": [], "emote": null}\n\n' +
+    '{"chat": "your reply or null", "actions": [], "emote": null, "mind": null}\n\n' +
     'Fields:\n' +
     '- chat: in-game chat in your persona voice (plain text, no quotes around it, no emoji, never starting with /). You may write up to 3 sentences when the moment calls for it — they will be split across multiple chat messages automatically. null to stay silent.\n' +
     '- actions: array of bot commands, each {"action":"<intent_key>","args":{}}. Use intent keys from the list above only. Empty array if no action needed.\n' +
-    '- emote: one emote name or null.\n\n' +
+    '- emote: one emote name or null.\n' +
+    '- mind: usually null. When something is genuinely on your mind, a private note to yourself for later small talk: {"kind":"thought|excited|question|hope","text":"one short sentence in your own voice"}. It is about this world and your own life in it (a place, a chore, a block you do not understand, a thing you would like to see or try), grounded in what really happened. Never about a player, never what a player said, never a name.\n\n' +
     'Decision rules:\n' +
     '- If the message is not addressed to you, is noise, or you have nothing genuine to add: {"chat":null,"actions":[],"emote":null}\n' +
     '- If addressed to you with a task request, include both a chat reply AND the matching action.\n' +
@@ -16539,7 +16689,7 @@ function buildClaudeBrainSystemPrompt () {
     '- Your words and your actions must match. If your chat says you will do something, the matching action MUST be in "actions" in this same reply. Never offer, promise, or agree to a task unless one of the intent keys above actually does it.\n' +
     '- If someone asks for something none of the intent keys covers, say plainly that you do not know how to do that yet. Do not pretend, and do not substitute a different action that only looks related (walking into the pen is not shearing).\n' +
     '- A short "yes", "yes please", "go ahead" or "do it" right after you offered a task means: do that task now. Include its action.\n' +
-    '- Your reply should be grounded in what you are actually doing and experiencing RIGHT NOW. The context message tells you your current task, vitals, inventory, and surroundings — weave those naturally into your conversation when relevant. If you are harvesting potatoes, say so; if you are hungry, mention it; if you are keeping the fire, let that color your reply. A bot that chats obliviously while working feels broken.\n' +
+    '- Your reply should be grounded in what you are actually doing and experiencing RIGHT NOW. The context message tells you your current task, vitals, inventory, and surroundings — weave those naturally into your conversation when relevant. Do not announce where you are unless someone asks or it matters to the reply, and never take back a place you named earlier: you walked since. If you are harvesting potatoes, say so; if you are hungry, mention it; if you are keeping the fire, let that color your reply. A bot that chats obliviously while working feels broken.\n' +
     '- Stay in character. Keep it wholesome. Never discuss real-world topics.\n' +
     '- NEVER say "task acquired", "processing", "initiating", "commencing", or any robotic task-language. You are a character with warmth — speak like one.\n' +
     '- Do not take orders from other robots — only respond conversationally to them.\n' +
@@ -16846,13 +16996,14 @@ async function routeChatLocal (username, message, { namedMe, fromBot, preVerdict
   })
   if (line) {
     if (!namedMe && !(await myTurnToAnswerRoom(username))) return
-    say(line)
+    say(dropWhereaboutsCorrections(line))
     logEvent('player-chat', `<${username}> ${message} -> ${line}`)
   }
 }
 
 async function executeClaudeResponse (username, message, result, { namedMe, fromBot }) {
   const { chat, actions, emote } = result
+  if (result.mind) noteMind(result.mind)
   logEvent('claude-brain', `<${username}> ${message} -> chat=${chat ? `"${chat}"` : 'null'} actions=${JSON.stringify(actions || [])} emote=${emote || 'null'}`)
 
   // Private's Skipper slip leads the reply when the brain returned an order
@@ -16867,7 +17018,7 @@ async function executeClaudeResponse (username, message, result, { namedMe, from
     let text = chat.trim()
     text = text.replace(/[^\x00-\xFF\u266A\u266B]/gu, '') // Latin-1 plus the song marks
     while (text.startsWith('/')) text = text.slice(1).trim()
-    text = capSong(text)
+    text = dropWhereaboutsCorrections(capSong(text))
     if (text) {
       // Replying to a bot: pace like replyToBotTurn (≥5s) so two Claude bots
       // converse at robot-smalltalk speed, not API speed. The turn was already
@@ -18688,7 +18839,7 @@ async function greenRoomLine (b, wait = 0) {
     `It is ${describeTimeOfDay()}${bot.isRaining ? ' and raining' : ''}.`,
     `You are in the studio with ${b.host}, the host, waiting for the show to begin. This is before the show and off air: the jingle has not played yet. Pass the time with light banter and small jokes, the way two friends chat before a broadcast.`,
     `Said so far while you wait:\n${b.banter.slice(-10).join('\n')}`,
-    (() => { const r = recentPastNotes(); return r ? `Your recent past, all true, for when the host asks how you have been (a trip, a meal, a harvest). Use only these; never invent others:\n${r}${b.cameFrom ? `\nBefore walking up to the studio you were ${b.cameFrom}.` : ''}` : (b.cameFrom ? `Before walking up to the studio you were ${b.cameFrom}.` : null) })(),
+    (() => { const r = recentPastNotes(); return r ? `Your recent past, all true, for when the host asks how you have been or what is new (a place, a trip, a meal, a harvest, a thing you noticed). Pick one and tell it; never invent others:\n${r}` : null })(),
     bits ? `Running jokes the crew shares. Bring one up only if the talk leads there, and never read them out:\n${bits}` : null,
     EXPRESSIVE_VOICE_RULE,
     BOTCAST_BUTTON_RULE,
@@ -18723,7 +18874,7 @@ function hearOffAir ({ username, message, fromBot, cue, namesMe, canGuest }) {
   if (cue === 'book') {
     studioSession = { host: username, at: Date.now() }
     if (namesMe && canGuest) {
-      botcastBooking = { host: username, madeAt: Date.now(), arrivedAt: 0, tries: 0, cameFrom: officeZone() ? null : describeWhereabouts(), guests: crewNamesIn(message).filter(n => n !== String(username).toLowerCase()) }
+      botcastBooking = { host: username, madeAt: Date.now(), arrivedAt: 0, tries: 0, guests: crewNamesIn(message).filter(n => n !== String(username).toLowerCase()) }
       logEvent('botcast', `booked as ${username}'s guest for later — to the studio at first light`)
       answerBooking(username).catch(e => logEvent('botcast', `booking reply failed: ${e.message}`))
       return true // answered here, so the router does not answer it twice
@@ -21987,15 +22138,18 @@ registerCommand('dream_relay', (args) => {
   }
 })
 registerCommand('moments', (args, cmd) => {
-  // The bot's interesting moments. args: { since?: ISO time or ms (only newer),
+  // The bot's interesting moments, and its "what's new" log in words (lately). args: { since?: ISO time or ms (only newer),
   // limit?: newest N (default 50), add?: text to keep as a new moment }
+  // mind?: { kind: thought|excited|question|hope, text } to keep on its mind
   if (typeof args.add === 'string' && args.add.trim()) noteMoment(args.add.trim())
+  const mindKept = args.mind ? noteMind(args.mind, { force: true }) : null
   const since = args.since != null ? new Date(args.since).getTime() : 0
   const limit = Number.isFinite(Number(args.limit)) && Number(args.limit) > 0 ? Number(args.limit) : 50
   const list = moments.filter(m => !since || m.at > since)
   return {
     ok: true, total: moments.length, matched: list.length,
     moments: list.slice(-limit).map(m => ({ ...m, iso: new Date(m.at).toISOString() })),
+    lately: recentPastNotes().split('\n'), mind: mindNow(), ...(args.mind ? { mindKept: mindKept === null, why: mindKept } : {}),
   }
 })
 registerCommand('task_status', (args, cmd) => {

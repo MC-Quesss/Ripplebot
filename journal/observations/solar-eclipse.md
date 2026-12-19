@@ -55,3 +55,25 @@ This fits the 2026-12-11 sighting: a thick crescent at about tick 5400. The noon
 - **Beds** refuse to work while it lasts (`EventHandlerEntity.onSleep`).
 - **Horologium** can be found in the sky that night only. See [[constellations]].
 - **Recipes:** a search of every installed mod found none that needs an eclipse.
+
+## Update 2026-12-19: do the bees stop for an eclipse?
+**Yes, by the code** (and measured on day 62630, below).
+- A Forestry bee that keeps ordinary hours works only while the world counts as day (`Bee.getCanWork`: `World.isDaytime`, else the hive shows `NOT_DAY`). Our Wintry bees keep ordinary hours: their genes set neither night work nor "never sleeps".
+- Minecraft calls it day until the sky has dimmed by 4 light levels. Astral Sorcery dims the sun itself (`PatchSunBrightnessWorldCommon`), so the server sees the dark too, not only the players.
+- Worked out from the two, in clear weather: the world stops counting as day from about **tick 4520 to 7480**, roughly two and a half real minutes around noon. The first and last part of the eclipse is still bright enough to work.
+- See [[../procedures/apiary-tending]].
+
+### Measured on day 62630: they stop
+Roz read the queens at the bee cross before, during and after the dark. A queen loses one life per work cycle, so the life she has left shows whether she is working. Two apiary queens, east and north, gave the same numbers:
+
+| Tick | Life left (of 30) | |
+|---|---|---|
+| about 3800 | 6 | the eclipse has just begun |
+| about 4650 | 5 | the dark part begins |
+| about 5360 | 5 | (all four apiaries read 5) |
+| about 7800 | 4 | the light is back |
+| about 9700 | 1 | working as usual |
+
+- From tick 4650 to 7800 they lost **one** life. In the same stretch of daylight an apiary queen loses five or six, and both would have died of old age before the light came back.
+- From 7800 to 9700 they lost three, the ordinary daytime rate (about one every 550 ticks). They go back to work at once.
+- **Next: day 62666.**

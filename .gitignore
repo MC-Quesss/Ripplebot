@@ -34,6 +34,8 @@ tools/piper/
 tools/speechify/
 # Each bot's interesting moments (runtime memory)
 data/moments.json
+data/lately.json
+data/mind.json
 # The dream relay: crew lines waiting to be whispered, and the keeper's inbox
 data/dream-outbox.json
 data/dream-inbox.jsonl
