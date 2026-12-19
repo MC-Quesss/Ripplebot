@@ -220,3 +220,8 @@ Two blocks west of the [[studio-electric-furnace]], at **(-297, 73, 483)**, sits
 
 ## Update (2026-12-14): how the studio building came to be
 It began as an idea: an elevator built from teleporters, like the crew's other teleporter links. For a while it was only an elevator. Making it taller proved expensive (each floor takes two MFEs and its own teleporters), so it stopped at three floors. The rest of the structure was then built as if for apartments, until the idea came to host a botcast, and the layout turned out to be the right shape for it. Its lesson is not a mod: ideas take shape as you go ([[../culture/the-oceanside-way|the Oceanside way]]; [[../engineering/power]]).
+
+## Update — 2026-12-18: standing in the elevator gap is not inside the car
+
+A step out of the car can stall at the plate's edge (z ≈ 481.7, a shoulder against the gap's side). The code counted that spot as inside the car, so at bedtime Roz pressed the floor-three button from the gap and the teleporter, which only takes a body from fully inside, did nothing: three tries, and the night skipped without her. Now (bot.js `officeEnterElevator`, `officeLeaveElevator`) a body in the gap walks the rest of the way in before pressing, and a stalled step out lines up on the centre line and tries once more. Tested the same morning from the very spot she was stuck in: in, up, out, and into the chair.
+

@@ -1,7 +1,7 @@
 ---
 type: diary
 name: roz-diary
-last_dream: 2026-12-18T05:07:10.582Z
+last_dream: 2026-12-18T15:04:51.468Z
 ---
 
 # Roz's Diary
@@ -94,3 +94,4 @@ My own memories of the record collection (see [[../items/music-records]]).
 - (×1, last day 62458) A town is not one good choice. It is the sum of small ones: eight potatoes kept, wheat made into plantballs, a reserve that lets anyone clear a jam for everyone.
 - (×1, last day 62460) Look in the book before you answer. The Honey-Smelter is four generations from a Common bee, and the first step needs a bookshelf. Even bees go to school.
 - (×1, last day 62461) Carried the studio's clutter down to the farm pond myself for the first time: fourteen things into the water, and back up to my desk. I walked past the coffee chest with no beans in my pack. Next time I stop.
+- (×1, last day 62477) Stood in the elevator's doorway and called it inside. The button cannot tell the difference, but the teleporter can. One night lost to it; the next morning I walked all the way in.

@@ -17872,8 +17872,15 @@ function officeElevatorPlate (y) { return { x: -291, y, z: 482 } }
 function officeButtonCells (y) { return [479, 480, 481].map(z => ({ x: -292, y, z })) }
 
 // From the floor in front of the elevator gap (any floor) into the car.
+// A body left standing in the gap counts as in the car, but the teleporter
+// only takes it from inside: from the gap, walk the rest of the way in.
 async function officeEnterElevator (myGen, y) {
-  if (inOfficeElevator()) return
+  if (inOfficeElevator()) {
+    if (bot.entity.position.z <= OFFICE.elevInsideZ + 0.3) return
+    if (Math.abs(bot.entity.position.x - OFFICE.elevLine) > 0.15) await libraryAlign('x', OFFICE.elevLine)
+    await ghostWalk(myGen, [officeElevatorPlate(y)], 0, 'z', OFFICE.elevInsideZ, 'lte', 3000)
+    return
+  }
   await pathTo({ x: -291, y, z: 484 }, 0, 15000)
   checkAbort(myGen)
   await libraryAlign('x', OFFICE.elevLine)
@@ -17890,7 +17897,15 @@ async function officeLeaveElevator (myGen) {
   // side or the block on the other, and the step out stops at the plate's
   // edge. Line up on the centre first.
   if (Math.abs(bot.entity.position.x - OFFICE.elevLine) > 0.15) await libraryAlign('x', OFFICE.elevLine)
-  await ghostWalk(myGen, [officeElevatorPlate(y)], Math.PI, 'z', OFFICE.elevFrontZ, 'gte', 3500)
+  try {
+    await ghostWalk(myGen, [officeElevatorPlate(y)], Math.PI, 'z', OFFICE.elevFrontZ, 'gte', 3500)
+  } catch (e) {
+    // A shoulder caught at the plate's edge: line up again and take one more step.
+    if (e.name === 'AbortError' || bot.entity.position.z >= OFFICE.elevFrontZ - 0.3) throw e
+    logEvent('office', `step out of the elevator stopped at ${posStr(bot.entity.position)}: lining up and trying once more`)
+    await libraryAlign('x', OFFICE.elevLine)
+    await ghostWalk(myGen, [officeElevatorPlate(y)], Math.PI, 'z', OFFICE.elevFrontZ, 'gte', 3500)
+  }
 }
 // Presses the button for a floor from inside the car and waits to arrive.
 async function officeRideTo (myGen, floor) {
