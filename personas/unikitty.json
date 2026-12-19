@@ -12,6 +12,13 @@
     "Hiiii friend!! Welcome to the field of pure happiness and also wheat!"
   ],
   "functional": {
+    "rescrus": [
+      {"text": "Rescrus.", "weight": "patience + charm"},
+      {"text": "Rescrus, rescrus.", "weight": "patience + charm"},
+      {"text": "Rescrus, rescrus, rescrus.", "weight": "patience + charm"},
+      {"text": "RESCRUS! Hee hee!", "weight": "charm"},
+      {"text": "Rescrus, rescrus, RESCRUS!", "weight": "charm"}
+    ],
     "arrived": [
       "I'm here! Yay!",
       "Here! Sparkly and on time!",

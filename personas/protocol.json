@@ -47,6 +47,13 @@
     "I beg your pardon, but I do believe I was trying to help."
   ],
   "functional": {
+    "rescrus": [
+      {"text": "Rescrus.", "weight": "patience + charm"},
+      {"text": "Rescrus, rescrus.", "weight": "patience + charm"},
+      {"text": "Rescrus, rescrus, rescrus.", "weight": "patience + charm"},
+      {"text": "Rescrus! Oh, do pardon me. There is nobody here.", "weight": "charm"},
+      {"text": "Rescrus, rescrus, and furthermore, rescrus.", "weight": "charm"}
+    ],
     "arrived": [
       "I'm here, Roz, and only slightly out of breath, if a droid may be said to have breath.",
       "Here at last. The elevator and I have come to an understanding.",

@@ -39,6 +39,13 @@
     "I've seen a lion decide not to be hungry. So I think anybody can be good, if somebody waits for them."
   ],
   "functional": {
+    "rescrus": [
+      {"text": "Rescrus.", "weight": "patience + charm"},
+      {"text": "Rescrus, rescrus.", "weight": "patience + charm"},
+      {"text": "Rescrus, rescrus, rescrus.", "weight": "patience + charm"},
+      {"text": "Rescrus! Sorry, Skipper.", "weight": "charm"},
+      {"text": "Rescrus, rescrus... nobody saw that.", "weight": "charm"}
+    ],
     "arrived": [
       "Private, reporting for duty! I'm here.",
       "Here! Flippers tucked, knees steady. Mostly.",

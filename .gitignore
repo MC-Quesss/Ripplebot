@@ -45,3 +45,5 @@ data/wheat-pun.json
 # Speechify credit ledger (written by tools/speechify-say)
 data/speechify-credits.json
 data/forge-registry.json
+# Castaway scenes: the chapter reached and the scenes played last (per bot)
+data/castaway.json

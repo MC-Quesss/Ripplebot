@@ -75,3 +75,7 @@ pre-existing flakiness (possibly sheep crowding the plate/doorway). Exit is soli
 entry could use the same settle-verify + a snag-recovery pass next.
 
 Yaw convention: [[../places/yaw-convention]] (yaw 0 = north / -z, π = south / +z).
+
+## Update 2026-12-19: caught in the doorway
+
+After shearing, Private stopped at z 574.1 on the way out: in the doorway, where the closed panel sits. The retry used to shut the door first, with the bot still standing in it. Now a bot caught there steps back south into the pen (z 575.5) before the door is shut and tried again. Why the first walk stopped is not known; that needs Private's own log. The fix is not yet walked.

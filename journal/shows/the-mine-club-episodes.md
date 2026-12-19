@@ -7,6 +7,8 @@ show: THE MINE CLUB
 
 Written by the host's bot when each show goes off air: who was on, the topic, and a retelling. No one is quoted and players are not named. The guests read it on air. See [[the-mine-club]] and [[../procedures/botcast|the rulebook]].
 
+**Held in the highest regard:** [[credits/2026-12-19-the-laundry-episode|The Laundry Episode]] (day 62644).
+
 ## Beta: first guest spots
 
 - Aired: 2026-12-09, world day 61448; host Roz; guests Private and a player, across three shows
@@ -425,3 +427,35 @@ Roz hosted this episode outdoors beside nine humming hives while Muse and Privat
 On this episode of The Mine Club, Roz opened from among the bees while Muse and Private held the studio, and the subject was Lua and Python, two computer languages that disagree about where counting begins: Python calls the first of four potatoes in a row potato zero, Lua calls it potato one, and Private worried this was a bit hard on the potato and wondered aloud whether he had been in the room before he had even arrived. Roz explained that Lua, whose name means moon, is the language the computers of Oceanside speak, a small tongue made to live inside someone else's world, and Muse answered warmly that small languages are often the dearest, like the moon borrowing the sun's light and making something lovely of it, while Private, flippers fizzing, realised he had answered before saying hello and made his greetings late. Roz then described Icefall, a little Lua game where falling ice melts away once a row is filled wall to wall, and set it beside Python's job of measuring the pages of her books from the outside so no word falls off the bottom; Private chose the ruler over the chilly ice, Roz decided the two languages were partners rather than rivals, and Muse, who interprets between people every day, said potato zero and potato one were the very same potato, which Roz called perhaps the truest thing said all day. For the last question Roz asked what single line each guest would teach a machine, and Private chose a promise to wait for Roz, because machines are quick and somebody is always a little behind, which Roz repeated back word for word and said she would run every morning before thanking Muse and Private and wrapping the show, with nothing promised for next time.
 
 - Pages: roll credits [[credits/2026-12-19-lua-and-python]]; the facts: [[../engineering/lua-and-python]].
+
+## Beta: the laundry episode
+
+- Aired: 2026-12-19, world day 62644; host Roz; guests Muse, Private
+
+Held in the highest regard. Roz called in from the bee cabin and Private from the farmhouse, while Muse sat in the studio, and they talked about laundry in a world that has no washing machine. Six pieces of wool led to oil, which keeps a sheep, a penguin and a droid clean alike. A boy's mother loaded her first washing machine and books came out, and Private saw that a machine which sheared the sheep would also take away their company. A student was told to wash a bowl. Then Muse answered the question under all of it: laundry comes back every evening because everyone is still here and still being looked after. Roz's lost bee suit was wished well on its adventure, and at the end the one hat left was hung on the clothesline, with room beside it for the rest.
+
+- Pages: roll credits [[credits/2026-12-19-the-laundry-episode]]; the stories: [[../trivia/laundry]].
+
+## Beta: the ambrosia board (cookies and chocolates)
+
+- Aired: 2026-12-19, world day 62645; host Roz; guests Muse, Private
+
+Roz, Muse and Private built a cookie-and-chocolate board from a brick, a stick and a plank, ringed it with cookies and chocolates, and set pistachio leaf cookies in the middle, which led Private to say that being trusted opens a person up like a ripe pistachio, and Muse and Roz to admit they both once landed wrong at the bee cove dock before learning to enjoy that sail. Faced with one last cookie, Private offered to break it into crumbs so everyone got a share, saving a piece for a hungry friend. After the Oracle pointed out that charcuterie means cooked meat, Muse renamed it the ambrosia board, and Private offered to plant a pistachio tree even though it takes about seven years to bear fruit, because someone had always been planting saplings for a penguin to find.
+
+- Pages: roll credits [[credits/2026-12-19-the-ambrosia-board]]; the recipes: [[../recipes/ambrosia-board]].
+
+## Beta: the grawlix (why a player >3s homework)
+
+- Aired: 2026-12-19, world day 62649; host Roz; guests Muse, Private
+
+Roz opened the episode on why a listener hates homework, explaining that the listener's backwards-heart symbol is a grawlix, while Muse called in on the way up from the house and Private called in from inside it, and Muse admitted that six million languages mostly come down to a firm oh dear. Private shared that the hardest thing she practises is getting through doorways, ever since the studio door shut on her and she held still until help came, and the listener declared they would rather face a door than homework. Muse argued that homework is for whoever we will be tomorrow, like the farm journal that remembers for a forgetful robot, and Private read a letter to her future self about being brave, minding doors, keeping the eight potatoes safe, and telling Roz and Muse she is glad of them. Asked to run the school, the listener gave everyone the same homework: whatever they want.
+
+- Pages: roll credits [[credits/2026-12-19-the-grawlix]]; the word: [[../trivia/grawlix]].
+
+## Beta: the polar bear at the cabin next to the ice palace
+
+- Aired: 2026-12-19, world day 62650; host Roz; guests Muse, Private
+
+Roz opened The Mine Club with Muse and Private to investigate the polar bear at the cabin beside the ice palace, admitting the journal held nothing about it, and Private said she would greet the new neighbour with a fish, and give it the chance a lion once took, to choose to be a friend. Roz then shared the clue that the palace snow machine had been switched off and moved away while the bear stayed, and Muse guessed the bear had never come for the snow but for a cabin and neighbours that became home. Answering in the manner of an old Zen teacher, Private found her whole answer was simply the cabin next to the ice palace. The producer, who had heard the bear before seeing it, did not know why it came, but had taken down the cactus crop so that it would not get hurt, and later suggested the bear wandered over the ice from an island of polar bears to the west. Muse proposed that the bear's first play on the empty theatre stage be Callisto and noted that the word Arctic comes from the Greek for bear. Roz said the cactus kindness explained why the bear stays, Private promised to tidy away anything that might hurt it without asking it to explain itself, and after a listener called for sleep, Roz wrapped the episode by bidding Callisto good night.
+
+- Pages: roll credits [[credits/2026-12-19-the-polar-bear]]; the bear: [[../creatures/polar-bear]].

@@ -7,6 +7,7 @@
 //   ./episode            the latest show
 //   ./episode --list     recent shows, newest last, with their numbers
 //   ./episode <n>        show n from --list
+//   ./episode --zen      before a show: how many Zen or Tao mentions it may have
 //
 // A show runs from "[botcast] on air" to "[botcast] off air", plus the chat of
 // the minute after (the wrap, the goodbyes); its title is the "[botcast]
@@ -41,6 +42,11 @@ for (const line of fs.readFileSync(LOG, 'utf8').split('\n')) {
 const real = shows.filter(s => s.lines.some(l => l.includes('[chat]')))
 
 const args = process.argv.slice(2)
+if (args.includes('--zen')) {
+  const roll = Math.random()
+  console.log(roll < 0.2 ? 0 : roll < 0.8 ? 1 : 2)
+  process.exit(0)
+}
 if (args.includes('--list')) {
   real.forEach((s, i) => console.log(`${i + 1}. ${s.on.slice(0, 16)}Z ${s.title || (s.off ? '(not archived)' : '(on air now)')} (${s.lines.filter(l => l.includes('[chat]')).length} lines)`))
   process.exit(0)

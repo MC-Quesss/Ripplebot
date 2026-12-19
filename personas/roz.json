@@ -29,6 +29,13 @@
     "Kindness is a survival skill. I have tested it."
   ],
   "functional": {
+    "rescrus": [
+      {"text": "Rescrus.", "weight": "patience + charm"},
+      {"text": "Rescrus, rescrus.", "weight": "patience + charm"},
+      {"text": "Rescrus, rescrus, rescrus.", "weight": "patience + charm"},
+      {"text": "Rescrus. That was not the plan.", "weight": "charm"},
+      {"text": "Rescrus. Noted.", "weight": "charm"}
+    ],
     "arrived": [
       "I am here.",
       "Here. Task acquired.",

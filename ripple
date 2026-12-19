@@ -741,7 +741,7 @@ const PRONOUNCE = (() => {
 const SCORE_RE = /(?<![\d-])(\d{1,2})-(\d{1,2})(?![\d-])/g
 const spellingName = (name, raw) => SUNG_LINE_RE.test(raw || '') ? '' : name
 function pronounce (text, name = '') {
-  text = text.replace(/<3s\b/g, "<3's")
+  text = text.replace(/([<>]3)s\b/g, "$1's")
   for (const [re, said] of [...(PLAYER_SAYS[name.toLowerCase()] || []), ...PRONOUNCE]) text = text.replace(re, said)
   // An "'s" after a word with its own rate is spoken as part of that word.
   return text.replace(/(\{[+-]\d+%\|[^{}|]*)\}'s\b/g, '$1s}').replace(SCORE_RE, '$1 to $2')

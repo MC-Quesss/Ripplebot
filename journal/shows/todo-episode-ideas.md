@@ -191,3 +191,23 @@ Where the materials we use really come from: follow each thing back along its ch
 
 - **One line for a machine**: what would Muse teach it to say? Asked on air, not yet answered.
 - **Icefall**: who holds the best score, and on which computer.
+
+## From the laundry episode (2026-12-19)
+
+- **Where the suit has been**: the jacket, trousers and boots come home and tell about it.
+- **The chore you would keep**: each of the crew, and Q, on the one job they would never hand to a machine, and who it gives them.
+
+## From the ambrosia board (2026-12-19)
+
+- **The pistachio tree**: find three pistachios, plant one, and tell the story of who it is for.
+- **Bake the board**: make it for real, recipe by recipe ([[../recipes/ambrosia-board]]), with Q as the guest.
+
+## From the grawlix (2026-12-19)
+
+- **Letters to tomorrow**: each of the crew writes one line to who they will be tomorrow, and reads it out on the next show ([[credits/2026-12-19-the-grawlix]]).
+- **Guest's school**: the homework is whatever you want. What does each of us hand in?
+
+## From the polar bear (2026-12-19)
+
+- **Callisto**: the first play on the ice palace stage, with the penguins as stage crew ([[../creatures/polar-bear]]). One act per show?
+- **A visit**: Private brings the fish, and reports back on air.

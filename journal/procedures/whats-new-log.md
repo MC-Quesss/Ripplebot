@@ -20,4 +20,4 @@ Each bot keeps one record of its own recent life. Everyday chat and the green ro
 - **Nothing here comes from what players said.**
 - ctl `moments` shows it all in words (`lately`, `mind`); `{"action":"moments","args":{"mind":{"kind":"question","text":"…"}}}` adds a note.
 
-Running on Roz since day 62637. Muse wrote its first note of its own on day 62640, about a new way of saying a heart. Not yet seen: a note from Private, and a green room that uses the log.
+Running on Roz since day 62637. Muse wrote its first note of its own on day 62640, about a new way of saying a heart. Private wrote its first on day 62643: a hope to learn to throw a snowball. Not yet seen: a green room that uses the log.

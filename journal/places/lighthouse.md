@@ -29,6 +29,7 @@ northwest corner of the land that now holds the [[meadow-bee-cross|bee cross]] a
 - **Mossy patch seen 2026-10-30:** 7 (Dad confirms the count) mossy stone bricks (meta 1) at x -364…-361, y 70–72, z 258, seen from (-361, 67, 246) across the vineyard. **Reconciled:** this is the lighthouse's **north wall** (Dad, standing at it). Roz was north of it, on the creeper's side, so it faced her from the south. No contradiction. Main structure: ~783 plain stonebrick spanning x -385…-350, y 64–89, z 233–270. No vanilla glass found within 32: Dad confirms the **window panes sit inside a modded block**.
 - **Vineyard:** between the plank walk and the mossy wall (Dad, 2026-10-30).
 - **Vineyard hazard:** grape vines are modded **type 366** at head height above fence posts, e.g. (-368, 68, 246). Roz suffocated there under follow, lost 8 HP, 2026-10-30. Not in SOLID_MODDED_TYPES. Don't walk through the vineyard.
+- **Update 2026-12-19: that was the mailbox.** Type 366 is a Forestry mailbox, and the one at (-368, 68, 246) stands on a fence post beside the plank walk. It is solid to the bot now, and Roz followed Q past it and back unhurt. See [[../procedures/the-post]]. The vines themselves are some other block, so still keep to the planks.
 
 ## Interior survey (from (-369, 71, 261), 2026-10-30; find_blocks r=14)
 - **Hearth (the old furnace wall, east):** netherrack + fire at (-360…-359, 69–70, 264).

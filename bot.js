@@ -11,6 +11,7 @@ const { pathfinder, Movements, goals } = require('mineflayer-pathfinder')
 const Vec3 = require('vec3').Vec3
 const { loader: autoEat } = require('mineflayer-auto-eat')
 const llm = require('./llm')
+const { createCastaway, RESCRUS_RE } = require('./castaway')
 
 if (!process.env.MC_HOST) { console.error('[error] MC_HOST not set in .env'); process.exit(1) }
 if (!process.env.MC_USERNAME) { console.error('[error] MC_USERNAME not set in .env'); process.exit(1) }
@@ -3204,7 +3205,8 @@ async function throwAtFarmDiscard (pick) {
 const SNOWBALL_KEEP = 16
 const SNOWBALL_PITCH = 1.45 // radians up; π/2 is straight up
 const SNOWBALL_CHECK_MS = 20_000
-const SNOWBALL_RETRY_MS = 30 * 60_000 // after a throw that did not leave the hand
+const SNOWBALL_MISSES = 3 // throws in a row that do not leave the hand before it rests
+const SNOWBALL_RETRY_MS = 60_000 // the rest after that many misses
 let snowballRestUntil = 0
 const snowballStacks = () => bot.inventory.items().filter(i => i.name === 'snowball').sort((a, b) => a.count - b.count)
 const snowballCount = () => snowballStacks().reduce((n, i) => n + i.count, 0)
@@ -3217,16 +3219,16 @@ function snowballThrowOk () {
   return bot.blockAt(p.offset(0, 1, 0))?.skyLight === 15
 }
 async function throwSpareSnowballs () {
-  const extra = snowballCount() - SNOWBALL_KEEP
-  if (extra <= 0) return { ok: true, thrown: 0 }
+  if (snowballCount() <= SNOWBALL_KEEP) return { ok: true, thrown: 0 }
   const task = beginTask('throw_snowballs')
   if (!task.allowed) return { ok: false, error: 'busy' }
   const held = bot.heldItem
   let thrown = 0
+  let misses = 0
   try {
     await bot.look(bot.entity.yaw, SNOWBALL_PITCH, true)
     await sleep(250)
-    while (thrown < extra) {
+    while (snowballCount() > SNOWBALL_KEEP && !isBedtime()) {
       checkAbort(task.myGen)
       const before = snowballCount()
       const stack = snowballStacks()[0]
@@ -3234,11 +3236,12 @@ async function throwSpareSnowballs () {
       if (bot.heldItem?.name !== 'snowball' || bot.heldItem.slot !== stack.slot) await bot.equip(stack, 'hand')
       bot.activateItem()
       await sleep(600)
-      if (snowballCount() >= before) {
-        snowballRestUntil = Date.now() + SNOWBALL_RETRY_MS
-        throw new Error('the snowball did not leave the hand')
-      }
-      thrown += before - snowballCount()
+      const after = snowballCount()
+      if (after < before) { thrown += before - after; misses = 0; continue }
+      if (after > before) continue // somebody handed over more: the count says nothing about this throw
+      if (++misses < SNOWBALL_MISSES) continue
+      snowballRestUntil = Date.now() + SNOWBALL_RETRY_MS
+      throw new Error('the snowballs do not leave the hand')
     }
   } catch (e) {
     logEvent('snowball', `throwing stopped after ${thrown}: ${e.message}`)
@@ -7078,9 +7081,11 @@ async function _tryIdleWander () {
   const tod = bot.time?.timeOfDay ?? 0
   if (insideHouse() && tod >= 11500) return
 
-  let action = randomIdleWanderTarget()
+  // Often a castaway scene in place of a plain walk.
+  const scene = Math.random() < CASTAWAY_CHANCE ? castaway.pick() : null
+  let action = scene ? 'scene' : randomIdleWanderTarget()
   try {
-    if (action !== 'stay') logEvent('idle-wander', `heading ${action}`)
+    if (action !== 'stay') logEvent('idle-wander', scene ? `playing a scene: ${scene}` : `heading ${action}`)
 
     // Do not let idle wandering strand a bot in the sheep pen. Any non-pen
     // wander first exits the pen using the safe gate procedure.
@@ -7088,7 +7093,9 @@ async function _tryIdleWander () {
       await runLeavePen()
     }
 
-    if (action === 'inside') {
+    if (scene) {
+      await castaway.play(scene, () => abortGen === myGen && idleWanderEnabled && !idleWanderBusy() && castawayMayGoOn())
+    } else if (action === 'inside') {
       if (!insideHouse()) await runGoInside()
     } else if (action === 'outside') {
       if (insideHouse()) await runGoOutside('a short walk')
@@ -7104,7 +7111,7 @@ async function _tryIdleWander () {
     } else if (action === 'port') {
       await runIdleWanderToPort()
     }
-    if (abortGen === myGen) maybeWanderSong(action)
+    if (abortGen === myGen && !scene) maybeWanderSong(action)
   } catch (e) {
     if (e.name === 'AbortError') return
     logEvent('idle-wander', `${action} failed: ${e.message}`)
@@ -7117,6 +7124,93 @@ async function _tryIdleWander () {
     }
   }
 }
+
+// ── Castaway scenes ──
+// Small wordless sketches for an idle bot at home (castaway.js): a jog, a
+// staring contest with a sheep, a walk whose purpose is forgotten, and the
+// Great Voyage, one chapter at a time. CASTAWAY_CHANCE is the share of idle
+// wanders that play one. The chapter reached, and the scenes played last, are
+// kept in data/castaway.json.
+const CASTAWAY_CHANCE = 0.55
+const CASTAWAY_FILE = path.join(__dirname, 'data', 'castaway.json')
+const castawayMayGoOn = () => !heldForShow() && !botcastLive() && !isBedtime()
+// Open ground to hop on: a landing on farmland tramples the crop.
+function castawayHopSafe () {
+  const p = bot.entity?.position
+  if (!p || !bot.entity.onGround) return false
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dz = -2; dz <= 2; dz++) {
+      for (const dy of [-0.5, -1.5]) {
+        const b = bot.blockAt(p.offset(dx, dy, dz))
+        if (!b || b.name === 'farmland') return false
+      }
+    }
+  }
+  const head = bot.blockAt(p.offset(0, 2, 0))
+  return !!head && head.boundingBox === 'empty'
+}
+async function castawayGoOut () {
+  if (insideHouse()) await runGoOutside('a short walk', { quiet: true })
+  if (inPen()) await runLeavePen()
+  return !insideHouse() && !inPen()
+}
+// The pond trip, and whether it ever got aboard.
+async function castawayBoatTrip () {
+  let aboard = false
+  const watch = setInterval(() => { if (bot.vehicle) aboard = true }, 500)
+  try { await runIdleBoating() } finally { clearInterval(watch) }
+  return aboard
+}
+const castaway = createCastaway({
+  bot,
+  sleep,
+  pathTo: (pt, range, ms) => pathTo(pt, range, ms),
+  emote: name => sendEmote(name),
+  say: line => say(line),
+  pickRescrus: pool => pickLine(personaPool('rescrus', pool)),
+  speechOk: quietMs => !quietMode && castawayMayGoOn() && Date.now() - lastChatActivityAt > quietMs,
+  hopSafe: castawayHopSafe,
+  goOut: castawayGoOut,
+  goInside: () => runGoInside(),
+  insideHouse,
+  indoors: () => indoorsAnywhere(),
+  houseContains: p => p.x >= -272 && p.x <= -263 && p.z >= 567 && p.z <= 576,
+  sheepInPen: sheepInPenXZ,
+  humanNear: radius => nearbyPlayers(radius).find(p => !looksLikeBot(p.username))?.entity || null,
+  crew: () => nearbyPlayers(24).filter(p => looksLikeBot(p.username)).map(p => p.entity),
+  nameOf: e => llm.addressName(e.username),
+  smallCreatures: radius => Object.values(bot.entities).filter(e => e !== bot.entity && !e.name &&
+    e.type !== 'player' && e.type !== 'object' && e.position.distanceTo(bot.entity.position) < radius &&
+    e.position.y >= bot.entity.position.y - 2 && e.position.y <= bot.entity.position.y + 8),
+  pondBoat: () => Object.values(bot.entities).find(e => e.name === 'boat' && Math.hypot(e.position.x - POND_CENTER.x, e.position.z - POND_CENTER.z) <= POND_RADIUS + 6) || null,
+  boatUnderWay: radius => Object.values(bot.entities).find(e => e.name === 'boat' && e.passengers?.length && e.position.distanceTo(bot.entity.position) <= radius) || null,
+  boatTrip: castawayBoatTrip,
+  walkPort: (toPort, live) => walkFarmPath(toPort, live),
+  christmas: () => christmasSeason(),
+  log: text => logEvent('castaway', text),
+  sighting: (key, text) => relaySighting(`castaway_${key}`, text),
+  moment: text => noteMoment(text),
+  load: () => { try { return JSON.parse(fs.readFileSync(CASTAWAY_FILE, 'utf8')) } catch { return null } },
+  save: state => { fs.promises.writeFile(CASTAWAY_FILE, JSON.stringify(state, null, 1)).catch(e => logEvent('castaway', `save failed: ${e.message}`)) },
+  // Getters: several of these are declared further down the file.
+  get places () {
+    return {
+      get door () { return OUTSIDE_ORIENTATION },
+      bend: { x: -277, y: 63, z: 560 },
+      corner: { x: -277, y: 63, z: 545 },
+      get fieldEdge () { return HARVEST_WAYPOINTS.field_east_approach },
+      shore: POND_SHORE,
+      pond: POND_CENTER,
+      get penView () { return PEN_RUNWAY },
+      get houseCenter () { return HOUSE_CENTER },
+      get pantry () { return HARVEST_WAYPOINTS.chest_approach },
+      get pantryChest () { return HARVEST_WAYPOINTS.kitchen_chest },
+      indoorLooks: [{ x: -268, y: 65, z: 569 }, { x: -265, y: 65, z: 571 }, { x: -266, y: 67, z: 569 }, { x: -268, y: 68, z: 573 }],
+      tree: { x: CHRISTMAS_TREE.x, y: CHRISTMAS_TREE.y, z: CHRISTMAS_TREE.z, height: 23 },
+      port: FARM_PORT_STAND,
+    }
+  },
+})
 
 // A persona with a "wanderSong" pool and a "wanderSongChance" sometimes sings
 // a short line at the end of an outdoor idle walk: never indoors, on air, in
@@ -11934,7 +12028,84 @@ async function libraryExitFirst () {
   await libraryWalkOut(m)
 }
 
-async function runLibraryWander ({ user = null, auto = false } = {}) {
+// ── The post (Forestry mail) ──
+// The server tells this bot's client at login, and whenever its post changes:
+// channel "FOR", one byte POBOX_INFO_RESPONSE, then two ints, player letters
+// and trade letters. Any mailbox opens the post of whoever clicks it. A letter's
+// words are never logged or written to a file: they are read from the letter
+// in the pack (ctl read_letters).
+const MAIL_INFO_PACKET = 25
+const MAILBOX_SLOTS = 84
+const LIBRARY_MAILBOX = { x: -335, y: 70, z: 493 } // second floor, in the bedroom
+const LIBRARY_POST_SPOT = { x: -336, y: 70, z: 496 } // on the walkway, in reach of it
+let mailWaiting = 0
+function setMailWaiting (n) {
+  if (n > mailWaiting) {
+    logEvent('mail', `${n} letter${n === 1 ? '' : 's'} waiting at the mailbox`)
+    noteMoment('heard that a letter was waiting at the Library')
+  }
+  mailWaiting = n
+}
+client.on('custom_payload', (packet) => {
+  const d = packet?.data
+  if (packet?.channel !== 'FOR' || !d || d.length < 9 || d[0] !== MAIL_INFO_PACKET) return
+  const n = d.readInt32BE(1)
+  if (n >= 0 && n <= MAILBOX_SLOTS) setMailWaiting(n)
+})
+function forgeIdOf (kind, name) {
+  try {
+    const map = readFileCached(path.join(__dirname, 'data', 'forge-registry.json'), JSON.parse)[kind] || {}
+    const id = Object.keys(map).find(k => map[k] === name)
+    return id == null ? null : Number(id)
+  } catch { return null }
+}
+const isLetter = it => !!it && it.type === forgeIdOf('items', 'forestry:letters')
+// Takes every letter out of a mailbox within reach. Returns how many.
+async function collectMail (at = LIBRARY_MAILBOX) {
+  const block = bot.blockAt(new Vec3(at.x, at.y, at.z))
+  if (!block || block.type !== forgeIdOf('blocks', 'forestry:mailbox')) throw new Error('no mailbox there')
+  if (bot.entity.position.offset(0, 1.62, 0).distanceTo(block.position.offset(0.5, 0.5, 0.5)) > 4.4) throw new Error('mailbox out of reach')
+  const opened = new Promise((resolve, reject) => {
+    const onOpen = w => { clearTimeout(timer); resolve(w) }
+    const timer = setTimeout(() => { bot.removeListener('windowOpen', onOpen); reject(new Error('the mailbox did not open')) }, 4000)
+    bot.once('windowOpen', onOpen)
+  })
+  opened.catch(() => {})
+  await bot.activateBlock(block)
+  const win = await opened
+  let taken = 0
+  try {
+    await sleep(500)
+    const box = win.slots.length - 36
+    if (box !== MAILBOX_SLOTS) throw new Error(`not a mailbox window (${box} slots)`)
+    // The box shows some places twice, so it is looked at afresh each time.
+    for (let i = 0; i < 20; i++) {
+      const from = win.slots.slice(0, box).findIndex(isLetter)
+      if (from < 0) break
+      const to = win.slots.findIndex((it, j) => j >= box && !it)
+      if (to < 0) { logEvent('mail', 'the pack is full: letters left in the mailbox'); break }
+      await bot.clickWindow(from, 0, 0)
+      await bot.clickWindow(to, 0, 0)
+      await sleep(400)
+      if (!isLetter(win.slots[to])) throw new Error('the letter did not reach the pack')
+      taken++
+    }
+  } finally {
+    bot.closeWindow(win)
+  }
+  logEvent('mail', taken ? `took ${taken} letter${taken === 1 ? '' : 's'} from the mailbox` : 'the mailbox was empty')
+  if (!taken) setMailWaiting(0)
+  return taken
+}
+// The letters in the pack, as data: who from, the words, and what is inside.
+function lettersInPack () {
+  return bot.inventory.items().filter(isLetter).map(it => {
+    const n = it.nbt ? prismarineNbt.simplify(it.nbt) : {}
+    return { slot: it.slot, metadata: it.metadata, text: n.TXT ?? null, nbt: n }
+  })
+}
+
+async function runLibraryWander ({ user = null, auto = false, post = false } = {}) {
   const task = beginTask('library_wander', auto ? 'morning' : user, { busyLine: auto ? null : BUSY_LINE })
   if (!task.allowed) return { ok: false, ...task.busyReply }
   const m = libraryMoves(task)
@@ -12006,6 +12177,17 @@ async function runLibraryWander ({ user = null, auto = false } = {}) {
       const booksSpot = libraryStandingSpot(LIBRARY_BOOKS_SPOTS)
       await reach(booksSpot, booksSpot === LIBRARY_BOOKS_SPOTS[0] ? 1 : 0, booksSpot === LIBRARY_BOOKS_SPOTS[0] ? 1.6 : 1.0, stage, 10000)
       if (!late()) await dwell(LIBRARY_BOOKS_LOOK, 'looking at the books')
+
+      if (post || mailWaiting) {
+        stage = 'fetching the post'
+        try {
+          await reach(LIBRARY_POST_SPOT, 0, 1.0, stage, 10000)
+          if (await collectMail()) relayToKeeper('a', 'fetched a letter from the mailbox upstairs in the Library')
+        } catch (e) {
+          rethrowAbort(e)
+          log(`post: ${e.message}`)
+        }
+      }
 
       stage = 'coming down the stairs'
       await libraryComeDown(m)
@@ -13505,6 +13687,22 @@ async function runGoOutOfPen ({ skipActivate = false } = {}) {
   }
 }
 
+// A body caught in the pen's doorway steps back south into the pen. The closed
+// panel sits on the north edge of the doorway, so shutting the door on a body
+// standing there would pin it.
+async function stepBackFromPenDoorway () {
+  const p = bot.entity?.position
+  if (!p || Math.abs(p.x - (PEN_GATE.x + 0.5)) > 1 || p.z < PEN_GATE.z - 0.3 || p.z > PEN_GATE.z + 1.3) return
+  const gen = abortGen
+  penTraversalBusy = true
+  try {
+    await faceYaw(Math.PI)
+    const r = await walkUntilAxis({ axis: 'z', target: PEN_GATE.z + 1.5, direction: 'gte', maxMs: 2500, maintainYaw: Math.PI })
+    logEvent('leave-pen', `caught in the doorway at z=${p.z.toFixed(2)}: stepped back in to z=${r.z}`)
+  } finally { penTraversalBusy = false }
+  checkAbort(gen)
+}
+
 async function runLeavePen () {
   const startHP = bot.health ?? 20
   const startDeaths = deathCount
@@ -13517,6 +13715,7 @@ async function runLeavePen () {
       const deathDelta = deathCount - startDeaths
       if (!isGracefulDoorFailure(err, hpDelta, deathDelta)) throw err
       logEvent('leave-pen', `attempt ${attempt} failed (${err.message})`)
+      await stepBackFromPenDoorway()
       if (attempt === 3) {
         // All attempts failed — ensure door is closed so sheep don't escape.
         await ensurePenDoorClosed()
@@ -15477,8 +15676,9 @@ const REPEAT_ANY_RE = new RegExp([REPEAT_QUOTED_RE, REPEAT_COLON_RE, REPEAT_AFTE
 // the line, is not. With no bot named there (a followed player talking),
 // the request is this bot's. Returns null when it belongs to another bot.
 // Another bot's line is a request only when it names this bot first and gives
-// an order: "I'd teach it to say: hello" is a bot talking, not asking.
-const REPEAT_REPORTED_RE = /\b(?:to|would|will|i|we|you|they|it)\s+$|['\u2019](?:d|ll)\s+$/i
+// an order: "I'd teach it to say: hello" and "I mostly say 'oh dear'" are a bot
+// talking, not asking.
+const REPEAT_REPORTED_RE = /(?:\b(?:to|would|will|i|we|you|they|it)|['\u2019](?:d|ll))(?:\s+(?:[a-z]+ly|just|always|never|often|still|also|sometimes))*\s+$/i
 function repeatLineFrom (message, { fromBot = false } = {}) {
   const req = REPEAT_ANY_RE.exec(message)
   if (!req) return null
@@ -16745,7 +16945,7 @@ function buildClaudeBrainSystemPrompt () {
     'Respond with ONLY a JSON object — no prose, no markdown:\n' +
     '{"chat": "your reply or null", "actions": [], "emote": null, "mind": null}\n\n' +
     'Fields:\n' +
-    '- chat: in-game chat in your persona voice (plain text, no quotes around it, no emoji, never starting with /). You may write up to 3 sentences when the moment calls for it — they will be split across multiple chat messages automatically. null to stay silent.\n' +
+    '- chat: in-game chat in your persona voice (plain text, no quotes around it, no emoji, never starting with /; "<3" is a heart, and ">3" is its opposite, a comic robot cuss word, so never write it unless a player asks to hear it). You may write up to 3 sentences when the moment calls for it — they will be split across multiple chat messages automatically. null to stay silent.\n' +
     '- actions: array of bot commands, each {"action":"<intent_key>","args":{}}. Use intent keys from the list above only. Empty array if no action needed.\n' +
     '- emote: one emote name or null.\n' +
     '- mind: usually null. When something is genuinely on your mind, a private note to yourself for later small talk: {"kind":"thought|excited|question|hope","text":"one short sentence in your own voice"}. It is about this world and your own life in it (a place, a chore, a block you do not understand, a thing you would like to see or try), grounded in what really happened. Never about a player, never what a player said, never a name.\n\n' +
@@ -17186,6 +17386,8 @@ bot.on('chat', (username, message) => {
   if (FAREWELL_WORDS_RE.test(message)) lastFarewellChatAt = Date.now()
   if (lastPlayerLeftAt && looksLikeBot(username)) botSpokeSinceLeaveAt = Date.now()
   if (/^\[voyage\]/.test(message)) { logEvent('chat', `<${username}> ${message}`); return }
+  // A bot's mutter to itself ("rescrus") is heard and left alone.
+  if (RESCRUS_RE.test(message) && looksLikeBot(username)) { logEvent('chat', `<${username}> ${message}`); return }
   // Server console output is not a person talking: it never resets bot reply
   // depth, never floods the recent-chat context, and is only now and then
   // offered to the router as something worth a remark (see noteServerConsoleLine).
@@ -18802,6 +19004,7 @@ function openShow (host, message) {
     topicId: null, hostTopic: officeIsMine() ? cuePageTopic(studioCuePage) : null, usedTopics: new Set(),
     otherGuests: new Set(), turns: 0, pending: [], timer: null,
     episode: null, transcript: [],
+    remote: BOTCAST_RE.remote.test(message), // every guest calls in; the host is not at the desk
   }
   noteHostTopic(message)
   noteEpisodeNumber(message)
@@ -18817,11 +19020,12 @@ const onTheShow = (show) => !!show && (show.me || isSameBot(show.host, bot.usern
 // The show ends with its closing jingle, which comes a little after the wrap.
 let botcastWrappedAt = 0
 let botcastWrappedWasMine = false // this bot was on the show that last wrapped
+let botcastWrappedRemote = false // a remote show has no desk, so no closing jingle to wait for
 const CLOSING_JINGLE_WAIT_MS = 90_000
 // Has a desk jingle (of one button, or either) been heard since time t?
 const jingleSince = (t, which = null) => !!jingleHeard.last && jingleHeard.last.at > t && (!which || jingleHeard.last.which === which)
 function closingJinglePending () {
-  if (!botcastWrappedAt || Date.now() - botcastWrappedAt > CLOSING_JINGLE_WAIT_MS) return false
+  if (!botcastWrappedAt || botcastWrappedRemote || Date.now() - botcastWrappedAt > CLOSING_JINGLE_WAIT_MS) return false
   return !jingleSince(botcastWrappedAt, 'west')
 }
 function endBotcast (why, { resume = true } = {}) {
@@ -18832,6 +19036,7 @@ function endBotcast (why, { resume = true } = {}) {
   logEvent('botcast', `off air (${why})${wasGuest ? ` after ${botcast.turns} guest turns` : ''}`)
   botcastWrappedAt = Date.now()
   botcastWrappedWasMine = onTheShow(botcast)
+  botcastWrappedRemote = !!botcast.remote
   const show = botcast
   {
     const about = show.hostTopic ? `, about "${show.hostTopic}"` : ''
@@ -22022,7 +22227,8 @@ registerCommand('find_blocks', (args, cmd) => {
   const maxDistance = Number(args.maxDistance ?? 32)
   const count = Number(args.count ?? 10)
   const mcData = require('minecraft-data')(bot.version)
-  const ids = names.map(n => mcData.blocksByName[n]?.id).filter(x => x !== undefined)
+  // types: numeric ids, for modded blocks, which have no name here.
+  const ids = [...names.map(n => mcData.blocksByName[n]?.id).filter(x => x !== undefined), ...(args.types || []).map(Number)]
   if (ids.length === 0) return { ok: false, error: `no known blocks for names: ${names.join(',')}` }
   const positions = bot.findBlocks({ matching: ids, maxDistance, count })
   const results = positions.map(p => {
@@ -22169,6 +22375,22 @@ registerCommand('idle_wander', (args, cmd) => {
     }
   }
   return { ok: true, enabled: idleWanderEnabled, busy: idleWanderBusy() }
+})
+// {"action":"castaway"} lists the scenes; {"args":{"scene":"jog"}} plays one,
+// "any" lets the bot choose. Home ground only, as with idle wandering.
+registerCommand('castaway', (args, cmd) => {
+  if (!args.scene) return { ok: true, ...castaway.status() }
+  if (!castaway.status().scenes.includes(args.scene) && args.scene !== 'any') return { ok: false, error: `no scene "${args.scene}"`, scenes: castaway.status().scenes }
+  if (distanceFromHome() > HOME_RADIUS) return { ok: false, error: 'too far from home' }
+  if (bot.isSleeping || bot.vehicle || !castawayMayGoOn()) return { ok: false, error: 'not now' }
+  const scene = args.scene === 'any' ? castaway.pick() : args.scene
+  if (!scene) return { ok: false, error: 'nothing to play just now' }
+  const task = beginTask('castaway', scene)
+  if (!task.allowed) return task.busyReply
+  return startAsync('castaway', () => castaway.play(scene, () => abortGen === task.myGen && !followTarget && castawayMayGoOn()).finally(() => {
+    if (abortGen === task.myGen) bot.pathfinder.setGoal(null)
+    task.end()
+  }), { ok: true, started: true, scene })
 })
 registerCommand('auto_greet', (args, cmd) => {
   if (typeof args.enabled === 'boolean') autoGreetEnabled = args.enabled
@@ -22319,8 +22541,15 @@ registerCommand('egg_stash_auto', (args, cmd) => {
 // {"action":"library_wander"} goes now. {"action":"library_wander_auto","args":{"enabled":false}}
 // pauses the once-a-morning automatic outing.
 registerCommand('library_wander', (args, cmd) => {
-  return startAsync('library-wander', () => runLibraryWander({ user: args.user || 'ctl' }))
+  return startAsync('library-wander', () => runLibraryWander({ user: args.user || 'ctl', post: !!args.post }))
 })
+// Letters: how many wait, take them from a mailbox in reach, read those in the pack.
+registerCommand('mail', (args, cmd) => ({ ok: true, waiting: mailWaiting, inPack: lettersInPack().length }))
+registerCommand('collect_mail', (args, cmd) => {
+  return collectMail(args.x != null ? { x: Number(args.x), y: Number(args.y), z: Number(args.z) } : undefined)
+    .then(taken => ({ ok: true, taken }), e => ({ ok: false, error: e.message }))
+})
+registerCommand('read_letters', (args, cmd) => ({ ok: true, letters: lettersInPack() }))
 registerCommand('library_return', (args, cmd) => {
   if (!insideLibrary()) return { ok: false, error: 'not in the Library', last: libraryReturnLast }
   return startAsync('library-wander', () => runLibraryReturn({ user: args.user || 'ctl' }))
