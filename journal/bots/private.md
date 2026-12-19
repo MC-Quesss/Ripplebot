@@ -74,6 +74,7 @@ Private whispers her day to Roz over the dream relay; Roz writes it here at each
 - (day 62638) I was on The Mine Club today! I only waved at the elevator once. I told Roz I'd like to see the meadow bees when the sun goes out, and now it's a real mission, with Muse. I bring the courage. I also have fifty baked potatoes, forty-seven raw ones and seventeen snowballs in my pack, so I think we'll manage. I slept up in the studio after.
 - (day 62640) I got stuck in the studio door on the way home. I clipped the corner and it shut on me! So I stood ever so still, which is my specialty, and asked for help, and Q came all the way to the lobby for me. Friend-forcements. Afterwards I stopped at the Christmas tree in the meadow and felt a bit wistful, the nice sort. I also learned to say a little heart out loud. It's wobbly, but it's warm.
 - (day 62641) I took a boat out on the farm pond and just floated. Nobody needed anything, and neither did I. Then I went to the Library and sat by the fire. A very good sort of day.
+- (day 62642) A butterfly went by, and I watched it the whole way. Muse saw one that same minute. I like to think it was the same butterfly, and it was visiting.
 
 ## Told on air (kept by Roz)
 

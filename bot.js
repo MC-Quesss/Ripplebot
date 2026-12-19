@@ -3196,6 +3196,72 @@ async function throwAtFarmDiscard (pick) {
   }
 }
 
+// ── Spare snowballs ────────────────────────────────────────────────────────
+// Snowballs stack to 16, so the seventeenth takes a whole pack slot. With more
+// than one stack, an idle bot under open sky throws the extra ones up into the
+// air, smallest stack first. Nearly straight up, so they come down a little
+// way off and not on its own head.
+const SNOWBALL_KEEP = 16
+const SNOWBALL_PITCH = 1.45 // radians up; π/2 is straight up
+const SNOWBALL_CHECK_MS = 20_000
+const SNOWBALL_RETRY_MS = 30 * 60_000 // after a throw that did not leave the hand
+let snowballRestUntil = 0
+const snowballStacks = () => bot.inventory.items().filter(i => i.name === 'snowball').sort((a, b) => a.count - b.count)
+const snowballCount = () => snowballStacks().reduce((n, i) => n + i.count, 0)
+function snowballThrowOk () {
+  const p = bot.entity?.position
+  if (!p || !rawState.spawned || bot.isSleeping || bot.vehicle || bot.currentWindow || isBedtime()) return false
+  if (taskBusy() || goInsideBusy || penTraversalBusy || followTarget || rpsCurrentRival || heldForShow()) return false
+  if (bot.pathfinder?.isMoving?.()) return false
+  if (ENCLOSED_PLACES.some(place => place.inside())) return false
+  return bot.blockAt(p.offset(0, 1, 0))?.skyLight === 15
+}
+async function throwSpareSnowballs () {
+  const extra = snowballCount() - SNOWBALL_KEEP
+  if (extra <= 0) return { ok: true, thrown: 0 }
+  const task = beginTask('throw_snowballs')
+  if (!task.allowed) return { ok: false, error: 'busy' }
+  const held = bot.heldItem
+  let thrown = 0
+  try {
+    await bot.look(bot.entity.yaw, SNOWBALL_PITCH, true)
+    await sleep(250)
+    while (thrown < extra) {
+      checkAbort(task.myGen)
+      const before = snowballCount()
+      const stack = snowballStacks()[0]
+      if (!stack) break
+      if (bot.heldItem?.name !== 'snowball' || bot.heldItem.slot !== stack.slot) await bot.equip(stack, 'hand')
+      bot.activateItem()
+      await sleep(600)
+      if (snowballCount() >= before) {
+        snowballRestUntil = Date.now() + SNOWBALL_RETRY_MS
+        throw new Error('the snowball did not leave the hand')
+      }
+      thrown += before - snowballCount()
+    }
+  } catch (e) {
+    logEvent('snowball', `throwing stopped after ${thrown}: ${e.message}`)
+    return { ok: false, thrown, error: e.message }
+  } finally {
+    if (thrown) {
+      logEvent('snowball', `threw ${thrown} into the air, ${snowballCount()} left`)
+      relaySighting('snowball', `threw ${thrown === 1 ? 'a snowball' : `${thrown} snowballs`} high into the air`)
+    }
+    if (held && held.name !== 'snowball') {
+      const back = bot.inventory.items().find(i => i.type === held.type && i.metadata === held.metadata)
+      if (back) await bot.equip(back, 'hand').catch(() => {})
+    }
+    if (bot.entity) await bot.look(bot.entity.yaw, 0, true).catch(() => {})
+    task.end()
+  }
+  return { ok: true, thrown }
+}
+setInterval(() => {
+  if (Date.now() < snowballRestUntil || !bot.inventory || snowballCount() <= SNOWBALL_KEEP || !snowballThrowOk()) return
+  throwSpareSnowballs().catch(e => logEvent('snowball', `error: ${e.message}`))
+}, SNOWBALL_CHECK_MS)
+
 // ── Containers: one way to open, use and close ─────────────────────────────
 // Every chest, furnace and hopper visit can go through withContainer(): it
 // checks the block is really there, opens the right kind of window, and always
