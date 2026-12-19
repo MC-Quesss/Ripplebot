@@ -5,7 +5,8 @@
 # (a short comb echo that gives the voice a metallic ring).
 # Pitch above 1 raises the voice: the line is rendered that much slower, then
 # marked to play that much faster, so the pace stays the same.
-import os, sys, wave
+# "{+25%|word}" in the text is spoken that much faster than the rest.
+import os, re, sys, wave
 import numpy as np
 from piper_tts import PiperVoice, SynthesisConfig
 
@@ -23,10 +24,35 @@ if 'ns' in opts: syn['noise_scale'] = float(opts['ns'])
 if 'nw' in opts: syn['noise_w_scale'] = float(opts['nw'])
 voice = PiperVoice.load(model)
 tmp = out + '.raw.wav'
-with wave.open(tmp, 'wb') as w:
-    voice.synthesize_wav(text, w, syn_config=SynthesisConfig(**syn))
-with wave.open(tmp, 'rb') as r:
-    params, frames = r.getparams(), r.readframes(r.getnframes())
+def speak(words, faster=1.0):
+    cfg = SynthesisConfig(**{**syn, 'length_scale': syn['length_scale'] / faster})
+    with wave.open(tmp, 'wb') as w:
+        voice.synthesize_wav(words, w, syn_config=cfg)
+    with wave.open(tmp, 'rb') as r:
+        return r.getparams(), r.readframes(r.getnframes())
+
+# A line with marked words is spoken in parts, and the parts are joined with a
+# short gap in place of the silence around each one.
+JOIN_GAP_S = 0.06
+MARKED = re.compile(r'\{([+-]\d+)%\|([^{}|]*)\}([^\w\s{}]*)')
+parts, at = [], 0
+for m in MARKED.finditer(text):
+    parts += [(text[at:m.start()], 1.0), (m[2] + m[3], max(0.5, 1 + int(m[1]) / 100))]
+    at = m.end()
+parts = [(t.strip(), f) for t, f in parts + [(text[at:], 1.0)] if re.search(r'\w', t)]
+if len(parts) < 2:
+    params, frames = speak(*(parts[0] if parts else (text, 1.0)))
+else:
+    joined = []
+    for words, faster in parts:
+        params, raw = speak(words, faster)
+        a = np.frombuffer(raw, dtype='<i2')
+        loud = np.where(np.abs(a.astype(np.int32)) > 300)[0]
+        if not loud.size: continue
+        pad = int(params.framerate * 0.02)
+        if joined: joined.append(np.zeros(int(params.framerate * JOIN_GAP_S), dtype='<i2'))
+        joined.append(a[max(0, loud[0] - pad):loud[-1] + pad])
+    frames = np.concatenate(joined).tobytes() if joined else raw
 if params.sampwidth == 2:
     a = np.frombuffer(frames, dtype='<i2').astype(np.float64)
     if 'comb' in opts:

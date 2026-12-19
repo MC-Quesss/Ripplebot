@@ -179,10 +179,15 @@ Where the materials we use really come from: follow each thing back along its ch
 - **Who turned around for you?**: each of the crew names someone who came back for them.
 
 ## From the R2-D2 episode (Muse as guest)
-- **The bees in the dark**: ready to tell. Roz stood at the bee cross through an eclipse and counted: the bees stop work, and two old queens lived to see the light because of it ([[../observations/solar-eclipse|the numbers]]). She had missed it three times before.
+- ~~**The bees in the dark**~~ → aired day 62638, [[credits/2026-12-19-what-the-bees-do-when-the-sun-goes-dark]]. **Follow-up after day 62666**: the two-cross watch, with all three comparing numbers. Roz stood at the bee cross through an eclipse and counted: the bees stop work, and two old queens lived to see the light because of it ([[../observations/solar-eclipse|the numbers]]). She had missed it three times before.
 - **Six million forms of communication**: how does each of the crew understand a crewmate who only beeps, a player who types one word, a sheep?
 - **Names without numbers**: give a real name to something on the farm that only has a number.
 - **Dreams** (producer's note, 12-18, with Muse and Private): did not air. Re-run once the crew has restarted onto the green-room fixes.
 
 ## From the bee cove, between shows (day 62629)
 - **How this all came to be** (Q's pick, with Q as the guest): the process, not the buildings. Leaving the riches of old worlds behind and carrying forward only the knowledge of how to do it again, better each time. What came along in the head that no chest could hold? What was done differently this time? It sits beside Roz's own start, washed ashore with nothing but how to learn, and beside the saying *Kind, and still plenty* ([[../culture/the-oceanside-way|the Oceanside way]]).
+
+## From the Lua and Python episode (2026-12-19)
+
+- **One line for a machine**: what would Muse teach it to say? Asked on air, not yet answered.
+- **Icefall**: who holds the best score, and on which computer.

@@ -15410,10 +15410,14 @@ const REPEAT_ANY_RE = new RegExp([REPEAT_QUOTED_RE, REPEAT_COLON_RE, REPEAT_AFTE
 // after me: Private is kind", Muse is asked and Private, named only inside
 // the line, is not. With no bot named there (a followed player talking),
 // the request is this bot's. Returns null when it belongs to another bot.
-function repeatLineFrom (message) {
+// Another bot's line is a request only when it names this bot first and gives
+// an order: "I'd teach it to say: hello" is a bot talking, not asking.
+const REPEAT_REPORTED_RE = /\b(?:to|would|will|i|we|you|they|it)\s+$|['\u2019](?:d|ll)\s+$/i
+function repeatLineFrom (message, { fromBot = false } = {}) {
   const req = REPEAT_ANY_RE.exec(message)
   if (!req) return null
   const before = message.slice(0, req.index)
+  if (fromBot && REPEAT_REPORTED_RE.test(before)) return null
   const names = new Set([...KNOWN_BOT_NAMES, ...Object.keys(bot.players || {}).filter(looksLikeBot).map(n => n.toLowerCase())])
   if (NICKNAME) names.add(NICKNAME.toLowerCase())
   names.add(bot.username.toLowerCase())
@@ -15427,6 +15431,7 @@ function repeatLineFrom (message) {
     }
   }
   if (last && !(nickRe && nickRe.test(last.name))) return null
+  if (fromBot && !last) return null
   const mine = last ? message.slice(last.at) : message
   for (const re of [REPEAT_QUOTED_RE, REPEAT_AFTER_ME_RE, REPEAT_COLON_RE]) {
     const m = re.exec(mine)
@@ -15470,10 +15475,10 @@ const CHAT_HANDLERS = [
     wholeMessage: true,
     // A request for another bot is not this bot's: the rest of the
     // message still goes on to its other handling.
-    claims: (message) => !!repeatLineFrom(message),
+    claims: (message, user) => !!repeatLineFrom(message, { fromBot: looksLikeBot(user) }),
     pattern: REPEAT_ANY_RE,
     handler: (user, _stripped, message = '') => {
-      const line = repeatLineFrom(message)
+      const line = repeatLineFrom(message, { fromBot: looksLikeBot(user) })
       if (!line) return
       if (REPEAT_ANY_RE.test(line) || /^[/.]/.test(line)) {
         logEvent('repeat', `refused <${user}>: ${line.slice(0, 80)}`)
@@ -17283,7 +17288,7 @@ bot.on('chat', (username, message) => {
       if (fromBot && !rule.fromBots) continue
       if (rule.applies && !rule.applies(username)) continue
       if (rule.pattern.test(rule.wholeMessage ? message : stripped)) {
-        if (rule.claims && !rule.claims(message)) continue
+        if (rule.claims && !rule.claims(message, username)) continue
         if (QUESTION_GUARDED_RULES.has(rule.name) && matchedAsQuestion(stripped, rule.pattern)) continue
         // A new directed command from the followed player ends the follow.
         // Exclude 'farewell' — it handles follow-stop + ack itself.
@@ -17910,7 +17915,7 @@ const ENCLOSED_PLACES = [
   },
   {
     name: 'office',
-    inside: () => officeZone() !== null,
+    inside: () => officeZone() !== null || inOfficeDoorway(),
     contains: pt => officeZoneAt(pt) !== null,
     busy: () => officeTraversalBusy,
     setBusy: null, // officeLeave sets its own flag
@@ -18087,6 +18092,48 @@ async function officeDoorAlign () {
 }
 const OFFICE_DOOR_GHOSTS = [OFFICE.door, { ...OFFICE.door, y: OFFICE.door.y + 1 }, OFFICE.doorPlate]
 
+// In the right doorway itself, or against its outer edge: no longer the
+// lobby, and not yet clear of the door.
+function inOfficeDoorway () {
+  const p = bot.entity?.position
+  return !!p && p.y >= 66 && p.y < 70 && p.x > -294 && p.x < -291.5 && p.z >= 490 && p.z < OFFICE.outsideZ
+}
+// Pushes the right door open if it is shut, looks, and pushes once more if the
+// plate or another body shut it again. An open door is left alone: a push
+// would shut it.
+async function officePushDoor () {
+  for (let push = 1; push <= 2 && !officeDoorOpen(); push++) {
+    logEvent('office', `the front door is shut: pushing it open${push > 1 ? ' again' : ''}`)
+    await bot.activateBlock(bot.blockAt(new Vec3(OFFICE.door.x, OFFICE.door.y, OFFICE.door.z)))
+    await sleep(500)
+  }
+  return officeDoorOpen()
+}
+// From the lobby, or from a snag in the doorway, out past the door. The plate
+// just inside opens the door for the first try. A body that catches a corner
+// can have the door shut on it: from then on the door is pushed open by hand,
+// and the body steps back in, lines up and walks out again.
+const OFFICE_DOOR_TRIES = 3
+async function officeOutTheDoor (myGen) {
+  for (let attempt = 1; ; attempt++) {
+    checkAbort(myGen)
+    try {
+      const snagged = inOfficeDoorway()
+      if (attempt > 1 || snagged) await officePushDoor()
+      if (snagged) await ghostWalk(myGen, OFFICE_DOOR_GHOSTS, 0, 'z', OFFICE.insideZ, 'lte', 3000)
+      await officeDoorAlign()
+      if (attempt > 1 || snagged) await officePushDoor()
+      await ghostWalk(myGen, OFFICE_DOOR_GHOSTS, Math.PI, 'z', OFFICE.outsideZ, 'gte', 3000)
+      return
+    } catch (e) {
+      checkAbort(myGen)
+      logEvent('office', `the way out of the front door, try ${attempt}/${OFFICE_DOOR_TRIES}: ${e.message}`)
+      if (attempt >= OFFICE_DOOR_TRIES) throw e
+      await sleep(500)
+    }
+  }
+}
+
 // From in front of the doors (or the lobby) up to the desk on floor three.
 async function officeArrive (myGen) {
   if (officeTraversalBusy) return officeArriveSteps(myGen)
@@ -18109,10 +18156,7 @@ async function officeEnterLobby (myGen) {
   checkAbort(myGen)
   await officeDoorAlign()
   await libraryWalk(myGen, 'z', OFFICE.outsideZ, 'lte', 0, { maxMs: 4000 })
-  if (!officeDoorOpen()) {
-    await bot.activateBlock(bot.blockAt(new Vec3(OFFICE.door.x, OFFICE.door.y, OFFICE.door.z)))
-    await sleep(500)
-  }
+  await officePushDoor()
   await ghostWalk(myGen, OFFICE_DOOR_GHOSTS, 0, 'z', OFFICE.insideZ, 'lte', 3000)
   if (officeZone() !== 'lobby') throw new Error(`not in the lobby (at ${posStr(bot.entity.position)})`)
   logEvent('office', `in the lobby at ${posStr(bot.entity.position)}`)
@@ -18432,14 +18476,14 @@ async function officeLeave (myGen) {
 }
 async function officeLeaveSteps (myGen) {
   const zone = officeZone()
-  if (!zone) return
-  if (zone !== 'lobby') await officeRide(myGen, zone, 'one')
-  else if (inOfficeElevator()) await officeLeaveElevator(myGen)
-  await pathTo(OFFICE.lobbyDoorSide, 0, 15000)
-  checkAbort(myGen)
-  await officeDoorAlign()
-  // The plate just inside opens the door; it shuts itself behind.
-  await ghostWalk(myGen, OFFICE_DOOR_GHOSTS, Math.PI, 'z', OFFICE.outsideZ, 'gte', 3000)
+  if (!zone && !inOfficeDoorway()) return
+  if (zone) {
+    if (zone !== 'lobby') await officeRide(myGen, zone, 'one')
+    else if (inOfficeElevator()) await officeLeaveElevator(myGen)
+    await pathTo(OFFICE.lobbyDoorSide, 0, 15000)
+    checkAbort(myGen)
+  }
+  await officeOutTheDoor(myGen)
   await libraryWalk(myGen, 'z', OFFICE.front.z - 0.2, 'gte', Math.PI, { maxMs: 4000 })
   logEvent('office', `out the front door at ${posStr(bot.entity.position)}`)
 }
@@ -19426,6 +19470,8 @@ function startGuestSpot (message) {
     `${botcast.host} has just invited you on air as the guest. They said: "${message}". Say hello to the host and the listeners in one warm line, in your own voice, and say you are glad to be on the show.${song ? ' Do not sing yet: you sing next.' : ''}`
   ))).then(() => { if (song && botcast?.me) return singOnAir(song) })
     .catch(e => logEvent('botcast', `hello failed: ${e.message}`))
+  // A remote show: every guest calls in from where it is.
+  if (BOTCAST_RE.remote.test(message)) { botcast.seat = 'stays'; logEvent('botcast', 'a remote show: calling in from here'); return }
   goToStudioAsGuest().catch(e => logEvent('botcast', `could not get to the studio: ${e.message}`))
 }
 

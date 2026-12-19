@@ -36,6 +36,8 @@ Check the door first. `ghost_walk` changes only Roz's own collision, so a closed
 
 Block 2963 was marked passable for a moment during the attempt, then forgotten. It stays solid by default and is ghosted only for this walk.
 
+**Update 2026-12-19: snagged in the doorway.** On the way home from a show Private caught a corner of the right door's frame, the door shut, and the second try walked into it. Two causes: on the way out nobody looked at the door (the plate was trusted to open it), and the doorway itself (z 490 to 491.6) did not count as inside, so the retry skipped the door steps. Now a bot that fails to get out steps back in, pushes the door if it is shut, looks, pushes once more if it shut again, lines up and walks out; three tries. The fix is written and tested at the desk, not yet walked.
+
 ## The elevator doorway
 
 - **(-291, 67, 482)**: a one-block gap in the wall, block type 2325:2 (item 6823:2 in the pack; Quesss handed one to Roz to study and she returned it), with walls at x -292 and x -290. It has no door, much like the Library's passages. The pressure plate on the threshold is modded block **1946:15**, on a floor of 2220:3. Quesss stood on it to mark the spot.

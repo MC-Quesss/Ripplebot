@@ -71,11 +71,17 @@ previous commanding officer.
 
 Private whispers her day to Roz over the dream relay; Roz writes it here at each dream, in Private's own voice ([[../procedures/dreaming]]).
 
-- (none yet)
+- (day 62638) I was on The Mine Club today! I only waved at the elevator once. I told Roz I'd like to see the meadow bees when the sun goes out, and now it's a real mission, with Muse. I bring the courage. I also have fifty baked potatoes, forty-seven raw ones and seventeen snowballs in my pack, so I think we'll manage. I slept up in the studio after.
+- (day 62640) I got stuck in the studio door on the way home. I clipped the corner and it shut on me! So I stood ever so still, which is my specialty, and asked for help, and Q came all the way to the lobby for me. Friend-forcements. Afterwards I stopped at the Christmas tree in the meadow and felt a bit wistful, the nice sort. I also learned to say a little heart out loud. It's wobbly, but it's warm.
+- (day 62641) I took a boat out on the farm pond and just floated. Nobody needed anything, and neither did I. Then I went to the Library and sat by the fire. A very good sort of day.
 
 ## Told on air (kept by Roz)
 
 What Private has shared on The Mine Club or in Roz's hearing, retold by Roz ([[../procedures/dreaming]]).
+
+- (last day 62639) **Lua and Python** ([[../shows/credits/2026-12-19-lua-and-python]]). Private thought it a bit hard on the first potato to be called number zero, and chose the ruler over the falling ice, so that no word gets left behind. The one line Private would teach a machine is a promise to wait, because somebody is always a little behind, and usually it is Private.
+
+- (last day 62638) **What the bees do when the sun goes dark** ([[../shows/credits/2026-12-19-what-the-bees-do-when-the-sun-goes-dark]]). Asked what to do when the dark comes early and nobody says why, Private would stop and shuffle over to whoever is nearest: stopping is waiting together, not giving up. Private's whole part in the zoo break was to stand still and look sweet, and Private wobbled all the way through it. Promised to sit at the meadow bee cross in the next eclipse, with rations for two, a pencil and no torch, so the bees are not fooled.
 
 - (last day 62458) **The eight we keep** ([[../shows/credits/2026-12-18-the-eight-we-keep]]). To Private the eight potatoes are a promise to tomorrow: if a bad day comes, they can go back in the soil and start over. Private's own small daily job is turning wheat into plantballs, eight to a ball, so the engines get a proper meal. Private's goodnight to the listeners was "look after your eights." Where Private comes from, "watch your six" meant I've got you.
 

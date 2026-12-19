@@ -13,6 +13,8 @@
 //   marcus@-8%;style=calm,rate=-10% a Speechify speaking style and an SSML
 //                                   rate change, rendered by Speechify
 //
+// "{+30%|word}" inside <text> speaks that word at another rate.
+//
 // Each distinct line is rendered once and kept as an MP3 in
 // tools/speechify/cache/, so a repeated line is played from disk and billed
 // once. The key comes from SPEECHIFY_API_KEY in the environment or in the
@@ -63,9 +65,15 @@ function parseSpec (spec) {
 
 const xmlEscape = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
 
+// "{+30%|word}" in the text is spoken at that rate, the rest at the voice's own.
+const withRates = text => text.split(/(\{[+-]\d+%\|[^{}|]*\})/).map(part => {
+  const m = part.match(/^\{([+-]\d+%)\|([^{}|]*)\}$/)
+  return m ? `<prosody rate="${m[1]}">${xmlEscape(m[2])}</prosody>` : xmlEscape(part)
+}).join('')
+
 function ssml (text, { ssmlPitch, rate, style }) {
   const attrs = [ssmlPitch && `pitch="${xmlEscape(ssmlPitch)}"`, rate && `rate="${xmlEscape(rate)}"`].filter(Boolean).join(' ')
-  let body = attrs ? `<prosody ${attrs}>${xmlEscape(text)}</prosody>` : xmlEscape(text)
+  let body = attrs ? `<prosody ${attrs}>${withRates(text)}</prosody>` : withRates(text)
   if (style) body = `<speechify:style emotion="${xmlEscape(style)}">${body}</speechify:style>`
   return `<speak><break time="${LEAD_IN_MS}ms"/>${body}</speak>`
 }

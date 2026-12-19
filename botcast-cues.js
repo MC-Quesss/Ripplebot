@@ -13,6 +13,9 @@ const BOTCAST_RE = {
   // "Muse, please join me in the studio": a summons to the studio, so always
   // a booking; nothing goes on air until the show opens.
   studio: /\bjoin\s+(?:me|us)\s+(?:up\s+)?(?:in|at)\s+the\s+studio\b/i,
+  // "Call in from wherever you like": a remote show. The guests stay where they
+  // are and nobody walks to the studio.
+  remote: /\b(?:call(?:s|ing)?\s+in|remote(?:ly)?|from\s+(?:where|wherever)\s+you(?:'re|\s+are|\s+like)?|live\s+from\s+the\s+field)\b/i,
   later: /\b(?:in\s+the\s+morning|tomorrow|at\s+(?:dawn|daybreak|sunrise|first\s+light)|first\s+thing|later\s+today|tonight|this\s+(?:morning|afternoon|evening)|before\s+(?:noon|midday|dark|dusk)|later\s+on|in\s+a\s+(?:bit|while))\b/i,
   // "Today: our new voices", "Today's topic: the river", "let's talk about the bees"
   topic: /\b(?:today'?s\s+topic|topic(?:\s+(?:for\s+)?today)?|today|this\s+episode)\s*(?:is\s*)?[:–—-]\s*([^.!?]{3,80})|\b(?:we(?:'?re|\s+are)\s+talking\s+about|let'?s\s+talk\s+about|this\s+episode\s+is\s+about)\s+([^.!?]{3,80})/i,

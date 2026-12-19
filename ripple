@@ -663,7 +663,10 @@ function installedVoice (want, { cloud = false } = {}) {
 // Speechify voice, { "speechify": "speechify:wyatt_32@+25%", "cloud": true }:
 // it is used only while "cloud" is true, which is set once that player has
 // agreed to have their chat read by a cloud voice. "say" holds spoken spellings
-// for that player's lines only: { "say": { "haha": "Hah!" } }.
+// for that speaker's lines only: { "say": { "haha": "Hah!" } }; "{+30%|word}" as a
+// spelling has a cloud or Piper voice say the word at that rate. A bot may have an
+// entry with only "say" in it: its voice still comes from its persona. Sung
+// lines use the shared spellings, since a singing voice is a different one.
 const PLAYER_SPEEDS = {}
 const PLAYER_SAYS = {}
 const PLAYER_CLOUD = {}
@@ -678,7 +681,7 @@ const PLAYER_VOICES = (() => {
         v = v.voice
       }
       return [k.toLowerCase(), v]
-    }))
+    }).filter(([, v]) => v != null))
   } catch { return {} }
 })()
 const SAY_WPM = 175 // `say`'s own default speaking rate
@@ -736,9 +739,12 @@ const PRONOUNCE = (() => {
 // A score like 1-0 or 2-1 is read "one to nothing" style: "1 to 0". Only a
 // lone pair of short numbers, so dates and longer runs are left alone.
 const SCORE_RE = /(?<![\d-])(\d{1,2})-(\d{1,2})(?![\d-])/g
+const spellingName = (name, raw) => SUNG_LINE_RE.test(raw || '') ? '' : name
 function pronounce (text, name = '') {
+  text = text.replace(/<3s\b/g, "<3's")
   for (const [re, said] of [...(PLAYER_SAYS[name.toLowerCase()] || []), ...PRONOUNCE]) text = text.replace(re, said)
-  return text.replace(SCORE_RE, '$1 to $2')
+  // An "'s" after a word with its own rate is spoken as part of that word.
+  return text.replace(/(\{[+-]\d+%\|[^{}|]*)\}'s\b/g, '$1s}').replace(SCORE_RE, '$1 to $2')
 }
 function narrate (name, text) {
   const jingle = jingleAt(name, text)
@@ -856,7 +862,7 @@ function renderAhead () {
     if (!/^speechify:/i.test(String(voice))) continue
     item.rendering = true
     try {
-      const p = spawn(SPEECHIFY_SAY, ['--render-only', String(voice).slice(10), pronounce(item.text, item.name)], { stdio: 'ignore' })
+      const p = spawn(SPEECHIFY_SAY, ['--render-only', String(voice).slice(10), pronounce(item.text, spellingName(item.name, item.raw))], { stdio: 'ignore' })
       p.on('error', () => {})
     } catch {}
   }
@@ -891,7 +897,7 @@ function narrateNext () {
   const voice = voiceFor(name, raw, { cloud: item.cloud })
   // Each speaker has a voice of their own, so names are not read unless
   // asked for (--say-names), and then only when the speaker changes.
-  const line = pronounce(!NARRATE_NAMES || name === narr.lastSpeaker ? text : `${name}: ${text}`, name)
+  const line = pronounce(!NARRATE_NAMES || name === narr.lastSpeaker ? text : `${name}: ${text}`, spellingName(name, raw))
   narr.lastSpeaker = name
   const speed = PLAYER_SPEEDS[name.toLowerCase()]
   if (/^speechify:/i.test(String(voice))) {
@@ -916,13 +922,15 @@ function narrateNext () {
     return
   }
   // piper:<voice>[@pitch][;options] — options go to tools/piper-say as is.
+  // The Mac's own voices do not know "{+30%|word}" (a word at another rate).
+  const plain = line.replace(/\{[+-]\d+%\|([^{}|]*)\}/g, '$1')
   const [piperSpec, piperOpts = ''] = String(voice).split(';')
   const [piperName, piperPitch] = piperSpec.split('@')
   narr.proc = PIPER_VOICES.has(piperName)
     ? spawn(PIPER_SAY, [piperName.slice(6), speed ? String(1 / speed) : '', line, piperPitch || '', piperOpts], { stdio: 'ignore' })
     : PERSONAL_VOICES.has(voice)
-    ? spawn(PVSAY, ['-v', voice, ...(speed ? ['-s', String(speed)] : []), line], { stdio: 'ignore' })
-    : spawn('say', [...(voice && voice !== SYSTEM_VOICE ? ['-v', voice] : []), ...(speed ? ['-r', String(Math.round(SAY_WPM * speed))] : []), `[[slnc ${Math.round(LEAD_IN_S * 1000)}]] ${line}`], { stdio: 'ignore' })
+    ? spawn(PVSAY, ['-v', voice, ...(speed ? ['-s', String(speed)] : []), plain], { stdio: 'ignore' })
+    : spawn('say', [...(voice && voice !== SYSTEM_VOICE ? ['-v', voice] : []), ...(speed ? ['-r', String(Math.round(SAY_WPM * speed))] : []), `[[slnc ${Math.round(LEAD_IN_S * 1000)}]] ${plain}`], { stdio: 'ignore' })
   const done = () => { narr.proc = null; narrateNext() }
   narr.proc.on('exit', done)
   narr.proc.on('error', done)

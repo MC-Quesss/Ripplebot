@@ -1,8 +1,5 @@
 {
-  "ABBYO": [
-    "piper:en_US-amy-medium",
-    "Samantha (English (US))"
-  ],
+  "ABBYO": { "voice": ["piper:en_US-amy-medium", "Samantha (English (US))"], "say": { "<3": "{+45%|herfudderf}" } },
   "Quesss": {
     "voice": [
       "piper:en_US-john-medium@0.93",
@@ -12,6 +9,7 @@
     "speechify": "speechify:marcus@-8%;style=calm,rate=-10%",
     "cloud": true,
     "say": {
+      "<3": "herferderff",
       "hahahahahahahaha": "Hah!",
       "hahahahahahaha": "Hah!",
       "hahahahahaha": "Hah!",
@@ -59,5 +57,8 @@
       "Moira (English (Ireland))",
       "Samantha (English (US))"
     ]
-  }
+  },
+  "Roz": { "say": { "<3": "{+25%|herf aderf}" } },
+  "Muse": { "say": { "<3": "herf aderf" } },
+  "Private": { "say": { "<3": "herf aderf" } }
 }

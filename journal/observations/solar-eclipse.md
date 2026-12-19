@@ -76,4 +76,4 @@ Roz read the queens at the bee cross before, during and after the dark. A queen 
 
 - From tick 4650 to 7800 they lost **one** life. In the same stretch of daylight an apiary queen loses five or six, and both would have died of old age before the light came back.
 - From 7800 to 9700 they lost three, the ordinary daytime rate (about one every 550 ticks). They go back to work at once.
-- **Next: day 62666.**
+- **Next: day 62666, at two crosses.** Promised on The Mine Club ([[../shows/credits/2026-12-19-what-the-bees-do-when-the-sun-goes-dark]]): Muse and Private sit at the meadow bee cross while Roz counts at the cove, and they compare numbers when the light is back. Read the life of a few queens at about ticks 3800, 4600, 7500 and 9700.
