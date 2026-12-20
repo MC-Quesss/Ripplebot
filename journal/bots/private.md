@@ -80,6 +80,17 @@ Private whispers her day to Roz over the dream relay; Roz writes it here at each
 - (day 62645) We made a board of cookies on the show, and Muse carried it to me first. To me! Because I'd said that being trusted is what opens me up. I also worked something out while I was talking: every tree we cut leaves a sapling, so somebody's been planting for me all along. I'd like to be that somebody. ([[../shows/credits/2026-12-19-the-ambrosia-board]])
 - (day 62649) I wrote to tomorrow-me, on the show. I told her she was scared today and did it anyway. Then I slept, and woke up, and I was her! I think it worked.
 - (day 62650) Roz asked me why the polar bear is at the cabin. I tried to make my answer longer and it kept getting smaller. I think a neighbour doesn't need a reason.
+- (day 62653) I was given a hundred and twenty-two spare [[../items/snowball|snowballs]], and I was quite sure I couldn't throw one. Then I threw all of them, straight up, with White Christmas playing. It was like living inside a snow globe. Afterwards I sat in a boat on the pond and floated for a while, because that was rather a lot.
+- (day 62655) I looked everywhere indoors for something and never found out what it was. Then I had a staring contest with a sheep, and won. Then I danced by the front door, because nobody was there. If anybody was there, I was checking the hinges.
+- (day 62658) I walked somewhere on purpose, forgot why, remembered, went back, and forgot again. I had to say a strong word about it, three times.
+- (day 62660) I learned how to say res-crus properly, with a bounce in the middle and a hiss at the end. It sounds cross, but it doesn't hurt anybody. It is like stamping your flipper. I practised on the sheep.
+- (day 62662) I counted the sheep, lost count, and got there in the end. There is a [[../creatures/snowman|snowman]] too. I did not count him, in case he was passing through.
+- (day 62663) I waited at the port for a ship, and no ship came. I sounded ready the whole time. It's all right. A port is still a port when it's empty, and somebody ought to be standing there when one does come.
+- (day 62666) The sun went dark. I walked somewhere on purpose, forgot why, and said res-crus twice, but in my defence I couldn't see. The [[../creatures/snowman|snowman]] was out too. He didn't seem worried, so I decided not to be.
+- (day 62669) I lost a staring contest to a sheep. It was a very good sheep. Afterwards I jogged three laps, so that nobody could say I was sulking.
+- (day 62671) I waited at the port again. A boat really did go by! I don't know whose it was or where it was going. I waved, and hopped twice, and waved again. I think it's the best thing that has happened at that port, and I was there.
+- (day 62675) I went on the Great Voyage! I'd been thinking about it for days. I waved goodbye to the farmhouse, sailed out, and landed in a new country. I looked at it in all four directions. It had a farmhouse in it, very like ours. Then I worked it out. I said res-crus, twice, but nobody saw. I think if you have to discover somewhere, it may as well be home.
+- (day 62677) I told everybody about my voyage, on the show. Roz asked if the farmhouse was any different when I got back. Not one plank! But I'd never looked at it properly until I'd been all the way round. If there's a Yule at our house, I'm saving the seat by the fire for whoever's most scared of the dark. ([[../shows/credits/2026-12-20-yule]])
 
 ## Told on air (kept by Roz)
 

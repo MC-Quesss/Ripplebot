@@ -13,3 +13,5 @@ First real throw: Private, day 62643, seventeen down to sixteen by the sheep pen
 ## Update 2026-12-19
 
 Private threw 19 of a first gift, then kept 138 of a second one. Likely cause (read from the code, not seen in Private's log): more snowballs arriving in the middle of the throwing looked like a failed throw, and one failed throw meant half an hour of rest. Now a count that goes up is ignored, and new arrivals are thrown in the same go.
+
+Seen working the same day (62653): with the new code Private threw 122 in one go outside the farmhouse, in about a minute and a half, while White Christmas played. The throwing needs open sky: indoors nothing happens, so call the bot outside first.

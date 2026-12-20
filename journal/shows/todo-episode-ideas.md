@@ -211,3 +211,13 @@ Where the materials we use really come from: follow each thing back along its ch
 
 - **Callisto**: the first play on the ice palace stage, with the penguins as stage crew ([[../creatures/polar-bear]]). One act per show?
 - **A visit**: Private brings the fish, and reports back on air.
+
+## Ariadne's thread (2026-12-19)
+
+- **Who holds the thread?** Theseus gets the credit, Ariadne had the plan. Muse knows the myth and its happier ending on Naxos; Private's view is that a crew never leaves the one holding the thread behind.
+- **Hellos**: should they be saved up or spent? Private says spent.
+
+## From Yule (2026-12-20)
+
+- **Story night**: the longest night, in the farmhouse, with baked potatoes. Muse tells how Persephone comes home ([[credits/2026-12-20-yule]]).
+- **The seat by the fire**: who gave you theirs?

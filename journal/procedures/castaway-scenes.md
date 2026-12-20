@@ -40,7 +40,9 @@ The outcomes are real. The sheep really did move first; the crewmate really did 
   4. Says a long goodbye to the farmhouse, gets as far as the bend, comes back.
   5. Sails, floats, lands on the same shore, and discovers the farm. Then it begins again.
 
-## Rescrus
+## Res-crus
+
+Two beats, with a little break in the middle: *res-crus, res-crus*, spoken "ress-cruss" (chosen by Q, by ear, 2026-12-19). `data/pronounce.json` tells the narrator.
 
 Muttered in chat when a plan goes wrong, so the narrator reads it. At most once in eight minutes for each bot, never into a conversation, in quiet hours, or on air; the rest of the time there is only a facepalm or a shrug. Other bots hear it and say nothing. Each bot has its own ways of saying it (`rescrus` in `personas/*.json`).
 

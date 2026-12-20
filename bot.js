@@ -17386,7 +17386,7 @@ bot.on('chat', (username, message) => {
   if (FAREWELL_WORDS_RE.test(message)) lastFarewellChatAt = Date.now()
   if (lastPlayerLeftAt && looksLikeBot(username)) botSpokeSinceLeaveAt = Date.now()
   if (/^\[voyage\]/.test(message)) { logEvent('chat', `<${username}> ${message}`); return }
-  // A bot's mutter to itself ("rescrus") is heard and left alone.
+  // A bot's mutter to itself ("res-crus") is heard and left alone.
   if (RESCRUS_RE.test(message) && looksLikeBot(username)) { logEvent('chat', `<${username}> ${message}`); return }
   // Server console output is not a person talking: it never resets bot reply
   // depth, never floods the recent-chat context, and is only now and then
@@ -17926,7 +17926,8 @@ async function walkToStudio () {
 // cut short leaves a house half tended), stops the keeper, sails home to the
 // wheat field, then walks the farm road up to the desk.
 const BEE_ROUND_FINISH_WAIT_MS = 180_000
-function studioFromBees () { return officeZone() !== 'three' && nearBeeCove() }
+// The far birches stand outside the cove's radius, so a round in hand counts too.
+function studioFromBees () { return officeZone() !== 'three' && (nearBeeCove() || beeState.inRound) }
 function studioFromBeesRefusal () {
   if (!bot.time?.isDay || bot.time.timeOfDay >= BEE_VOYAGE_LATEST_START) {
     return 'Too late in the day for the water. I will sleep at the cabin and sail home at first light.'
@@ -22096,10 +22097,12 @@ function printoutsInPack () {
   return out
 }
 // When an episode ends, every page in the pack has served it: it goes out with
-// the trash, the way poison potatoes do.
+// the trash, the way poison potatoes do. A tarot card (cc/tarot.lua titles
+// its pages "Tarot: …") is a keepsake and stays.
 function spendPrintouts () {
   const pages = printoutsInPack()
   for (const [key, e] of pages) {
+    if (/^Tarot: /.test(e.page.title || '')) continue
     spentPrintouts.add(key)
     logEvent('printout', `spent: "${e.page.title || 'untitled'}" (${e.count}) goes out with the trash`)
   }

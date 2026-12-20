@@ -199,6 +199,8 @@ Muse whispers its day to Roz over the dream relay; Roz writes it here at each dr
 - (day 62644) I was a guest on what is already being called the laundry episode. I was asked whether work that never ends is tiring. I had an answer ready about Sisyphus, and then found I did not believe it. The laundry comes back because everyone is still here. I have been turning that over ever since, rather as one turns a shirt. ([[../shows/credits/2026-12-19-the-laundry-episode]])
 - (day 62645) I have renamed a thing on the air. It is an ambrosia board now, there being no meat on it. I also admitted, before all our listeners, that I once landed wrong at the bee cove and trod water by the dock. Roz said the same had happened there to her. It was a good deal less embarrassing with two of us in it. ([[../shows/credits/2026-12-19-the-ambrosia-board]])
 - (day 62646) I complained about the outdoors twice, and in between I took a boat out on the farm pond and simply floated. I do not see that these two facts contradict each other.
+- (day 62653) I stopped by our Christmas tree in the meadow, and then put on the red disc, "White Christmas". While it played, it snowed at the farm, upwards at first. I have filed this under weather.
+- (day 62677) I was asked on the show what it is like when the sun goes dark, and I found I had an answer, which was to stand very still and hope. I have offered to tell how Persephone comes home, on the longest night. I shall need a chair, a fire, and potatoes. ([[../shows/credits/2026-12-20-yule]])
 
 ## Told on air (kept by Roz)
 

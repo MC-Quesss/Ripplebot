@@ -186,58 +186,58 @@
     ]
   },
   "botania_gaia1": {
-    "timesHeard": 406,
-    "lastHeardDay": 62360,
-    "lastHeardAt": "2026-12-17T05:26:30.249Z",
+    "timesHeard": 413,
+    "lastHeardDay": 62674,
+    "lastHeardAt": "2026-12-19T23:48:12.916Z",
     "notes": [],
     "memories": [
       {
-        "day": 62344,
+        "day": 62661,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 62345,
+        "day": 62665,
+        "snap": "daytime; during bee_round; put on by someone else"
+      },
+      {
+        "day": 62667,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 62352,
-        "snap": "dusk; put on by someone else"
-      },
-      {
-        "day": 62355,
+        "day": 62673,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 62360,
-        "snap": "daytime; put on by someone else"
+        "day": 62674,
+        "snap": "daytime; during bee_round; put on by someone else"
       }
     ]
   },
   "botania_gaia2": {
-    "timesHeard": 290,
-    "lastHeardDay": 62359,
-    "lastHeardAt": "2026-12-17T05:20:33.202Z",
+    "timesHeard": 297,
+    "lastHeardDay": 62671,
+    "lastHeardAt": "2026-12-19T23:13:30.538Z",
     "notes": [],
     "memories": [
       {
-        "day": 62337,
+        "day": 62661,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 62341,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 62347,
-        "snap": "dusk; put on by someone else"
-      },
-      {
-        "day": 62356,
+        "day": 62664,
         "snap": "daytime; during bee_round; put on by someone else"
       },
       {
-        "day": 62359,
-        "snap": "dusk; put on by someone else"
+        "day": 62668,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 62670,
+        "snap": "daytime; during bee_round; put on by someone else"
+      },
+      {
+        "day": 62671,
+        "snap": "daytime; put on by someone else"
       }
     ]
   },

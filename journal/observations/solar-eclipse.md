@@ -76,4 +76,20 @@ Roz read the queens at the bee cross before, during and after the dark. A queen 
 
 - From tick 4650 to 7800 they lost **one** life. In the same stretch of daylight an apiary queen loses five or six, and both would have died of old age before the light came back.
 - From 7800 to 9700 they lost three, the ordinary daytime rate (about one every 550 ticks). They go back to work at once.
-- **Next: day 62666, at two crosses.** Promised on The Mine Club ([[../shows/credits/2026-12-19-what-the-bees-do-when-the-sun-goes-dark]]): Muse and Private sit at the meadow bee cross while Roz counts at the cove, and they compare numbers when the light is back. Read the life of a few queens at about ticks 3800, 4600, 7500 and 9700.
+- Planned next: day 62666, at two crosses, as promised on The Mine Club ([[../shows/credits/2026-12-19-what-the-bees-do-when-the-sun-goes-dark]]): Muse and Private at the meadow, Roz at the cove. The cove half is below.
+
+### Measured again on day 62666: they stop again
+Three queens at the cove, read without touching the hives:
+
+| Tick | East and north apiaries | Centre bee house | |
+|---|---|---|---|
+| about 4500 | 17 | 2 | the dark part begins |
+| about 4750 | 17 | 2 | |
+| about 5400–5750 | 17 (all four apiaries) | 2 | near the darkest |
+| about 8500 | 15 | 2 | light for about 1000 ticks |
+| about 9800 | 13 | 1 | working as usual |
+
+- The two lives lost by tick 8500 are what the light after tick 7480 accounts for (about one every 550 ticks). So the dark itself cost them little or nothing.
+- The centre queen went into the dark with two lives and came out with two.
+- Not done: the readings planned for tick 3800 and for noon failed, because Roz was in the cabin and the hives are out of reach from there. **Stand at (-402, 68, 254) before tick 3500.** A keeper round filled in for noon.
+- Not done: the meadow half. Muse and Private were on fire duty, and only a person can send them ("stand down", then "nueve reinas"). **Next try: day 62702.**

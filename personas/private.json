@@ -40,11 +40,11 @@
   ],
   "functional": {
     "rescrus": [
-      {"text": "Rescrus.", "weight": "patience + charm"},
-      {"text": "Rescrus, rescrus.", "weight": "patience + charm"},
-      {"text": "Rescrus, rescrus, rescrus.", "weight": "patience + charm"},
-      {"text": "Rescrus! Sorry, Skipper.", "weight": "charm"},
-      {"text": "Rescrus, rescrus... nobody saw that.", "weight": "charm"}
+      {"text": "Res-crus.", "weight": "patience + charm"},
+      {"text": "Res-crus, res-crus.", "weight": "patience + charm"},
+      {"text": "Res-crus, res-crus, res-crus.", "weight": "patience + charm"},
+      {"text": "Res-crus! Sorry, Skipper.", "weight": "charm"},
+      {"text": "Res-crus, res-crus... nobody saw that.", "weight": "charm"}
     ],
     "arrived": [
       "Private, reporting for duty! I'm here.",

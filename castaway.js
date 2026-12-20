@@ -1,6 +1,6 @@
 // Castaway scenes: small wordless sketches an idle bot plays at home, whether
 // or not anyone is there to see. Each scene is a plan, sometimes a mishap
-// ("rescrus", muttered), and then life goes on. Some are everyday, some are
+// ("res-crus", muttered), and then life goes on. Some are everyday, some are
 // rare, and the Great Voyage is told one chapter at a time over many days.
 //
 // No model call is made here. A scene moves only between known places on the
@@ -19,11 +19,11 @@ const VOYAGE_UNTIL_TICK = 9500 // the launch needs more daylight
 const DAY_GAP = { ship: 2, voyage: 3 } // rare scenes: world days between two
 
 // A whole chat line that is only a mutter. Other bots never answer it.
-const RESCRUS_RE = /^\W*rescrus\b/i
+const RESCRUS_RE = /^\W*ress?[\s-]?cruss?\b/i
 const RESCRUS_LINES = [
-  { text: 'Rescrus.', weight: () => 30 },
-  { text: 'Rescrus, rescrus.', weight: () => 40 },
-  { text: 'Rescrus, rescrus, rescrus.', weight: () => 30 },
+  { text: 'Res-crus.', weight: () => 30 },
+  { text: 'Res-crus, res-crus.', weight: () => 40 },
+  { text: 'Res-crus, res-crus, res-crus.', weight: () => 30 },
 ]
 
 class SceneOver extends Error {
