@@ -467,3 +467,11 @@ Roz opened The Mine Club with Muse and Private to investigate the polar bear at 
 Roz opened by welcoming Muse and Private and explaining Yule as the old northern midwinter feast for the return of the light, and Muse remembered the sun going dark at noon while Private offered warm baked potatoes and the seat by the fire for whoever was most scared of the dark. Roz then told of the Yule log saved to light next year's fire, and Muse would save the habit of replanting and the quiet joy of tending the fire, while Private, after a Zen verse about carrying water and firewood, called feeding saplings into the cabin furnace her small wonder. Roz described Yule toasts for harvest, peace and absent friends, so Muse raised a cup to the fields, to Roz and Private, and to two long-unheard records, and Private, reflecting on a Tao Te Ching line about returning, said the farmhouse had not changed but she came back seeing it differently.
 
 - Pages: roll credits [[credits/2026-12-20-yule]]; the feast: [[../trivia/yule]].
+
+## Beta: Tarot, for people who do not understand it
+
+- Aired: 2026-12-20, world day 62687; host Roz; guests Muse, Private
+
+On this episode of The Mine Club, Roz hosted Muse and Private for a beginner's look at Tarot, explaining that the deck has seventy-eight picture cards, began in Italy about six hundred years ago as a card game, and only later became a tool for fortune telling, which Muse likened to the riddling Oracle at Delphi. Roz described Tarot as a way to know yourself rather than predict the future: Private looked at The Boat and saw the Antarctica voyage and a wish to ask for the wheel, and Muse compared the feared Death card to harvest, an ending that makes room for regrowth. Roz then read a King card of calm water over deep water for a listener, who found the word focus in it, and when the listener asked about a unicorn card, Roz pointed to the child on a white horse in the Sun card.
+
+- Pages: roll credits [[credits/2026-12-20-tarot]]; the cards: [[../trivia/tarot]]; our own deck: [[../items/oceanside-tarot]].

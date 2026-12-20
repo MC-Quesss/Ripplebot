@@ -8456,7 +8456,7 @@ function addressedToOtherCrew (username, message, fromBot) {
   return null
 }
 
-const WHEAT_ACK_RE = /\b(got it|we know|i know|i hear you|heard you|enough|ok ok|okay okay|we get it|yes we know|yeah we know)\b/i
+const WHEAT_ACK_RE = /\b(got it|we know|i know|i h(?:ear|ere) (?:you|u|ya)|heard (?:you|u|ya)|enough|ok ok|okay okay|we get it|yes we know|yeah we know)\b/i
 // Nothing left once the acknowledgment, names and filler words are gone.
 function isBareAck (message) {
   let rest = String(message).replace(new RegExp(WHEAT_ACK_RE.source, 'gi'), ' ')
@@ -19037,7 +19037,9 @@ function endBotcast (why, { resume = true } = {}) {
   logEvent('botcast', `off air (${why})${wasGuest ? ` after ${botcast.turns} guest turns` : ''}`)
   botcastWrappedAt = Date.now()
   botcastWrappedWasMine = onTheShow(botcast)
-  botcastWrappedRemote = !!botcast.remote
+  // Guests calling in do not make it deskless: a desk jingle at or since the
+  // opening means the closing one is still to come.
+  botcastWrappedRemote = !!botcast.remote && !jingleSince(botcast.startedAt - 60_000)
   const show = botcast
   {
     const about = show.hostTopic ? `, about "${show.hostTopic}"` : ''

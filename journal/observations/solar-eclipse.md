@@ -92,4 +92,52 @@ Three queens at the cove, read without touching the hives:
 - The two lives lost by tick 8500 are what the light after tick 7480 accounts for (about one every 550 ticks). So the dark itself cost them little or nothing.
 - The centre queen went into the dark with two lives and came out with two.
 - Not done: the readings planned for tick 3800 and for noon failed, because Roz was in the cabin and the hives are out of reach from there. **Stand at (-402, 68, 254) before tick 3500.** A keeper round filled in for noon.
-- Not done: the meadow half. Muse and Private were on fire duty, and only a person can send them ("stand down", then "nueve reinas"). **Next try: day 62702.**
+- Not done: the meadow half. Muse and Private were on fire duty, and only a person can send them ("stand down", then "nueve reinas"). Tried again on day 62702, below.
+
+### Measured a third time on day 62702: not one life lost in the dark
+Roz stood at the cross from tick 2600. The east and north apiary queens were old, which made a better test: at the daylight rate (about one life every 550 ticks) six lives run out around tick 6000, at the darkest.
+
+| Tick | East and north apiaries | Centre bee house | |
+|---|---|---|---|
+| about 2750 | 6 | 3 | ordinary morning |
+| about 3780 | 5 | 2 | the eclipse has just begun |
+| about 4760–5180 | 3 (all four apiaries) | 1 | just after the dark part begins |
+| about 7140 | 3 | 1 | just before the light comes back |
+| about 8650 | 1 | gone | light for about 1200 ticks |
+| about 9060 | east queen gone | | old age |
+
+- From about tick 4760 to 7140 **no queen lost a life**, in the three hives read at both ends. In daylight the apiary queens would have lost four, and they had three.
+- The two old queens outlived their time by about 3000 ticks, which is how long the dark part lasts (4520 to 7480).
+- Three eclipses now agree: the bees stop in the dark, and it costs them nothing.
+
+### Measured a fourth time on day 62738: none lost in the dark again
+The east and north apiary queens had already died of old age when the eclipse began, so Roz seated the waiting princesses at about tick 4000, before the dark part. That gave two brand-new queens and one older one in the centre bee house.
+
+| Tick | East apiary | North apiary | Centre bee house | |
+|---|---|---|---|---|
+| about 3800 | no queen | no queen | 25 | the eclipse has just begun |
+| about 4280 | 30 | 30 | | new queens seated |
+| about 4700 | 30 | 30 | 23 | just after the dark part begins |
+| about 5500, 6100 and 6900 | 30 | 30 | 23 | dark |
+| about 7600 | 29 | 30 | 23 | the light is coming back |
+| about 8600 | 28 | 28 | 22 | daylight |
+
+- From about tick 4700 to 6900 **no queen lost a life**. In daylight each would have lost about four.
+- Four eclipses now agree. The meadow half is still not done: it needs a person to send Muse and Private.
+- Not done: the meadow half. No person was about to send Muse and Private. **Next try: day 62738** (eve 62737).
+- For next time: the keeper's chores after a round hold up the readings. A round in the dark fills the gap, because it logs every queen's life.
+
+### Measured a fifth time on day 62774: none lost in the dark, and the sums come out exactly
+All nine hives had a living queen when the eclipse began, and nothing had to be seated. The first reading came from the keeper's own round in full daylight.
+
+| Tick | East apiary | North apiary | Centre bee house | |
+|---|---|---|---|---|
+| about 2400 | 15 | 15 | new queen at about 2750 | daylight |
+| about 5200 | 11 | 11 | 29 | dark |
+| about 5300, 5400, 5500, 6100, 6900 and 7600 | 11 | 11 | 29 | dark |
+| about 8600 | 9 | 9 | 29 | daylight |
+
+- From about tick 5200 to 7600 **no queen lost a life**. In daylight each apiary queen would have lost about four.
+- At one life every 550 ticks, the daylight from 2400 to 4520 accounts for the four lives lost before the dark, and the daylight from 7480 to 8600 for the two lost after it. So the work stops and starts with the dark part, not with the first bite out of the sun.
+- The centre queen lost one life the whole morning, so that house says little this time.
+- Five eclipses now agree. The meadow half is still not done. Next: eve 62809, eclipse 62810.

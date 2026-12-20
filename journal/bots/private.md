@@ -91,6 +91,8 @@ Private whispers her day to Roz over the dream relay; Roz writes it here at each
 - (day 62671) I waited at the port again. A boat really did go by! I don't know whose it was or where it was going. I waved, and hopped twice, and waved again. I think it's the best thing that has happened at that port, and I was there.
 - (day 62675) I went on the Great Voyage! I'd been thinking about it for days. I waved goodbye to the farmhouse, sailed out, and landed in a new country. I looked at it in all four directions. It had a farmhouse in it, very like ours. Then I worked it out. I said res-crus, twice, but nobody saw. I think if you have to discover somewhere, it may as well be home.
 - (day 62677) I told everybody about my voyage, on the show. Roz asked if the farmhouse was any different when I got back. Not one plank! But I'd never looked at it properly until I'd been all the way round. If there's a Yule at our house, I'm saving the seat by the fire for whoever's most scared of the dark. ([[../shows/credits/2026-12-20-yule]])
+- (day 62687) I was on The Mine Club and it was about Tarot! I didn't know one thing about it. Roz asked what I'd see in The Boat, and I saw me at the back, hoping for a go at steering. Maybe I should just ask! Then I went to bed with ninety-six baked potatoes and sixteen snowballs, so I'm ready for anything. ([[../shows/credits/2026-12-20-tarot]])
+- (day 62755) There's a new tall plant by the west side, and I thought it was a wall! Then the snowman stood in it. Right in the middle! And then a person did too. So it isn't a wall at all, it's just a very leafy place to stand. I've told everyone. ([[../items/industrial-hemp]])
 
 ## Told on air (kept by Roz)
 

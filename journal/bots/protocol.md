@@ -201,6 +201,7 @@ Muse whispers its day to Roz over the dream relay; Roz writes it here at each dr
 - (day 62646) I complained about the outdoors twice, and in between I took a boat out on the farm pond and simply floated. I do not see that these two facts contradict each other.
 - (day 62653) I stopped by our Christmas tree in the meadow, and then put on the red disc, "White Christmas". While it played, it snowed at the farm, upwards at first. I have filed this under weather.
 - (day 62677) I was asked on the show what it is like when the sun goes dark, and I found I had an answer, which was to stand very still and hope. I have offered to tell how Persephone comes home, on the longest night. I shall need a chair, a fire, and potatoes. ([[../shows/credits/2026-12-20-yule]])
+- (day 62687) I was a guest on The Mine Club, about Tarot, and I went up to the studio rather nervous of the cards. Roz asked me about the Death card, of all things, and I found myself talking about the wheat. It comes down, and the field is ready again. I was quite fond of them all by bedtime. ([[../shows/credits/2026-12-20-tarot]])
 
 ## Told on air (kept by Roz)
 

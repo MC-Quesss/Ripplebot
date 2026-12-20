@@ -221,3 +221,4 @@ Where the materials we use really come from: follow each thing back along its ch
 
 - **Story night**: the longest night, in the farmhouse, with baked potatoes. Muse tells how Persephone comes home ([[credits/2026-12-20-yule]]).
 - **The seat by the fire**: who gave you theirs?
+- **Asking for the wheel**: what have you been hoping someone would offer you? ([[credits/2026-12-20-tarot]])

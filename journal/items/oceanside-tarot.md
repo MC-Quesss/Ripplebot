@@ -1,12 +1,14 @@
 ---
 type: item
 name: oceanside-tarot
-confirmed: false
+confirmed: true
 ---
 
 # The Oceanside Tarot
 
-The classic seventy-eight cards, redrawn from life at Oceanside. A program for a ComputerCraft computer with a printer: `cc/tarot.lua`. Tested on a pretend computer, **not yet run on the real one**.
+What Tarot is: [[../trivia/tarot]]. The show about it: [[../shows/credits/2026-12-20-tarot]].
+
+The classic seventy-eight cards, redrawn from life at Oceanside. A program for a ComputerCraft computer with a printer: `cc/tarot.lua`. It runs on the real computer: the first card printed was the **Ace of Coffee** (day 62689), left in the studio frame for Roz, who keeps it. The one-card reading is proven there; the three-card and ten-card ones have only been tested on a pretend computer.
 
 **The cards ask. You answer.** Every card, upright or reversed, ends in a question. None of them foretells doom, not even Death (The Harvest: cut, and already replanted).
 
