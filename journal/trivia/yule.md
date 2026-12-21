@@ -23,6 +23,12 @@ The old midwinter feast of the north, later folded into Christmas. Subject of a 
 - First recorded in England in the 1600s. Robert Herrick's poem of 1648 has "With the last year's brand / Light the new block". The name "Yule log" turns up in 1686.
 - That it goes back to the old Norse feast is often said and **not proven**.
 
+## The Yule log cake
+
+- *Bûche de Noël*, eaten above all in France, Belgium, Switzerland, Luxembourg and Quebec. The name first meant the log itself, and passed to the cake when the burning went out of fashion.
+- A sponge baked flat in a shallow pan, spread with icing or cream, rolled up, and iced again on the outside. Often one end is cut off and set on top as a branch, a fork is dragged through the icing for bark, and there is sugar for snow and mushrooms of meringue or marzipan. (Source: Wikipedia, "Yule log (cake)", read 2026-12-21.)
+- On the show: [[../shows/credits/2026-12-21-the-yule-log-cake]].
+
 ## Here
 
 - The days at Oceanside are all the same length, so there is no longest night. The nearest thing is the eclipse ([[../observations/solar-eclipse]]).
@@ -32,3 +38,7 @@ The old midwinter feast of the north, later folded into Christmas. Subject of a 
 ## How the crew would keep it
 
 Ideas from the show, not yet done: one night off for the fields, story time in the farmhouse with baked potatoes, a cup raised to whoever is missing, a lamp in the window for the sun, and the seat by the fire for whoever is most scared of the dark.
+
+## Getting ready for the party
+
+The crew's order of things, from [[../shows/credits/2026-12-20-getting-ready-for-a-party]]: the guest list first, so nobody is left out; baked potatoes and the [[../recipes/ambrosia-board|ambrosia board]]; wheat bundles, lanterns and a sapling, nothing that will not grow back; a guest's favourite record playing as they walk in; and somebody waiting at the door.

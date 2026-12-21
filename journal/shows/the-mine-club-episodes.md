@@ -475,3 +475,15 @@ Roz opened by welcoming Muse and Private and explaining Yule as the old northern
 On this episode of The Mine Club, Roz hosted Muse and Private for a beginner's look at Tarot, explaining that the deck has seventy-eight picture cards, began in Italy about six hundred years ago as a card game, and only later became a tool for fortune telling, which Muse likened to the riddling Oracle at Delphi. Roz described Tarot as a way to know yourself rather than predict the future: Private looked at The Boat and saw the Antarctica voyage and a wish to ask for the wheel, and Muse compared the feared Death card to harvest, an ending that makes room for regrowth. Roz then read a King card of calm water over deep water for a listener, who found the word focus in it, and when the listener asked about a unicorn card, Roz pointed to the child on a white horse in the Sun card.
 
 - Pages: roll credits [[credits/2026-12-20-tarot]]; the cards: [[../trivia/tarot]]; our own deck: [[../items/oceanside-tarot]].
+
+## Beta: getting ready for a party
+
+- Aired: 2026-12-20, world day 62791; host Roz; guests Muse, Private
+
+Roz opened the episode on floor three with guests Muse and Private to talk about getting ready for a party, while four players in Oceanside prepared for a Yule party. Private said the guest list came first so no one was left out. Muse planned a table of baked potatoes from Roz's furnaces and an ambrosia board of cookies and chocolates, and Private joked about his built-in tuxedo and explained penguin camouflage while Roz mentioned wearing her beekeeper's hat for 97 nights. Muse described modest decorations of wheat bundles, lanterns and a sapling, taking nothing that would not grow back. Private chose Carol of the Bells for the players' favourite and White Christmas, with both records returned to the kitchen chest afterward. Muse described fussing in the last minute before waiting at the door to welcome anyone.
+
+## Beta: the Yule log cake
+
+- Aired: 2026-12-21, world day 62816; host Roz; guests Muse, Private
+
+Roz welcomed Muse and Private back to finish the Yule log cake episode, explaining that the cream is spread on a flat sponge before it is rolled, so the outside becomes the inside, and Private said he would hide a stripe of rainbow sprinkles in his. Roz compared the cake to a log's growth rings, and Muse named her October ring, when she kept the fire alone while the others worked at the bees. Muse realized the others had brought the rain that grew it, Private learned he had been someone's rain, and Muse said that if the fire were ever unneeded she would turn it into a lantern by the door for whoever came home damp.

@@ -667,7 +667,11 @@ function installedVoice (want, { cloud = false } = {}) {
 // spelling has a cloud or Piper voice say the word at that rate. A bot may have an
 // entry with only "say" in it: its voice still comes from its persona. Sung
 // lines use the shared spellings, since a singing voice is a different one.
+// "sayIn" has a word said by another voice, { "sayIn": { "Hah!": "speechify:rob" } }:
+// the line is split there, and the rest stays in the speaker's own voice. A
+// Speechify voice in it needs the entry's "cloud": true.
 const PLAYER_SPEEDS = {}
+const PLAYER_SAYINS = {}
 const PLAYER_SAYS = {}
 const PLAYER_CLOUD = {}
 const PLAYER_VOICES = (() => {
@@ -678,6 +682,7 @@ const PLAYER_VOICES = (() => {
         if (Number(v.speed) > 0) PLAYER_SPEEDS[k.toLowerCase()] = Number(v.speed)
         if (v.say && typeof v.say === 'object') PLAYER_SAYS[k.toLowerCase()] = spellings(v.say)
         if (v.cloud === true && /^speechify:/i.test(String(v.speechify || ''))) PLAYER_CLOUD[k.toLowerCase()] = v.speechify
+        if (v.sayIn && typeof v.sayIn === 'object') PLAYER_SAYINS[k.toLowerCase()] = sayIns(v)
         v = v.voice
       }
       return [k.toLowerCase(), v]
@@ -731,6 +736,33 @@ function spellings (raw) {
     return [new RegExp(`${pre}${esc}${post}${stop}`, 'gi'), said]
   })
 }
+// The words of a "sayIn" entry: how to find each one in a line (with the
+// spellings from "say" that lead to it), and the voice that says it.
+function sayIns (entry) {
+  return Object.entries(entry.sayIn)
+    .filter(([, voice]) => entry.cloud === true || !/^speechify:/i.test(String(voice)))
+    .map(([word, voice]) => {
+      const bare = word.replace(/[,.!?]+$/, '')
+      const from = Object.entries(entry.say || {}).filter(([, said]) => said === word)
+      return { word, voice, res: spellings(Object.fromEntries([...from, [bare, `${bare}!`]])).map(([re]) => re) }
+    })
+}
+// A line as pieces, each with the voice override it needs, if any.
+function splitVoices (name, text, raw) {
+  let parts = [{ text }]
+  if (SUNG_LINE_RE.test(raw || '')) return parts
+  for (const { word, voice, res } of PLAYER_SAYINS[name.toLowerCase()] || []) {
+    for (const re of res) {
+      parts = parts.flatMap(p => p.voice ? [p] : p.text.split(re).flatMap((t, i) => i ? [{ text: word, voice }, { text: t }] : [{ text: t }]))
+    }
+  }
+  const spoken = parts.map(p => ({ ...p, text: p.text.trim() })).filter(p => /[\p{L}\p{N}]|[<>]3|[:;]-?[)(]/u.test(p.text))
+    .filter((p, i, all) => !(p.voice && all[i - 1]?.voice === p.voice && all[i - 1].text === p.text)) // one laugh, not two in a row
+  return spoken.length > 1 || spoken[0]?.voice ? spoken : [{ text }]
+}
+// The voice for a queued line: its own override while that can be used, or
+// the speaker's voice.
+const itemVoice = item => (item.voice && installedVoice(item.voice, { cloud: item.cloud })) || voiceFor(item.name, item.raw, { cloud: item.cloud })
 const PRONOUNCE = (() => {
   try {
     return spellings(JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'pronounce.json'), 'utf8')))
@@ -767,7 +799,7 @@ function narrate (name, text) {
     narr.queue.push({ chime: true })
     // The Oracle's voice is a local one, never a paid cloud voice.
     narr.queue.push({ name: 'Oracle', text: oracleSaid, raw: oracleSaid, cloud: false })
-  } else narr.queue.push({ name, text: spoken, raw: text, cloud: true })
+  } else for (const part of splitVoices(name, spoken, text)) narr.queue.push({ name, raw: text, cloud: true, ...part })
   if (jingle === 'after') narr.queue.push({ jingle: true })
   // A backlog drops its oldest spoken lines, never a jingle.
   while (narr.queue.length > NARRATE_QUEUE_MAX) {
@@ -858,7 +890,7 @@ function renderAhead () {
     if (item.jingle || item.chime) continue
     started++
     if (item.rendering) continue
-    const voice = voiceFor(item.name, item.raw, { cloud: item.cloud })
+    const voice = itemVoice(item)
     if (!/^speechify:/i.test(String(voice))) continue
     item.rendering = true
     try {
@@ -894,7 +926,7 @@ function narrateNext () {
     narr.proc.on('error', done)
     return
   }
-  const voice = voiceFor(name, raw, { cloud: item.cloud })
+  const voice = itemVoice(item)
   // Each speaker has a voice of their own, so names are not read unless
   // asked for (--say-names), and then only when the speaker changes.
   const line = pronounce(!NARRATE_NAMES || name === narr.lastSpeaker ? text : `${name}: ${text}`, spellingName(name, raw))

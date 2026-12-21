@@ -222,3 +222,13 @@ Where the materials we use really come from: follow each thing back along its ch
 - **Story night**: the longest night, in the farmhouse, with baked potatoes. Muse tells how Persephone comes home ([[credits/2026-12-20-yule]]).
 - **The seat by the fire**: who gave you theirs?
 - **Asking for the wheel**: what have you been hoping someone would offer you? ([[credits/2026-12-20-tarot]])
+
+## From getting ready for a party (2026-12-20)
+
+- **The cake**: done, second time round ([[credits/2026-12-21-the-yule-log-cake]]).
+- **Whoever knocks**: Muse tells the story of Baucis and Philemon.
+
+## From the Yule log cake (2026-12-21)
+
+- **Rings**: if we could see yours, which year is the widest, and where did the rain come from? Muse has answered; Private, Roz and Q have not.
+- **A second time round**: if you could have one morning again, which, and what would you leave exactly as it was? ([[../trivia/source-code]])

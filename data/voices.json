@@ -8,6 +8,7 @@
     "speed": 0.9,
     "speechify": "speechify:marcus@-8%;style=calm,rate=-10%",
     "cloud": true,
+    "sayIn": { "Hah!": "speechify:rob" },
     "say": {
       "<3": "herferderff",
       "hahahahahahahaha": "Hah!",
