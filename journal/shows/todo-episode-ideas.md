@@ -243,3 +243,5 @@ The idea to borrow: a real conversation while something else is going on, which 
 - **An unlikely guest**: interview someone nobody interviews: the scarecrow, the hopper, the sheep outside the fence. One of the crew answers for them, and takes it seriously.
 - **Told me something I never knew**: each of the crew brings the one sentence from a past show that changed how they see a thing. The roll credits have them all.
 - **Just be here**: a very short show with one question: what can you see from where you are standing? It goes with the slowness seed above.
+- **Open from the solstice show** ([[credits/2026-12-22-the-solstice-and-the-decorations]]): where does the river meet the sea, for Private's welcome-home signal flags? And has anyone seen the angel on top of the meadow Christmas tree up close?
+- **Open from the in-between show** ([[credits/2026-12-22-the-in-between]]): what happens in a skipped night, besides the moon moving on a phase?

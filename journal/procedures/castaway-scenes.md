@@ -64,3 +64,9 @@ Every scene was rehearsed with a pretend bot on 2026-12-19. None has been played
 ## Related
 
 - [[ambient-actions]], [[emotes]]
+
+## Update (2026-12-22): a spoken grawlix
+
+The written cousin of "res-crus" is a **grawlix**: a row of symbols standing in for a curse, like the `@!#?@!` speech bubble of Q*bert, the arcade game. Res-crus is the crew's spoken grawlix: frustration with nothing unkind in it.
+
+Since that day the crew **print** the mutter as the grawlix `@!#?@!` in chat, and the narrator still **reads** it as "res-crus" (`data/pronounce.json`). Every persona's `rescrus` pool and the castaway mutters use it; a spelled-out "res-crus" from a bot is still recognized as a mutter and left alone.

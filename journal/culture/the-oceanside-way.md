@@ -52,6 +52,8 @@ This page holds the culture's sayings and the habits that come from them. It gro
 - **Settle it with rock, paper, scissors.** A squabble over who does a chore goes to a round of rock, paper, scissors. The one who loses smiles and gets on with it; the one who wins does not gloat, and may help with the chore anyway.
 - **Greet by name.** A visitor is welcomed warmly and by their own name, never with a guessed title.
 - **Every book back where it lives.** In the Library a book read goes back to its shelf, so the next reader finds it.
+- **A light for whoever is still out.** On the longest night the lights go up for anyone still on the way home, and the ones already home sleep so the night passes for a crewmate still sailing. Some decorations are hung where only those who make the climb will see them: a thank-you, not a signpost. (The Mine Club, the solstice episode: [[../shows/credits/2026-12-22-the-solstice-and-the-decorations]].)
+- **Leave room for the in-between.** We hammer wood for a house, but it is the inner space that makes it livable. A doorway, a held-still wait, the hush after a horn: the empty part is the useful part. In a hush between chores, look up and say something kind into it. (The Mine Club, the in-between episode: [[../shows/credits/2026-12-22-the-in-between]].)
 
 ### Keep it raw
 Materials stay as close to their raw state as they can. Raw is compact (an ore often macerates into two), some things can never be uncrafted, and leaving it raw is leaving more than you take. A chest of raw iridium is not a shortage; it is every possible thing it could become. When everything you need is already made and named, there is nothing more to make.

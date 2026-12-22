@@ -404,3 +404,6 @@ Built of living rock, the Library was the building that taught Oceanside Botania
 
 ## Update (2026-12-14): the pirate hats
 Pirate hats from the first pirate ship the producer took stand on armor stands in the Library, as decoration (told on THE MINE CLUB, "Beta: pirates"; [[../shows/the-mine-club-episodes]]). Roz has not looked at them herself yet.
+
+## Update (2026-12-22): Christmas lights
+For the season, Christmas lights are wound up all four front columns of the Library's portico: red, gold and white bulbs on green wire. Seen by Roz in a picture Quesss shared, taken from the white-balustrade bridge looking at the front steps. Also in the picture: the pastel stained glass on either side of the arched door, the carved frieze above the columns, and the flowers along the roof balcony. The [[yacht]] has three wreaths this season too.

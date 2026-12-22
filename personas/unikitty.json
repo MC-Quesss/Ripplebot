@@ -13,11 +13,11 @@
   ],
   "functional": {
     "rescrus": [
-      {"text": "Res-crus.", "weight": "patience + charm"},
-      {"text": "Res-crus, res-crus.", "weight": "patience + charm"},
-      {"text": "Res-crus, res-crus, res-crus.", "weight": "patience + charm"},
-      {"text": "RES-CRUS! Hee hee!", "weight": "charm"},
-      {"text": "Res-crus, res-crus, RES-CRUS!", "weight": "charm"}
+      {"text": "@!#?@!", "weight": "patience + charm"},
+      {"text": "@!#?@!, @!#?@!", "weight": "patience + charm"},
+      {"text": "@!#?@!, @!#?@!, @!#?@!", "weight": "patience + charm"},
+      {"text": "@!#?@! Hee hee!", "weight": "charm"},
+      {"text": "@!#?@!, @!#?@!, @!#?@!! Hee!", "weight": "charm"}
     ],
     "arrived": [
       "I'm here! Yay!",

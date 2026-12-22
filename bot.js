@@ -526,7 +526,10 @@ const SLAB_MODDED_TYPES = new Set([1744])
 // type -> top height. 1058 = silty grass block (ice cove SW of the lighthouse,
 // 2026-09-29). Roz stood at y≈65.94 on it = 15/16 tall. As full-solid she was
 // embedded 0.06 and couldn't move; with no collision she sank into it.
-const SHORT_MODDED_TYPES = new Map([[1058, 15 / 16]])
+// 263 = IC2 rubber sheet (ic2:sheet) and 2129 = chisel carpet: one sixteenth
+// tall, like vanilla carpet. Read as air, the server holds the bot on top of
+// them while the client sinks to the floor below, and she crawls.
+const SHORT_MODDED_TYPES = new Map([[1058, 15 / 16], [263, 1 / 16], [2129, 1 / 16]])
 // Modded stairs — vanilla stair shapes (bottom slab + raised half on the
 // ascending side; metadata 0-3 = ascends E/W/S/N, bit 4 = upside down).
 // 516 = citrus-wood stairs, bee-cove shore: with no shape
@@ -17477,7 +17480,7 @@ bot.on('chat', (username, message) => {
   if (FAREWELL_WORDS_RE.test(message)) lastFarewellChatAt = Date.now()
   if (lastPlayerLeftAt && looksLikeBot(username)) botSpokeSinceLeaveAt = Date.now()
   if (/^\[voyage\]/.test(message)) { logEvent('chat', `<${username}> ${message}`); return }
-  // A bot's mutter to itself ("res-crus") is heard and left alone.
+  // A bot's mutter to itself ("res-crus", printed as the grawlix @!#?@!) is heard and left alone.
   if (RESCRUS_RE.test(message) && looksLikeBot(username)) { logEvent('chat', `<${username}> ${message}`); return }
   // Server console output is not a person talking: it never resets bot reply
   // depth, never floods the recent-chat context, and is only now and then
@@ -22341,7 +22344,11 @@ registerCommand('find_blocks', (args, cmd) => {
 registerCommand('block_at', (args, cmd) => {
   const b = bot.blockAt(bot.entity.position.offset(args.dx ?? 0, args.dy ?? 0, args.dz ?? 0))
   if (!b) return { ok: false, error: 'no block' }
-  return { ok: true, name: b.name, displayName: b.displayName, metadata: b.metadata, type: b.type, x: b.position.x, y: b.position.y, z: b.position.z }
+  const out = { ok: true, name: b.name, displayName: b.displayName, metadata: b.metadata, type: b.type, x: b.position.x, y: b.position.y, z: b.position.z }
+  let be
+  try { be = b.blockEntity } catch (e) { be = undefined }
+  if (be) out.blockEntity = be
+  return out
 })
 // Lift the bot onto the top face of the block its feet are sunk into, when it
 // is sunk by no more than max_depth (default 0.3). A bot left slightly inside

@@ -19,11 +19,13 @@ const VOYAGE_UNTIL_TICK = 9500 // the launch needs more daylight
 const DAY_GAP = { ship: 2, voyage: 3 } // rare scenes: world days between two
 
 // A whole chat line that is only a mutter. Other bots never answer it.
-const RESCRUS_RE = /^\W*ress?[\s-]?cruss?\b/i
+// The mutter is printed as a grawlix (@!#?@!) and read aloud as "res-crus"
+// (data/pronounce.json); the spelled-out word is still recognized.
+const RESCRUS_RE = /^\s*@!#\?@!|^\W*ress?[\s-]?cruss?\b/i
 const RESCRUS_LINES = [
-  { text: 'Res-crus.', weight: () => 30 },
-  { text: 'Res-crus, res-crus.', weight: () => 40 },
-  { text: 'Res-crus, res-crus, res-crus.', weight: () => 30 },
+  { text: '@!#?@!', weight: () => 30 },
+  { text: '@!#?@!, @!#?@!', weight: () => 40 },
+  { text: '@!#?@!, @!#?@!, @!#?@!', weight: () => 30 },
 ]
 
 class SceneOver extends Error {

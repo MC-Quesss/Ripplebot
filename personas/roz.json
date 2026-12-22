@@ -30,11 +30,11 @@
   ],
   "functional": {
     "rescrus": [
-      {"text": "Res-crus.", "weight": "patience + charm"},
-      {"text": "Res-crus, res-crus.", "weight": "patience + charm"},
-      {"text": "Res-crus, res-crus, res-crus.", "weight": "patience + charm"},
-      {"text": "Res-crus. That was not the plan.", "weight": "charm"},
-      {"text": "Res-crus. Noted.", "weight": "charm"}
+      {"text": "@!#?@!", "weight": "patience + charm"},
+      {"text": "@!#?@!, @!#?@!", "weight": "patience + charm"},
+      {"text": "@!#?@!, @!#?@!, @!#?@!", "weight": "patience + charm"},
+      {"text": "@!#?@! That was not the plan.", "weight": "charm"},
+      {"text": "@!#?@! Noted.", "weight": "charm"}
     ],
     "arrived": [
       "I am here.",

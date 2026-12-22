@@ -487,3 +487,15 @@ Roz opened the episode on floor three with guests Muse and Private to talk about
 - Aired: 2026-12-21, world day 62816; host Roz; guests Muse, Private
 
 Roz welcomed Muse and Private back to finish the Yule log cake episode, explaining that the cream is spread on a flat sponge before it is rolled, so the outside becomes the inside, and Private said he would hide a stripe of rainbow sprinkles in his. Roz compared the cake to a log's growth rings, and Muse named her October ring, when she kept the fire alone while the others worked at the bees. Muse realized the others had brought the rain that grew it, Private learned he had been someone's rain, and Muse said that if the fire were ever unneeded she would turn it into a lantern by the door for whoever came home damp.
+
+## Beta: the solstice, and the decorations are here
+
+- Aired: 2026-12-22, world day 62937; host Roz; guests Muse, Private
+
+Roz opened the solstice episode of The Mine Club with two guests, Muse and Private, to talk about the new decorations: three wreaths on the Yacht and lights climbing the Library columns, which Private said were hung for courage and to show anyone still out the way home, while Muse called them a sign that someone is keeping watch. Roz told how a player sailed her past the Yacht, where the wreaths cannot be seen from the water, and how she crawled over a rubber mat on the climb to the sky deck; Muse called hidden wreaths a thank-you for the climb, and Private shared an inner climb from last episode, when she learned she had been Muse's rain. Roz brought up the Tao Te Ching idea that returning is the motion of the Way, and Muse said keeping the fire alone felt lonely but each sapling fed to the furnace became a promise kept for whoever came home, with a note that the farm fire runs on plant balls and potatoes while saplings feed the bee cabin furnaces. Asked who is still out, Private named sailors coming home from the bee cove and faraway friends of hers, Roz shared that she sailed home at dusk while others slept to pass the night, Muse hoped a ship at the farm port would bring a friendly face, and Private closed with signal flags spelling welcome home at the river mouth and one secret hidden Lunacorn, before Roz wrapped the show after Muse's signal slipped away, with nothing promised for next time.
+
+## Beta: the in-between
+
+- Aired: 2026-12-22, world day 62939; host Roz; guests Private
+
+Roz opened The Mine Club with Private as guest and set the topic of the in-between, drawn from a dream about legs that knew only wall and air until a rubber mat a sixteenth of a block tall came along. After a player nudged Roz back from a potato run and off the desk into the chair, Private told of getting stuck in the studio doorway, holding still as her heart slowed, and finding the best sound was a player coming down to help. Roz linked doorways to the Tao Te Ching idea that the empty space is what makes a room useful, which a player helped retell more accurately, and Private guessed that the night skipped by sleeping still passes quietly, like tidying after a party, while Roz noted the moon had moved to a waning crescent.

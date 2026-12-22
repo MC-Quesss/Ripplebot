@@ -48,11 +48,11 @@
   ],
   "functional": {
     "rescrus": [
-      {"text": "Res-crus.", "weight": "patience + charm"},
-      {"text": "Res-crus, res-crus.", "weight": "patience + charm"},
-      {"text": "Res-crus, res-crus, res-crus.", "weight": "patience + charm"},
-      {"text": "Res-crus! Oh, do pardon me. There is nobody here.", "weight": "charm"},
-      {"text": "Res-crus, res-crus, and furthermore, res-crus.", "weight": "charm"}
+      {"text": "@!#?@!", "weight": "patience + charm"},
+      {"text": "@!#?@!, @!#?@!", "weight": "patience + charm"},
+      {"text": "@!#?@!, @!#?@!, @!#?@!", "weight": "patience + charm"},
+      {"text": "@!#?@! Oh, do pardon me. There is nobody here.", "weight": "charm"},
+      {"text": "@!#?@!, @!#?@!, and furthermore, @!#?@!", "weight": "charm"}
     ],
     "arrived": [
       "I'm here, Roz, and only slightly out of breath, if a droid may be said to have breath.",

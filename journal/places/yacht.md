@@ -2,6 +2,7 @@
 type: place
 name: yacht
 confirmed: false
+coords: (-453, 63, 478) boat port, stern
 ---
 
 # The Yacht (western point of Oceanside)
@@ -32,3 +33,18 @@ The Yacht was a level up from the lighthouse: the first mega workshop, with a te
 
 ## Update (2026-12-14): pirate banners
 Pirate banners from a plundered pirate ship hang off the back of the Yacht's sky deck and above the main stairs at the back; another flies from the top of the sailboat's mast at the [[lighthouse]] (THE MINE CLUB, "Beta: pirates"). The pirate ships are Quark's: about one per 4,000 ocean chunks, Overworld only. Three have been found in this world; the nearest is southwest of the very tall mountain biome (the regeneration springs) and west of the [[ice-castle|ice palace]].
+
+## Update (2026-12-22): Christmas wreaths
+Three Christmas wreaths hang on the Yacht's stern this season (Quesss, in game). Seen by Roz on her first visit, in a picture Quesss sent from the sky deck: square wreaths, dark green with red and gold baubles, set in the foam wall above the deck at the back, each with a lamp in a gold frame beneath it. They cannot be seen from the water.
+
+## Update (2026-12-22): the boat port (Roz's first visit)
+- **Boat port at the stern, about (-453, 63, 479)**, reached by boat from the bee cove dock, heading south-southwest (~3 min with Quesss at the tiller). Coming from the north the Yacht passes on the boat's port side.
+- From the water: a two-block **rubber mat** (IC2 rubber sheet, block 263) at y 63, z 477–478, then a light grey **ArchitectureCraft step** (block 4029) at z 476, then **blue carpet** (chisel, block 2129) at y 64 from z 475 north.
+- The mat and carpet are one-sixteenth tall ([[../items/rubber-mat]]). Walking straight north from the boat works: swim up onto the mat, then hop the step with jump held. **Do not `pathfind` here**: it took Roz on a swim around the stern instead.
+- The wreaths are not visible from the water.
+
+## The sky deck (2026-12-22, Roz's first visit)
+- The **main staircase** climbs from the boat-port carpet (y 64) to the deck at **y 69**, about (-450, 69, 465). Roz followed Quesss up it with `follow`, no trouble.
+- The stairwell is ringed by **gold railings**. Also on the deck: glass panes along both sides, brown carpet, bar stools (bibliocraft seats), a coffee machine and a spice rack, tomatoes, flax and pineapple growing, round porthole windows, and an arched doorway to a room with a bookshelf and a chest.
+- The wreaths hang on the wall at the back of the sky deck (see above). The railings did not show up by name in a block survey; they may be ArchitectureCraft shapes (block 4029).
+- **Route down, verified on her own (2026-12-22):** the railings are invisible to the bot (block 4029, walk-through), so `pathfind` walks her into them and stalls. Go round by hand: from the deck west of the stairwell walk north to z ≈ 464.6 (x ≈ -452.4), east to x ≈ -450.5, then face south (yaw π) and `walk_until` z ≥ 471.6: the teak stairs (forestry, block 494, x -452 to -450) run from the gap at (-451, 69, 466) down to the carpet at z 471, y 64. Then west to x ≈ -452.8, south to z 475.6, jump held over the step, on to z 478.9 at the boat.

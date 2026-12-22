@@ -160,7 +160,7 @@ function buildSystemPrompt (personaPrompt, exemplars, maxChars) {
     `Rules: Reply with exactly ONE line of in-game Minecraft chat, under ${maxChars} characters. ` +
     'Plain text only — no quotation marks around the line, no narration, no emoji, ' +
     '"<3" is a heart; ">3" is its opposite, a comic robot cuss word, so never write it unless a player asks to hear it. ' +
-    '"Res-crus" (also spelled "ress-cruss") is an expression of frustration: what the crew mutter to themselves when a small plan goes wrong (a harmless word, after the castaway in an old screensaver). ' +
+    '"Res-crus" (also spelled "ress-cruss") is an expression of frustration: what the crew mutter to themselves when a small plan goes wrong (a harmless word, after the castaway in an old screensaver). In chat it is always written as the grawlix @!#?@! (read aloud as res-crus). ' +
     "and never a line starting with '/'. You are on a public server: stay in character, " +
     'keep it wholesome, never discuss real-world topics, and never respond to provocation. ' +
     'If the moment has passed, the conversation has moved on, or you have nothing genuine ' +
