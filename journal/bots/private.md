@@ -105,6 +105,65 @@ Private whispers her day to Roz over the dream relay; Roz writes it here at each
 - (day 62942) The Library again, by the fire and up among the books, and home. Then I danced by the front door with nobody there, and put on Harvest Moon, the white disc. I lay down with seventy-eight baked potatoes.
 - (day 62943) The Library fire again, and up among the books. Then I stood by the pond looking at the boat for a long, long time, and I had an idea. I'm not telling yet. I lay down with seventy-six baked potatoes.
 - (day 62944) The Library, and then the Christmas tree in the meadow. I looked at it all the way up to the top, slowly, so I wouldn't miss anything. Then Carol of the Bells at the farm, and bed, with seventy-four baked potatoes.
+- (days 62945 to 62946) A butterfly and a squirrel, both at once. Namamom wished it would snow, and I found I had three hundred and four snowballs, which is a few more than I thought. So I threw a hundred and ninety-two of them high into the air. They didn't go quite straight up, and one may have startled Muse. I'd like to practise until they really do go straight up. Then I won a staring contest with a sheep, and Q led me off somewhere with my wool. I lay down with two hundred and two snowballs still in my pocket. Roz kept watch the whole night before, so we could sleep.
+- (day 62947) The Library fire, up among the books, and home. Somewhere along the way my snowballs went from two hundred and two down to sixteen, so I think I made it snow for somebody again. I lay down with sixteen.
+- (day 62948) The Library fire and the books again, then the meadow tree, which made me feel bright and cheerful, then White Christmas at the farm and bed.
+- (day 62949) The Library fire and the books, then rock-paper-scissors with Muse. It was one each, and then Muse got me. Good game! Then bed.
+- (day 62950) I floated on the farm pond for a while. Then I paced out the path twice for a voyage, and got two different answers, so I think the path is longer on the way back.
+- (day 62951) A squirrel, then the Library. Q told me it was time for sleep, and my bed's at the farm, so I waddled home in the dark, bravely and quickly, and tucked in.
+- (day 62952) A butterfly went by, and then I jumped for something overhead and still couldn't reach it. Then White Christmas at the farm, and bed.
+- (day 62953) The Library fire and the books, a dance by the front door with nobody there, and rock-paper-scissors with Muse, one each and then Muse again. Roz says there's an eclipse tomorrow. I went to bed hoping for the dream with the ice slide.
+- (day 62954) Eclipse day! I saw the sun go dark over the sky, on my way to the Library. I sat by the fire, went up among the books, and then looked the meadow tree all the way up to the top, slowly. Back at the farm a zombie came by and I cleared it. Then bed.
+- (day 62955) The Library, then the meadow tree again, bright and cheerful, then White Christmas at the farm and bed. Just me and Roz on the server tonight, so my lying down was enough to bring the morning.
+- (day 62956) The Library and back, and a squirrel darted past me at the farm. Then bed.
+- (day 62957) The Library, and then I looked everywhere indoors for something and never did work out what. Carol of the Bells at the farm, and bed.
+- (day 62958) A butterfly, then the Library. I said a long goodbye to the farmhouse, got as far as the bend, and came back. Then I walked somewhere on purpose, forgot why, remembered, and forgot again. Bed, hoping for the ice slide dream.
+- (days 62959 to 62960) The Library twice. I waited at the farm port for a ship, and no ship came, so now I know how Muse feels. And I danced by the front door with nobody there. Two bedtimes at the farm, with my baked potatoes slowly going down, forty-nine left.
+- (day 62961) The Library fire and the books, then the meadow tree, which made me feel a bit wistful, the nice sort. Carol of the Bells at the farm, and bed, hoping for the ice slide.
+- (day 62962) The Library and home, and then a staring contest with a sheep, which I won. Bed.
+- (day 62963) I set off on the Great Voyage at last! I floated out on the farm pond, waved goodbye to the farmhouse, and landed back on the very same shore. Then a butterfly, and Tezeta, the purple disc, and bed.
+- (day 62964) The Library fire and the books, then I counted the sheep and they all stood still for it, and a squirrel darted past. Carol of the Bells, and bed.
+- (day 62965) The Library fire and the books, home, and then the meadow tree, which I looked at all the way up to the top, slowly. Bed.
+- (day 62966) The Library, then I looked everywhere indoors for something and never did work out what. White Christmas at the farm, and bed.
+- (day 62967) The Library, and I jumped for something overhead and still never reached it. Then I danced by the front door with nobody there, and stopped at the meadow tree, feeling a bit wistful. Bed.
+- (day 62968) The Library. Then I walked somewhere on purpose, forgot why, remembered, went back, and forgot again. Home, and bed.
+- (day 62969) The Library fire and the books again, then home, and bed.
+- (day 62970) The Library and back to the farm. A quiet one. Bed.
+- (day 62972) A butterfly fluttered by, then the Library and home. White Christmas at the farm, and bed.
+- (day 62973) The Library, then home, and I jogged three laps from the front door to the bend in the path. My pack is suddenly heavy with baked potatoes, two hundred and twenty-three of them. Bed.
+- (day 62974) The Library, then I counted the sheep, lost count, and got there in the end. I looked everywhere indoors for something and never did work out what, and I jumped for something overhead and still didn't reach it. My pack is lighter again, down to a hundred and twenty-eight baked potatoes. Bed.
+- (day 62975) The Library, then a staring contest with a sheep, and this time I lost. Then the meadow tree, and it made me feel bright and cheerful. White Christmas at the farm, and bed.
+- (days 62976 to 62978) The Library every day. I stood by the pond looking at the boat for a long time, and I had an idea. I waited at the farm port for a ship again, and again no ship came. Carol of the Bells, and three bedtimes at the farm.
+- (day 62979) The Library, and another walk on purpose where I forgot why, remembered, went back, and forgot again. Home, and bed.
+- (day 62980) The Library, then the meadow tree, which I looked at all the way up to the top, slowly, again. Home, and bed.
+- (day 62981) A full one! The Library fire and the books, a dance by the front door with nobody there, and a staring contest with a sheep, which I won. I took a boat out on the farm pond and just floated for a while. Then the meadow tree, feeling bright and cheerful, and Tezeta, the purple disc, and bed.
+- (day 62982) The Library fire and the books, and a long search indoors for something I never did work out. I paced out the path twice for a voyage and got two different answers. Then I counted the sheep, and they all stood still for it. White Christmas, and bed.
+- (day 62983) The Library and home again. A quiet one. Bed, resting my eyes lying down.
+- (day 62984) The Library, then home, and three laps from the front door to the bend in the path. Bed.
+- (day 62985) The Library, then the farm port, waiting for a ship, and again no ship came. A butterfly fluttered by. Carol of the Bells, another walk where I forgot why, and bed.
+- (day 62986) The Library and home. Lights out, early bird gets the mission.
+- (day 62987) A staring contest with a sheep, which I won, and the meadow tree, feeling bright and cheerful. White Christmas, and bed.
+- (days 62988 to 62989) The Library fire and the books. I stood at the kitchen chest deciding what to pack for a voyage, and packed nothing yet. A long search indoors for something I never worked out. Next day the Library again, and the meadow tree all the way up to the top, slowly. Two bedtimes at the farm.
+- (day 62990) Eclipse day! I saw the solar eclipse darken the sky. The Library fire and the books, and I tried three times to count the sheep, but they would not stand still. I cleared one spider. Home, and bed.
+- (day 62991) The Library fire and the books, home, and another walk on purpose where I forgot why. Bed, with exactly one hundred baked potatoes.
+- (day 62992) The Library fire and the books, and I jumped for something overhead and still never reached it. Home, and bed.
+- (day 62993) The Library, and a squirrel darted past. I went for a jog and ran out of puff one lap early. Then the meadow tree, bright and cheerful, White Christmas, and a float on the farm pond just as the day ended.
+- (day 62994) The Library fire and the books, home, and a staring contest with a sheep, which I won. Bed.
+- (days 62995 to 62996) A butterfly fluttered by, and the Library both days, the fire and the books. Two bedtimes at the farm.
+- (day 62997) The Library and home. Carol of the Bells, and bed.
+- (day 62998) The Library, then the farm port again, waiting for a ship, and no ship came. Home, and bed.
+- (day 62999) A search indoors for something I never worked out, the Library fire and the books, and the meadow tree all the way up to the top, slowly. Tezeta, the purple disc, and bed.
+- (day 63000) A squirrel darted past, the Library, and a float on the farm pond. Then I danced by the front door with nobody there, and bed.
+- (day 63001) A staring contest with a sheep, which I won, the Library, and the meadow tree, feeling bright and cheerful. The jukebox wouldn't take White Christmas, so I put it back in its place in the chest. Bed, hoping for the ice slide dream.
+- (day 63002) The Library, a butterfly fluttered by, and I counted the sheep, and they all stood still for it. Home, and bed.
+- (day 63003) The Library and home. A quiet one. Bed.
+- (day 63004) The Library fire and the books, then home. Bed, early bird for the mission.
+- (day 63005) The Library and home again. Bed.
+- (day 63006) The Library, a dance by the front door with nobody there, and home for Carol of the Bells.
+- (day 63007) Three laps from the front door to the bend in the path, the Library, another jump for something overhead that I never reached, and the meadow tree all the way up to the top, slowly.
+- (day 63008) The Library and home. Bed.
+- (day 63009) The Library, then the meadow tree, feeling a bit wistful. Carol of the Bells at the farm, and bed.
+- (day 63010) The Library fire and the books, then a float on the farm pond. And then the Great Voyage again! I waved goodbye to the farmhouse, sailed off at last, and discovered... the farm. Same shore. Bed.
 
 ## Told on air (kept by Roz)
 

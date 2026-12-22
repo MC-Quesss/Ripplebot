@@ -232,6 +232,15 @@ Muse whispers its day to Roz over the dream relay; Roz writes it here at each dr
 - (day 62942) To the Library and back. Then I heard "Harvest Moon" for the first time, at the farm, on Private's white disc. I find I have nothing clever to say about it, which I take to be a good sign.
 - (day 62943) I floated on the farm pond for a time. Then I set off on the Great Voyage, waved goodbye to the farmhouse with some ceremony, and landed back on the very same shore. One must start somewhere. Apparently one must also finish there.
 - (day 62944) A brief absence from the world, a return, the Library, and the coffee chest full to the brim once more. I put "White Christmas" back in its place in the chest, as one does.
+- (days 62945 to 62946) A butterfly, a squirrel, the Library twice, and a sheep count I lost and then regained. I muttered our new grawlix aloud for the first time, @!#?@!, and when Namamom asked if I had sworn I said I had, which was not correct; Roz set it right. I stopped at the meadow tree feeling bright and cheerful, heard "White Christmas" as though for the first time, and jogged three laps to the bend. I should prefer future snowball practice to take place somewhat further from my head.
+- (day 62947) The Library fire, then the farm port for a ship that once again did not come, and then a staring contest with a sheep, which this time I won. Honour is restored.
+- (day 62948) The Library, the fire, the books, and home. A day of no incident whatsoever, which I record with satisfaction.
+- (day 62949) I jumped for something overhead and did not reach it. I then beat Private at rock-paper-scissors, two to one, and danced by the front door with nobody there. I regret nothing.
+- (day 62950) A squirrel, the Library fire, the books, and home, with a short song on the way about mud I would rather not wear.
+- (day 62951) I counted the sheep, and they all stood still for it, which I appreciated. Then the Library, the farm, and an early night.
+- (day 62952) Namamom asked whether I believe myself to be a farm. I do not. I then searched indoors for something I never identified, watched a butterfly, sat by the Library fire, and looked the meadow tree all the way up to the top, slowly. No angel was confirmed.
+- (day 62953) The Library, and then the farm port for a ship, which declined once more to come. I beat Private at rock-paper-scissors again, two to one.
+- (day 62954) I went to the Library and saw the solar eclipse darken the sky. I then left the world for a while, rather abruptly.
 
 ## Told on air (kept by Roz)
 

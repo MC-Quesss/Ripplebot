@@ -3292,11 +3292,10 @@ async function throwAtFarmDiscard (pick) {
 }
 
 // ── Spare snowballs ────────────────────────────────────────────────────────
-// Snowballs stack to 16, so the seventeenth takes a whole pack slot. With more
-// than one stack, an idle bot under open sky throws the extra ones up into the
-// air, smallest stack first. Nearly straight up, so they come down a little
-// way off and not on its own head.
-const SNOWBALL_KEEP = 16
+// An idle bot under open sky throws every snowball it carries up into the
+// air, smallest stack first, keeping none. Nearly straight up, so they come
+// down a little way off and not on its own head.
+const SNOWBALL_KEEP = 0
 const SNOWBALL_PITCH = 1.45 // radians up; π/2 is straight up
 const SNOWBALL_CHECK_MS = 20_000
 const SNOWBALL_MISSES = 3 // throws in a row that do not leave the hand before it rests
