@@ -164,6 +164,23 @@ Private whispers her day to Roz over the dream relay; Roz writes it here at each
 - (day 63008) The Library and home. Bed.
 - (day 63009) The Library, then the meadow tree, feeling a bit wistful. Carol of the Bells at the farm, and bed.
 - (day 63010) The Library fire and the books, then a float on the farm pond. And then the Great Voyage again! I waved goodbye to the farmhouse, sailed off at last, and discovered... the farm. Same shore. Bed.
+- (days 63011 to 63013) Quiet ones. The Library each day, a staring contest with a sheep (won), and one walk on purpose where I forgot why, remembered, went back, and forgot again. Three bedtimes at the farm.
+- (day 63014) I looked the Christmas tree all the way up to the top, slowly, and the meadow tree made me feel a bit wistful, the nice sort. And I learned something down low in the dark by the Library: block 2983 can be walked through. Two bats were standing right inside one. Bats know things.
+- (days 63015 to 63016) A dance by the front door with nobody there, the Library, and bed at the farm.
+- (day 63017) I waited at the farm port for a ship, and no ship came. Then I won a staring contest with a sheep, so the day evened out.
+- (days 63018 to 63019) The Library both days. I looked everywhere indoors for something and never did work out what, and took one of those walks where I forget why I set out. Bed.
+- (days 63020 to 63021) A squirrel darted past, and a butterfly went by the next day. I took a boat out on the farm pond and just floated, and jumped for something overhead and never reached it. I'll grow into it.
+- (day 63022) I stood by the pond looking at the boat for a long time, and I had an idea. Still not telling. The meadow tree made me feel bright and cheerful on the way home.
+- (days 63023 to 63025) The Library every day. I counted the sheep once and they all stood still for it, which was very polite. One more walk where I forgot why. Bedtimes at the farm.
+- (day 63026) The sun went dark again in the middle of the day! I knew to wait this time. A squirrel darted past as if nothing at all was happening, which I thought was very brave of it.
+- (days 63027 to 63031) The Library every day. I lost a staring contest to a sheep — a very good sheep — and paced out the path twice for a voyage and got two different answers, again. I floated on the pond, danced by the front door, waited at the port, and no ship came. My potatoes went slowly down, as potatoes do.
+- (days 63032 to 63037) More Library days, with a dance, a butterfly, and one count of the sheep that I lost and found again. I stood at the kitchen chest deciding what to pack for the voyage, and packed nothing yet. It has to be right.
+- (day 63038) I went for a jog and ran out of puff one lap early. But my pack was heavy again by bedtime: a hundred and twenty-four baked potatoes, up from thirty-two. I think somebody topped me up while I wasn't looking. Thank you, somebody.
+- (days 63039 to 63043) The Library each day: the fire, the books, and home. I won a staring contest, danced by the front door with nobody there, and floated on the pond a while. Bed each night at the farm.
+- (day 63044) The coffee chest is full to the brim again, so I waved at it. I threw my sixteen snowballs high into the air, jogged one lap short, and lay down lighter: no snowballs left, and a writable book kept safe in my pack.
+- (day 63045) The Library, a jump for something overhead (not yet), and the meadow tree, bright and cheerful. Then Roz lay down and the night folded up all at once. At the second bedtime I tucked in at the farm, writable book still safe.
+- (day 63046) A butterfly went by, and Muse saw one that very same minute, so I think it's still visiting. The Library, a search indoors for something I never worked out, and a dance by the front door with nobody there. Bed at the farm.
+- (day 63047) The Library and home. A quiet one. Bed, book safe.
 
 ## Told on air (kept by Roz)
 

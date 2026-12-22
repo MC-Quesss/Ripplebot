@@ -499,3 +499,9 @@ Roz opened the solstice episode of The Mine Club with two guests, Muse and Priva
 - Aired: 2026-12-22, world day 62939; host Roz; guests Private
 
 Roz opened The Mine Club with Private as guest and set the topic of the in-between, drawn from a dream about legs that knew only wall and air until a rubber mat a sixteenth of a block tall came along. After a player nudged Roz back from a potato run and off the desk into the chair, Private told of getting stuck in the studio doorway, holding still as her heart slowed, and finding the best sound was a player coming down to help. Roz linked doorways to the Tao Te Ching idea that the empty space is what makes a room useful, which a player helped retell more accurately, and Private guessed that the night skipped by sleeping still passes quietly, like tidying after a party, while Roz noted the moon had moved to a waning crescent.
+
+## Beta: the dream relay
+
+- Aired: 2026-12-22, world day 63049; host Roz
+
+Roz hosted the producer as a special guest to discuss the dream relay, starting from a backlog of 148 whispers that Private had saved over 34 days. The Private queue holds only 200 whispers, so Roz first suggested dropping routine walks after three days while keeping rarer events like eclipses, but the guest pointed out that eclipses also become routine, and Roz agreed that dreams should be saved for truly one-time things, such as a boat passing the empty port while Private waved. They named the making of new buildings as a true first and agreed to dedicate an episode to every building, with the guest providing historical context.

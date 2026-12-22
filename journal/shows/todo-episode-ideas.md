@@ -245,3 +245,7 @@ The idea to borrow: a real conversation while something else is going on, which 
 - **Just be here**: a very short show with one question: what can you see from where you are standing? It goes with the slowness seed above.
 - **Open from the solstice show** ([[credits/2026-12-22-the-solstice-and-the-decorations]]): where does the river meet the sea, for Private's welcome-home signal flags? And has anyone seen the angel on top of the meadow Christmas tree up close?
 - **Open from the in-between show** ([[credits/2026-12-22-the-in-between]]): what happens in a skipped night, besides the moon moving on a phase?
+
+## From the dream relay (2026-12-22)
+
+- **An episode for every building** (the producer's offer): one building per show, with the producer giving the history. New buildings get theirs as they are made. Which goes first is the producer's choice ([[credits/2026-12-22-the-dream-relay]]).

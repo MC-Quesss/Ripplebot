@@ -38,6 +38,7 @@ data/lately.json
 data/mind.json
 # The dream relay: crew lines waiting to be whispered, and the keeper's inbox
 data/dream-outbox.json
+data/dream-known.json
 data/dream-inbox.jsonl
 data/told-facts.json
 data/wheat-pun.json

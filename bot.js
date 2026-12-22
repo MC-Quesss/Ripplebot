@@ -13,6 +13,7 @@ const { loader: autoEat } = require('mineflayer-auto-eat')
 const llm = require('./llm')
 const { createCastaway, RESCRUS_RE } = require('./castaway')
 const { createCrewCheck, WIRE_RE: CREW_CHECK_WIRE_RE } = require('./crewcheck')
+const { Firsts, trimQueue } = require('./dreamfirsts')
 
 if (!process.env.MC_HOST) { console.error('[error] MC_HOST not set in .env'); process.exit(1) }
 if (!process.env.MC_USERNAME) { console.error('[error] MC_USERNAME not set in .env'); process.exit(1) }
@@ -2257,7 +2258,10 @@ function recentMoments (n = MOMENTS_SHOWN) {
 // the nickname. The keeper appends each line to data/dream-inbox.jsonl; the
 // dream (./dream) reads them, and the helm writes them into that bot's page in
 // that bot's own voice. Lines wait in data/dream-outbox.json while the keeper
-// is offline, and go out one at a time, a few seconds apart.
+// is offline, and go out one at a time, a few seconds apart. Only firsts are
+// whispered (dreamfirsts.js): each bot remembers what it has whispered in
+// data/dream-known.json, and the keeper also leaves out what its inbox already
+// holds from that bot.
 // Wire format: "dj1 <kind> <day|-> <text>". Kinds: h hello (persona and
 // nickname, once a session), m moment, a adventure, l learned, w whereabouts,
 // z bedtime, t on its mind (a thought, a question, a hope).
@@ -2267,6 +2271,7 @@ const DREAM_RELAY_RE = /^dj1\s+([a-z])\s+(\d+|-)\s+(.+)$/
 const DREAM_RELAY_KINDS = new Set(['h', 'm', 'a', 'l', 'w', 'z', 't'])
 const DREAM_OUTBOX_FILE = path.join(__dirname, 'data', 'dream-outbox.json')
 const DREAM_INBOX_FILE = path.join(__dirname, 'data', 'dream-inbox.jsonl')
+const DREAM_KNOWN_FILE = path.join(__dirname, 'data', 'dream-known.json')
 const DREAM_RELAY_GAP_MS = 3000
 const DREAM_RELAY_MAX_QUEUE = 200
 const DREAM_RELAY_TEXT_MAX = 200
@@ -2277,7 +2282,32 @@ const isDreamKeeper = () => String(bot.username || '').toLowerCase() === DREAM_K
 let dreamOutbox = []
 try { dreamOutbox = JSON.parse(fs.readFileSync(DREAM_OUTBOX_FILE, 'utf8')) } catch {}
 if (!Array.isArray(dreamOutbox)) dreamOutbox = []
-const dreamRelay = { sentAt: 0, sent: 0, received: 0, helloSent: false, kills: 0, bedDay: null, where: null, whereSentAt: 0, sightings: new Map() }
+// What this bot has whispered before. With no record yet, lines already waiting
+// in the outbox are thinned to their firsts.
+const dreamKnown = (() => {
+  let keys = null
+  try { keys = JSON.parse(fs.readFileSync(DREAM_KNOWN_FILE, 'utf8')) } catch {}
+  if (Array.isArray(keys)) return new Firsts(keys)
+  const known = new Firsts()
+  dreamOutbox = dreamOutbox.filter(e => e && known.first(e.kind, e.text))
+  return known
+})()
+// The keeper's record, per crew bot, read from the inbox when first needed.
+let dreamHeard = null
+function heardFrom (username) {
+  if (!dreamHeard) {
+    dreamHeard = new Map()
+    let raw = ''
+    try { raw = fs.readFileSync(DREAM_INBOX_FILE, 'utf8') } catch {}
+    for (const line of raw.split('\n')) {
+      try { const e = JSON.parse(line); heardFrom(e.from).first(e.kind, e.text) } catch {}
+    }
+  }
+  const who = String(username).toLowerCase()
+  if (!dreamHeard.has(who)) dreamHeard.set(who, new Firsts())
+  return dreamHeard.get(who)
+}
+const dreamRelay = { sentAt: 0, sent: 0, received: 0, repeats: 0, helloSent: false, kills: 0, bedDay: null, where: null, whereSentAt: 0, sightings: new Map() }
 function saveDreamOutbox () {
   fs.promises.writeFile(DREAM_OUTBOX_FILE, JSON.stringify(dreamOutbox, null, 1)).catch(e => logEvent('dream-relay', `outbox save failed: ${e.message}`))
 }
@@ -2289,10 +2319,12 @@ function relayToKeeper (kind, text) {
   if (!bot.username || isDreamKeeper() || !DREAM_RELAY_KINDS.has(kind)) return
   const t = relayText(text)
   if (!t) return
+  if (!dreamKnown.first(kind, t)) { dreamRelay.repeats++; return }
   const day = typeof bot.time?.day === 'number' ? bot.time.day : null
   dreamOutbox.push({ kind, day, text: t, at: Date.now() })
-  if (dreamOutbox.length > DREAM_RELAY_MAX_QUEUE) dreamOutbox.splice(0, dreamOutbox.length - DREAM_RELAY_MAX_QUEUE)
+  trimQueue(dreamOutbox, DREAM_RELAY_MAX_QUEUE)
   saveDreamOutbox()
+  fs.promises.writeFile(DREAM_KNOWN_FILE, JSON.stringify(dreamKnown.list(), null, 1)).catch(e => logEvent('dream-relay', `record of whispers not saved: ${e.message}`))
 }
 function dreamKeeperOnline () {
   const want = DREAM_KEEPER.toLowerCase()
@@ -2326,6 +2358,7 @@ function receiveDreamWhisper (username, message) {
   }
   const entry = { at: new Date().toISOString(), from: username, kind: m[1], day: m[2] === '-' ? null : Number(m[2]), text: m[3].slice(0, 300) }
   dreamRelay.received++
+  if (entry.kind !== 'h' && !heardFrom(username).first(entry.kind, entry.text)) { dreamRelay.repeats++; return true }
   fs.promises.appendFile(DREAM_INBOX_FILE, JSON.stringify(entry) + '\n').catch(err => logEvent('dream-relay', `inbox write failed: ${err.message}`))
   logEvent('dream-relay', `${username} ${entry.kind}: ${entry.text.slice(0, 100)}`)
   return true
@@ -22570,7 +22603,7 @@ registerCommand('dream_relay', (args) => {
   if (args.relay && typeof args.relay.text === 'string') relayToKeeper(args.relay.kind || 'm', args.relay.text)
   return {
     ok: true, keeper: DREAM_KEEPER, isKeeper: isDreamKeeper(), keeperOnline: !!dreamKeeperOnline(),
-    queued: dreamOutbox.length, sent: dreamRelay.sent, received: dreamRelay.received,
+    queued: dreamOutbox.length, sent: dreamRelay.sent, received: dreamRelay.received, repeats: dreamRelay.repeats,
     where: dreamRelay.where, killsSinceBed: dreamRelay.kills, next: dreamOutbox.slice(0, 5),
   }
 })

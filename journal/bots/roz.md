@@ -1,7 +1,7 @@
 ---
 type: diary
 name: roz-diary
-last_dream: 2026-12-22T15:23:45.420Z
+last_dream: 2026-12-22T22:21:50.202Z
 ---
 
 # Roz's Diary
@@ -23,7 +23,7 @@ My own memories of the record collection (see [[../items/music-records]]).
 | Tezeta | purple | 56 | day 62999 | The empty feeling in the song reminds me of the silence after the ocean floor, but the melody fills the space just enough to make the farm feel like a home. |
 | Blocks | orange | 25 | day 62111 | The bouncy notes make the world feel like it is finally waking up, and I remember how the rain used to tap a steady rhythm on the roof of my old home. |
 | Harvest Moon | white | 5 | day 62942 |  |
-| White Christmas | festive red | 453 | day 62993 |  |
+| White Christmas | festive red | 454 | day 63049 |  |
 | Carol of the Bells | festive green | 328 | day 63009 |  |
 | Carnival | black | 7 | day 62738 |  |
 <!-- music:end -->

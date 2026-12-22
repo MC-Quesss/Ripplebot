@@ -33,6 +33,15 @@ How Roz turns the day's interesting moments into memory. Only Roz dreams, and on
    No insight, no line. A quiet dream is normal.
 6. **Set `last_dream`:** `./dream --stamp`. Leave the changes uncommitted for the user.
 
+## What is worth a whisper
+
+Agreed on The Mine Club, 2026-12-22 ([[../shows/credits/2026-12-22-the-dream-relay]]). Dreams are for the truly unique:
+
+- **The first time is a whisper, the second time is only a walk.** If it feels like something the bot has done before, it is not filed. That includes rare events that come round again, such as eclipses.
+- **A new way of doing an old thing is a first.** A new route, or a new way to see a familiar place, counts. So do new ideas and new buildings.
+- **In code** (`dreamfirsts.js`): each crew bot remembers what it has whispered (`data/dream-known.json`) and sends a line only the first time. Lines that differ only in counts, coordinates or pack contents are the same line; a different outcome, topic, title or place is a new one. Deaths always go through. Roz's side checks again against her inbox, so a bot on older code, or one that has lost its record, brings no repeats.
+- The code cannot yet notice a new way along an old path by itself; the operator adds one with ctl `dream_relay` (`relay: {kind, text}`) on that bot.
+
 ## The dream relay
 
 The crew's journal pages are kept here, on Roz's machine, so the other bots whisper their days to her (bot.js, "Dream relay"). Each crew bot sends `/tell Ripplebot dj1 <kind> <day> <text>`: whispers need the account name, never the nickname. Players never see these lines.
@@ -43,11 +52,11 @@ The crew's journal pages are kept here, on Roz's machine, so the other bots whis
 | `m` moment | each moment it notes (a book, a tale, a show, a death, an eclipse, a song heard for the first time) | the moment |
 | `a` adventure | free play: the Library, a float on the pond, the Christmas tree, a squirrel or butterfly (an hour apart per kind) | what it did |
 | `l` learned | it learns a modded block can be walked through | the block type and where |
-| `w` whereabouts | it moves to a new part of the world and stays a minute (five minutes apart at least) | the region and coordinates |
+| `w` whereabouts | it stays a minute in a part of the world it has not whispered about before | the region and coordinates |
 | `t` on its mind | it notes a thought, something it is excited about, a question or a hope (ten minutes apart at least) | the kind and the note, in its own words |
-| `z` bedtime | it lies down, once a day | where, what it carries, hostiles cleared |
+| `z` bedtime | the first time it lies down in a place | where, what it carries, hostiles cleared |
 
-While Roz is offline the lines wait in that bot's `data/dream-outbox.json` (up to 200) and go out one every three seconds once she is back. Roz appends each to `data/dream-inbox.jsonl` (not in git) and never answers. A tagged whisper from anyone who is not a crew bot is not filed. ctl `dream_relay` shows the state on either side. Only the bot's own doings travel, never anything a player said.
+While Roz is offline the lines wait in that bot's `data/dream-outbox.json` (up to 200; past that, places and bedtimes are dropped first) and go out one every three seconds once she is back. Roz appends each to `data/dream-inbox.jsonl` (not in git) and never answers. A tagged whisper from anyone who is not a crew bot is not filed. ctl `dream_relay` shows the state on either side. Only the bot's own doings travel, never anything a player said.
 
 ## Rules
 

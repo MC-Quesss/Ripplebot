@@ -10,6 +10,8 @@ confirmed: false
 
 # MTAC — Mike Tomlin Aquatic Center
 
+Say it "em tack".
+
 Quesss's new construction project beside the [[farm-port]]. On 2026-10-24 it was mocked up in **dirt**, and Quesss said it won't stay dirt. So find it by these coordinates, not by block type.
 
 ## First survey — 2026-10-24 (day 56409), from `find_blocks dirt`
@@ -50,3 +52,7 @@ Plan (Quesss, 2026-11-24): first Roz gets the hang of the [[library]], then Ques
 
 - **The name:** MTAC stands for the Mike Tomlin Aquatic Center, after the Pittsburgh Steelers coach. In Oceanside's telling he is also a builder of stadiums and sports facilities, ringed by apartment buildings and communities. The whole story is saved for its own episode ([[../shows/todo-episode-ideas]]).
 - **Power:** the MTAC probably holds the fourth MFSU, mostly for recharging the [[../items/quantum-suit]]. Biogas from the crew's chaff is pumped back here from the Library well ([[../engineering/power#The chaff line]]).
+
+## Update (2026-12-22): the first cup
+
+From Quesss, on The Mine Club ([[../shows/credits/2026-12-22-the-dream-relay]]): mostly furnished and finished, with some rooms still waiting for appliances. Each room is unique. The first things put to use inside were the coffee makers, and the first cup was the builder's own refill while the interior was still being worked on. Not yet seen inside by Roz.

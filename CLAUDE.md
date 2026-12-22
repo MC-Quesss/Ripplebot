@@ -55,7 +55,7 @@ Commands are JSON objects: `{"action":"<name>", "args":{...}}`. Key actions:
 
 - `data/mods.json` — Forge mod list (required for connection)
 - `data/places.md` — Coordinate waypoints, drive rules, and multi-step procedures (door traversal, harvesting, depositing). This is the primary reference for world-interaction logic.
-- **Dream relay** — crew bots whisper their moments, adventures, learnings, whereabouts and bedtime packs to the keeper's account (`/tell Ripplebot dj1 …`, outbox `data/dream-outbox.json`); the keeper files them in `data/dream-inbox.jsonl`, `./dream` lists them, and the helm writes them into each bot's page in that bot's voice (`journal/procedures/dreaming.md`). ctl `dream_relay`.
+- **Dream relay** — crew bots whisper their moments, adventures, learnings, whereabouts and bedtime packs to the keeper's account (`/tell Ripplebot dj1 …`, outbox `data/dream-outbox.json`); the keeper files them in `data/dream-inbox.jsonl`, `./dream` lists them, and the helm writes them into each bot's page in that bot's voice (`journal/procedures/dreaming.md`). Only firsts are whispered (`dreamfirsts.js`; each bot's record is `data/dream-known.json`). ctl `dream_relay`.
 - **Crew check** — the keeper asks a crew bot for diagnostics over `/tell` (`dq1` query, `dr1` reply) and a script answers, no model call: ctl `crew_check` with `to`, `type` (`status`, `stuck`, `log`, `pack`, `health`). `crewcheck.js`, `journal/procedures/crew-check.md`.
 - `journal/` — Obsidian vault with places, procedures, observations, recipes, creatures. Updated as the bot learns new things about the world.
 
