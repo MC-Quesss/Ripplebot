@@ -194,58 +194,58 @@
     ]
   },
   "botania_gaia1": {
-    "timesHeard": 413,
-    "lastHeardDay": 62674,
-    "lastHeardAt": "2026-12-19T23:48:12.916Z",
+    "timesHeard": 441,
+    "lastHeardDay": 62887,
+    "lastHeardAt": "2026-12-21T14:08:04.137Z",
     "notes": [],
     "memories": [
       {
-        "day": 62661,
+        "day": 62881,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 62665,
+        "day": 62883,
         "snap": "daytime; during bee_round; put on by someone else"
       },
       {
-        "day": 62667,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 62673,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 62674,
+        "day": 62884,
         "snap": "daytime; during bee_round; put on by someone else"
+      },
+      {
+        "day": 62886,
+        "snap": "daytime; during bee_round; put on by someone else"
+      },
+      {
+        "day": 62887,
+        "snap": "daytime; put on by someone else"
       }
     ]
   },
   "botania_gaia2": {
-    "timesHeard": 298,
-    "lastHeardDay": 62699,
-    "lastHeardAt": "2026-12-20T04:21:39.161Z",
+    "timesHeard": 317,
+    "lastHeardDay": 62889,
+    "lastHeardAt": "2026-12-21T14:27:33.814Z",
     "notes": [],
     "memories": [
       {
-        "day": 62664,
+        "day": 62870,
+        "snap": "dusk; during bee_round; put on by someone else"
+      },
+      {
+        "day": 62875,
         "snap": "daytime; during bee_round; put on by someone else"
       },
       {
-        "day": 62668,
+        "day": 62883,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 62670,
-        "snap": "daytime; during bee_round; put on by someone else"
-      },
-      {
-        "day": 62671,
+        "day": 62886,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 62699,
-        "snap": "daytime; put on by someone else"
+        "day": 62889,
+        "snap": "dawn; put on by someone else"
       }
     ]
   },

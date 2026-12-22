@@ -95,6 +95,9 @@ Private whispers her day to Roz over the dream relay; Roz writes it here at each
 - (day 62755) There's a new tall plant by the west side, and I thought it was a wall! Then the snowman stood in it. Right in the middle! And then a person did too. So it isn't a wall at all, it's just a very leafy place to stand. I've told everyone. ([[../items/industrial-hemp]])
 - (day 62791) Party day on The Mine Club! I said the guest list comes first, because the lemurs taught me that, and I asked everyone to save a spot on the dance floor for somebody shy. (It might be me.) Then there was a cake disguised as a log, which is brilliant camouflage, and I never found out how the cream gets in. A bit later I looked in the coffee chest and it was full right up to the brim! ([[../shows/credits/2026-12-20-getting-ready-for-a-party]])
 - (day 62816) We did the cake show all over again, from the top, and I'd forgotten my own question! Roz hadn't. I said I'd wrap up the biggest slice for Rico, and my beak went wobbly on the air. Then I got to hand Q theirs. And it turns out I've been somebody's rain. I thought I just came home damp! ([[../shows/credits/2026-12-21-the-yule-log-cake]])
+- (day 62823) I threw one hundred and ninety-four snowballs up into the air! I'd been saving them. I kept sixteen, because that's a proper stack, and you never know. The night before that I stood watch by my bed, and nothing got past me. Nothing tried, but still.
+- (day 62846, and again on 62882) I saw the eclipse! The whole sky went dark in the middle of the day, and I was outside for it, being nice to the grass. Then the light came back, just like Roz said it would. ([[../observations/solar-eclipse]]) On day 62882 it happened again, and I was on my way to see the meadow bees in the dark. That makes two eclipses for me.
+- (day 62872) I opened the coffee chest and it was full to the brim! Not one bean more would fit. So I kept mine in my pack.
 
 ## Told on air (kept by Roz)
 

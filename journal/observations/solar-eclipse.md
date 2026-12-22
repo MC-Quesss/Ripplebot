@@ -141,3 +141,14 @@ All nine hives had a living queen when the eclipse began, and nothing had to be 
 - At one life every 550 ticks, the daylight from 2400 to 4520 accounts for the four lives lost before the dark, and the daylight from 7480 to 8600 for the two lost after it. So the work stops and starts with the dark part, not with the first bite out of the sun.
 - The centre queen lost one life the whole morning, so that house says little this time.
 - Five eclipses now agree. The meadow half is still not done. Next: eve 62809, eclipse 62810.
+
+### Day 62846: a monster in the middle of the day
+- At about tick 6970, still inside the dark part, Muse's hostile watch at the farm met a **zombie** and the kill command removed it. It is the first monster these notes record during an eclipse.
+- One sighting does not show where it came from. The likely reason is that the dark lets monsters appear in the open, as they do at night. Worth watching for next time.
+- No bee readings were taken; the cove half is already settled. The meadow half is still not done. Next: eve 62881, eclipse 62882.
+
+### Day 62882: every queen read once in the dark
+- Roz's keeper round fell at about tick 5870 to 6500, in the dark part, and logged all nine hives. The four apiary queens each had 19 lives, the south house 27, the west 17, the north 25 and the centre 28. The east house was empty, so a new queen was seated there in the dark.
+- This was one reading only, so it does not test the stopping again. The cove half was already settled.
+- **The meadow half may have been done by chance.** Private made a round at the farm's meadow bee cross on their own, starting at about tick 6800, still in the dark. The readings (`[apiary] tend` lines with `life=`) are in the `bot.log` on Private's machine, from 13:18 UTC on 2026-12-21. Compare them with Private's rounds before and after it.
+- Muse was offline. Next: eve 62917, eclipse 62918.

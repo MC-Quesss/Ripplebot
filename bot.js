@@ -12,6 +12,7 @@ const Vec3 = require('vec3').Vec3
 const { loader: autoEat } = require('mineflayer-auto-eat')
 const llm = require('./llm')
 const { createCastaway, RESCRUS_RE } = require('./castaway')
+const { createCrewCheck, WIRE_RE: CREW_CHECK_WIRE_RE } = require('./crewcheck')
 
 if (!process.env.MC_HOST) { console.error('[error] MC_HOST not set in .env'); process.exit(1) }
 if (!process.env.MC_USERNAME) { console.error('[error] MC_USERNAME not set in .env'); process.exit(1) }
@@ -2392,6 +2393,96 @@ function relayBedtime () {
   relayToKeeper('z', `lay down at ${placeRegion() || 'a bed'}. Carrying ${carriedSummary()}.${kills ? ` Cleared ${kills} hostile${kills === 1 ? '' : 's'} since the last bedtime.` : ''}`)
 }
 setInterval(() => { try { flushDreamRelay() } catch (e) { logEvent('dream-relay', `send failed: ${e.message}`) } }, 1000)
+
+// ── Crew check: the keeper asks a bot how it is, and a script answers ──────
+// The queries, the reports and the wire format are in crewcheck.js; ctl
+// `crew_check` on the keeper's machine sends one. A query only reads.
+// CODE_ID names the code this process loaded: two bots with the same id run
+// the same code, committed or not.
+const CODE_ID = (() => {
+  try {
+    const h = require('crypto').createHash('sha1')
+    for (const f of fs.readdirSync(__dirname).filter(f => f.endsWith('.js')).sort()) h.update(f).update(fs.readFileSync(path.join(__dirname, f)))
+    return h.digest('hex').slice(0, 7)
+  } catch { return 'unknown' }
+})()
+async function readLogTail (bytes) {
+  const fh = await fs.promises.open(logPath, 'r')
+  try {
+    const { size } = await fh.stat()
+    const n = Math.min(size, bytes)
+    const { buffer, bytesRead } = await fh.read(Buffer.alloc(n), 0, n, size - n)
+    return buffer.toString('utf8', 0, bytesRead)
+  } finally { await fh.close() }
+}
+function crewCheckMotion () {
+  const e = bot.entity
+  const p = e?.position
+  const blockWord = dy => {
+    const b = p && bot.blockAt(p.offset(0, dy, 0))
+    return b ? (b.name || `modded block ${b.type}`).replace(/_/g, ' ') : 'nothing loaded'
+  }
+  const doorWord = (name, at) => {
+    const b = bot.blockAt(new Vec3(at.x, at.y, at.z))
+    return `${name} ${b && b.name !== 'air' ? ((b.metadata & 0x04) !== 0 ? 'open' : 'closed') : 'not in sight'}`
+  }
+  const g = bot.pathfinder?.goal
+  const drift = p && rawState.spawned && Math.hypot(rawState.x - p.x, rawState.y - p.y, rawState.z - p.z) > 1
+  return {
+    facing: e ? ['north', 'west', 'south', 'east'][((Math.round(e.yaw / (Math.PI / 2)) % 4) + 4) % 4] : 'unknown',
+    drift: drift ? { x: rawState.x, y: rawState.y, z: rawState.z } : null,
+    goal: g ? (Number.isFinite(g.x) ? `(${[g.x, g.y, g.z].filter(Number.isFinite).map(Math.round).join(', ')})` : 'a moving goal') : null,
+    moving: !!bot.pathfinder?.isMoving(),
+    keys: Object.entries(bot.controlState || {}).filter(([, on]) => on).map(([k]) => k).join('+'),
+    blocked: !!e?.isCollidedHorizontally,
+    water: !!e?.isInWater,
+    below: blockWord(-0.5),
+    feet: blockWord(0.1),
+    head: blockWord(1.6),
+    doors: `${doorWord('house door', HOUSE_DOOR)}, ${doorWord('pen door', PEN_GATE)}`,
+  }
+}
+function crewCheckDuties () {
+  const out = []
+  if (sustainState.active) out.push(`fire duty${sustainState.paused ? ' paused' : ''}: ${[...myDuties()].join('+') || 'no field'}${sustainState.pendingWork.size ? `, still to do ${[...sustainState.pendingWork].join('+')}` : ''}`)
+  if (beeState.active) out.push(`keeping bees, ${beeState.rounds} rounds`)
+  if (nightWatchOn()) out.push('staying up tonight')
+  if (followTarget) out.push('following someone')
+  if (!autoSleepEnabled) out.push('auto-sleep OFF')
+  return out.join(', ') || 'no standing duty'
+}
+const crewCheck = createCrewCheck({
+  code: CODE_ID,
+  position: () => bot.entity?.position && (bot.entity.position.x || bot.entity.position.y) ? bot.entity.position : (rawState.spawned ? rawState : null),
+  worldAge: () => Number(bot.time?.age),
+  region: () => placeRegion(),
+  vitals: () => ({ health: Math.round(bot.health ?? 0), food: bot.food ?? 0, deaths: deathCount, asleep: !!bot.isSleeping }),
+  task: () => taskStatus(),
+  duties: crewCheckDuties,
+  brain: () => brainMode,
+  motion: crewCheckMotion,
+  pack: () => ({
+    free: bot.inventory.emptySlotCount(),
+    held: bot.heldItem ? itemLabel(bot.heldItem) : 'nothing',
+    head: bot.inventory.slots[5] ? itemLabel(bot.inventory.slots[5]) : 'nothing',
+    carrying: carriedSummary(30),
+  }),
+  memory: () => { const m = process.memoryUsage(); return { heap: mb(m.heapUsed), rss: mb(m.rss), ping: bot.player?.ping ?? '?' } },
+  readLogTail,
+  playerNames: () => [...new Set([
+    ...Object.keys(bot.players || {}).filter(n => !looksLikeBot(n)).flatMap(n => [n, nickFor(n)]),
+    ...[...nicknameMap].filter(([nick, user]) => !looksLikeBot(user) && !looksLikeBot(nick)).flatMap(([nick, user]) => [nick, user]),
+  ])],
+  isKeeper: isDreamKeeper,
+  keeperOnline: dreamKeeperOnline,
+  isCrew: name => looksLikeBot(name) || looksLikeBot(resolveUsername(name) || ''),
+  sameBot: (a, b) => isSameBot(a, b),
+  account: name => { const n = resolveUsername(String(name)); return n && bot.players[n] ? n : null },
+  tell: (to, text) => sendCommand(`/tell ${to} ${text}`),
+  log: text => logEvent('crew-check', text),
+})
+setInterval(() => { try { crewCheck.flush() } catch (e) { logEvent('crew-check', `send failed: ${e.message}`) } }, 400)
+setInterval(() => { try { crewCheck.sample() } catch {} }, crewCheck.SAMPLE_MS)
 
 function readDiaryTail (file, maxChars = 700) {
   try { return fs.readFileSync(file, 'utf8').slice(-maxChars) } catch { return '' }
@@ -17621,6 +17712,7 @@ bot.on('chat', (username, message) => {
 })
 bot.on('whisper', (username, message) => {
   if (receiveDreamWhisper(username, message)) return
+  if (crewCheck.receive(username, message)) return
   logEvent('whisper', `<${username}> ${message}`)
 })
 
@@ -17647,7 +17739,7 @@ const ACTION_COORD_RE = /^\* (\w+) (.+)$/
 bot.on('messagestr', (msg) => {
   // Server sleep notices ("X is now sleeping", "1/2 players sleeping") — the
   // helm operator needs these to know who's in bed. Player chat is excluded.
-  if (!msg.startsWith('<') && !msg.includes(` ${DREAM_RELAY_TAG} `) && /sleep|slept|in bed|wake|woke/i.test(msg)) logEvent('server-sleep', msg)
+  if (!msg.startsWith('<') && !msg.includes(` ${DREAM_RELAY_TAG} `) && !CREW_CHECK_WIRE_RE.test(msg) && /sleep|slept|in bed|wake|woke/i.test(msg)) logEvent('server-sleep', msg)
   const m = ACTION_COORD_RE.exec(msg)
   if (!m) return
   if (!parseFireCoord(m[2])) return // ordinary emote, not a coordination line
@@ -22476,6 +22568,19 @@ registerCommand('dream_relay', (args) => {
     where: dreamRelay.where, killsSinceBed: dreamRelay.kills, next: dreamOutbox.slice(0, 5),
   }
 })
+registerCommand('crew_check', async (args) => {
+  // Ask crew bots how they are, over /tell. args: { to?: a name, a list,
+  // 'all' (default) or 'me' (this bot's own report, nothing sent),
+  // type?: status (default) | stuck | log | pack | health,
+  // what?: for log, a group or a log kind, minutes?: for log (default 10) }
+  const type = String(args.type || 'status')
+  const words = type === 'log' ? [args.what, args.minutes].filter(w => w != null).map(String) : []
+  if (args.to === 'me') return { ok: true, code: CODE_ID, lines: await crewCheck.report(type, words) }
+  const to = Array.isArray(args.to) ? args.to : args.to && args.to !== 'all' ? [args.to]
+    : Object.keys(bot.players || {}).filter(n => n !== bot.username && looksLikeBot(n)).map(n => nickFor(n))
+  const answers = await Promise.all(to.map(n => crewCheck.ask(n, type, words)))
+  return { ok: answers.length > 0 && answers.every(a => a.ok), code: CODE_ID, answers, ...(answers.length ? {} : { error: 'no crew online' }) }
+})
 registerCommand('moments', (args, cmd) => {
   // The bot's interesting moments, and its "what's new" log in words (lately). args: { since?: ISO time or ms (only newer),
   // limit?: newest N (default 50), add?: text to keep as a new moment }
@@ -22887,7 +22992,7 @@ registerCommand('quit', (args, cmd) => {
 
 // Reads (state queries a monitor may poll) do not count as the operator
 // acting; every other ctl command does, which keeps studio idle time waiting.
-const PASSIVE_CTL = new Set(['studio_idle', 'narration', 'pos', 'time', 'deaths', 'botcast', 'heath', 'inventory', 'nearby_entities', 'nearby_players', 'whoami', 'jingle_heard', 'block_at', 'find_blocks', 'auto_food', 'collision'])
+const PASSIVE_CTL = new Set(['studio_idle', 'narration', 'pos', 'time', 'deaths', 'botcast', 'heath', 'inventory', 'nearby_entities', 'nearby_players', 'whoami', 'jingle_heard', 'block_at', 'find_blocks', 'auto_food', 'collision', 'crew_check'])
 let lastOperatorAt = 0
 function handleCommand (cmd) {
   const { action, args = {} } = cmd

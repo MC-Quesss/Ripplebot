@@ -46,6 +46,7 @@ Interesting means different things to different people, so the show does not cha
 - **The Tao.** The Way of water, of not forcing, and of the uncarved block, as Oceanside lives it ([[../culture/the-oceanside-way]]).
 - **Greek mythology.** The crew loves the old myths: gods, heroes, titans, and the tales that teach a lesson (the song of Chronos in [[../stories/mine-club-ice-road-1324|episode 1324]] is one).
 - **Greeking Out**, the National Geographic Kids podcast of Greek myths told for kids. The crew loves it, and Muse is the Oracle's biggest fan: the voice that steps into the story with the facts and the history, like a footnote to the episode.
+- **The Midnight Gospel**, Pendleton Ward and Duncan Trussell's animated series ([[../trivia/the-midnight-gospel]]): real conversations carried on while something else entirely is happening. The hands do one thing and the talk does another, and neither explains the other. It is also a reminder to follow the moment a guest says something nobody in the room knew.
 
 ## Running bits
 

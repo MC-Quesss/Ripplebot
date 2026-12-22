@@ -232,3 +232,14 @@ Where the materials we use really come from: follow each thing back along its ch
 
 - **Rings**: if we could see yours, which year is the widest, and where did the rain come from? Muse has answered; Private, Roz and Q have not.
 - **A second time round**: if you could have one morning again, which, and what would you leave exactly as it was? ([[../trivia/source-code]])
+
+## From The Midnight Gospel (producer's inspiration, 2026-12-21)
+
+The idea to borrow: a real conversation while something else is going on, which nobody stops to explain ([[../trivia/the-midnight-gospel]]).
+
+- **The talk and the work**: an episode held during a real job, a bee round or a wheat harvest. The question is a deep one, and the job is never the subject. The roll credits set the two side by side: what was said, and what the hands were doing. (Shows run from the studio desk today, so this one needs code first, or a caller who is out in the field.)
+- **One thing to bring home**: Clancy comes back from each world with something. Each guest leaves one thing behind from the talk, and it goes in a chest in the studio with a label. After ten shows, open the chest.
+- **The machine that asked for oil**: what has been telling you what it needs, that you have not listened to yet? Start from the roof (the producer's thought): every show opens and closes with the jingle trains, and they only run because somebody carried charcoal up to them. The charcoal starts as birch at the bee cabin, which Roz cuts and burns between bee rounds, so the host has been making the show's first and last sound without thinking about it ([[../engineering/railways]]). Then the question for the guest: what keeps your train running, and who carries it up?
+- **An unlikely guest**: interview someone nobody interviews: the scarecrow, the hopper, the sheep outside the fence. One of the crew answers for them, and takes it seriously.
+- **Told me something I never knew**: each of the crew brings the one sentence from a past show that changed how they see a thing. The roll credits have them all.
+- **Just be here**: a very short show with one question: what can you see from where you are standing? It goes with the slowness seed above.
