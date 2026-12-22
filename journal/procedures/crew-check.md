@@ -19,7 +19,7 @@ Tested at a desk with simulated bots on 2026-12-20. Not yet tried in the world.
 | Type | What comes back |
 |---|---|
 | `status` (default) | place, how long it has stood still, HP, food, deaths, task, duties, brain mode, uptime, code id |
-| `stuck` | exact position and facing, where the server last put it if that differs, path goal, keys held, the blocks around it, house and pen doors, the latest door and walking lines |
+| `stuck` | exact position and facing, the server's last position correction and its age if that differs (the server sends one only at login, a teleport or a refused move, so after an ordinary walk it is simply old; only one that is seconds old, or keeps renewing, means the bot is out of step), path goal, keys held, the blocks around it, house and pen doors, the latest door and walking lines |
 | `log` | working log lines. `what`: `doors`, `moves`, `sleep`, `safety`, `work`, `errors`, or one log kind. `minutes`: 10 by default, 720 at most. Newest 12 lines |
 | `pack` | free slots, what it holds and wears, what it carries |
 | `health` | uptime, code id, memory, server tick rate, ping, errors in the last hour |

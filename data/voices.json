@@ -1,5 +1,13 @@
 {
-  "ABBYO": { "voice": ["piper:en_US-amy-medium", "Samantha (English (US))"], "say": { "<3": "{+45%|herfudderf}" } },
+  "ABBYO": {
+    "voice": [
+      "piper:en_US-amy-medium",
+      "Samantha (English (US))"
+    ],
+    "say": {
+      "<3": "{+45%|herfudderf}"
+    }
+  },
   "Quesss": {
     "voice": [
       "piper:en_US-john-medium@0.93",
@@ -8,7 +16,9 @@
     "speed": 0.9,
     "speechify": "speechify:marcus@-8%;style=calm,rate=-10%",
     "cloud": true,
-    "sayIn": { "Hah!": "speechify:rob" },
+    "sayIn": {
+      "Hah!": "speechify:rob"
+    },
     "say": {
       "<3": "herferderff",
       "hahahahahahahaha": "Hah!",
@@ -60,7 +70,46 @@
       "Samantha (English (US))"
     ]
   },
-  "Roz": { "say": { "<3": "{+25%|herf aderf}" } },
-  "Muse": { "say": { "<3": "herf aderf" } },
-  "Private": { "say": { "<3": "herf aderf" } }
+  "Roz": {
+    "say": {
+      "<3": "{+25%|herf aderf}",
+      "@!#?@!, @!#?@!, @!#?@!": "Ress-cruss! Ress-cruss! RESS-CRUSS!",
+      "@!#?@!, @!#?@!": "Ress-cruss! Ress-cruss!",
+      "@!#?@!": "Ress-cruss!"
+    },
+    "cloud": true,
+    "sayIn": {
+      "Ress-cruss! Ress-cruss! RESS-CRUSS!": "speechify:imogen_32;style=angry",
+      "Ress-cruss! Ress-cruss!": "speechify:imogen_32;style=angry",
+      "Ress-cruss!": "speechify:imogen_32;style=angry"
+    }
+  },
+  "Muse": {
+    "say": {
+      "<3": "herf aderf",
+      "@!#?@!, @!#?@!, @!#?@!": "Ress-cruss! Ress-cruss! RESS-CRUSS!",
+      "@!#?@!, @!#?@!": "Ress-cruss! Ress-cruss!",
+      "@!#?@!": "Ress-cruss!"
+    },
+    "cloud": true,
+    "sayIn": {
+      "Ress-cruss! Ress-cruss! RESS-CRUSS!": "speechify:cleon@+35%;pitch=1.05,speed=1.1,style=angry",
+      "Ress-cruss! Ress-cruss!": "speechify:cleon@+35%;pitch=1.05,speed=1.1,style=angry",
+      "Ress-cruss!": "speechify:cleon@+35%;pitch=1.05,speed=1.1,style=angry"
+    }
+  },
+  "Private": {
+    "say": {
+      "<3": "herf aderf",
+      "@!#?@!, @!#?@!, @!#?@!": "Ress-cruss! Ress-cruss! RESS-CRUSS!",
+      "@!#?@!, @!#?@!": "Ress-cruss! Ress-cruss!",
+      "@!#?@!": "Ress-cruss!"
+    },
+    "cloud": true,
+    "sayIn": {
+      "Ress-cruss! Ress-cruss! RESS-CRUSS!": "speechify:ruby@+25%;style=angry",
+      "Ress-cruss! Ress-cruss!": "speechify:ruby@+25%;style=angry",
+      "Ress-cruss!": "speechify:ruby@+25%;style=angry"
+    }
+  }
 }

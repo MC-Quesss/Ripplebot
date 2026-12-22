@@ -139,7 +139,7 @@ function createCrewCheck (d) {
     async stuck () {
       const m = d.motion()
       return [
-        `${d.region() || 'somewhere'} ${xyz(d.position(), 2)}, facing ${m.facing}, still for ${stillFor()}${m.drift ? `; the server last put me at ${xyz(m.drift, 2)}` : ''}`,
+        `${d.region() || 'somewhere'} ${xyz(d.position(), 2)}, facing ${m.facing}, still for ${stillFor()}${m.drift ? `; the server last corrected me ${Math.round(m.drift.ageMs / 1000)}s ago, at ${xyz(m.drift, 2)}` : ''}`,
         `${taskText()}; ${m.goal ? `walking to ${m.goal}, ${m.moving ? 'moving' : 'not moving'}` : 'no path goal'}; keys held: ${m.keys || 'none'}${m.blocked ? '; pushing against something' : ''}${m.water ? '; in water' : ''}`,
         `standing on ${m.below}, feet in ${m.feet}, head in ${m.head}; ${m.doors}`,
         ...await logLines('doors', 15, 5),

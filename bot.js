@@ -14,6 +14,7 @@ const llm = require('./llm')
 const { createCastaway, RESCRUS_RE } = require('./castaway')
 const { createCrewCheck, WIRE_RE: CREW_CHECK_WIRE_RE } = require('./crewcheck')
 const { Firsts, trimQueue } = require('./dreamfirsts')
+const { mealOf: mealOfItem, sortMeals, mayTakeMeal } = require('./meals')
 
 if (!process.env.MC_HOST) { console.error('[error] MC_HOST not set in .env'); process.exit(1) }
 if (!process.env.MC_USERNAME) { console.error('[error] MC_USERNAME not set in .env'); process.exit(1) }
@@ -184,6 +185,7 @@ client.on('position', (packet) => {
   rawState.z = packet.z
   rawState.yaw = packet.yaw * Math.PI / 180
   rawState.pitch = packet.pitch * Math.PI / 180
+  rawState.at = Date.now()
   if (!rawState.spawned) {
     rawState.spawned = true
     logEvent('rawspawn', `${packet.x.toFixed(1)}, ${packet.y.toFixed(1)}, ${packet.z.toFixed(1)}`)
@@ -275,8 +277,10 @@ bot.once('spawn', () => {
     const win = await openContainerRaw(target, ...rest)
     if (target && typeof target.getProperties === 'function' && /chest/.test(target.name || '')) {
       win.once('close', () => {
+        noteKitchenMeals(target, win)
         try { heathRecordContainer(target, win, win.heathLabel || null) } catch (e) { logEvent('heath', `container record failed: ${e.message}`) }
       })
+      noteKitchenMeals(target, win)
       try { auditKitchenDiscs(target, win) } catch (e) { logEvent('jukebox', `disc audit failed: ${e.message}`) }
     }
     return win
@@ -739,6 +743,17 @@ bot.once('spawn', () => {
       priority: 'saturation',
       minHunger: 20,
       bannedFood: [],
+    })
+    // Meals before anything else in the pack: potatoes are the reserve.
+    const findVanilla = bot.autoEat.findBestChoices.bind(bot.autoEat)
+    bot.autoEat.findBestChoices = (items, priority) => [...packMeals(items).map(m => m.item), ...findVanilla(items, priority)]
+    bot.autoEat.on('eatStart', (opts) => {
+      const meal = mealOf(opts?.food)
+      if (!meal) return
+      const type = opts.food.type
+      const had = packCount(type)
+      logEvent('meal', `eating a ${meal.label} (food=${bot.food})`)
+      bot.autoEat.once('eatFinish', () => setTimeout(() => { if (packCount(type) < had) noteMealEaten(meal) }, 500))
     })
     bot.autoEat.enableAuto()
     bot.on('autoeat_started', (item) => { noteLately(`ate ${String(item?.displayName || item?.name || 'food').replace(/_/g, ' ')}`); logEvent('auto-eat', `eating ${item?.name ?? 'food'}`) })
@@ -1685,6 +1700,7 @@ function startAutoSleep () {
     tryMorningExclamation()
     tryEclipseAnnounce()
     tryFoodSafety()
+    tryFetchMeal()
     tryCoffeeAuto()
     tryStashEggs()
     tryLibraryWander()
@@ -2466,7 +2482,7 @@ function crewCheckMotion () {
   const drift = p && rawState.spawned && Math.hypot(rawState.x - p.x, rawState.y - p.y, rawState.z - p.z) > 1
   return {
     facing: e ? ['north', 'west', 'south', 'east'][((Math.round(e.yaw / (Math.PI / 2)) % 4) + 4) % 4] : 'unknown',
-    drift: drift ? { x: rawState.x, y: rawState.y, z: rawState.z } : null,
+    drift: drift ? { x: rawState.x, y: rawState.y, z: rawState.z, ageMs: Date.now() - rawState.at } : null,
     goal: g ? (Number.isFinite(g.x) ? `(${[g.x, g.y, g.z].filter(Number.isFinite).map(Math.round).join(', ')})` : 'a moving goal') : null,
     moving: !!bot.pathfinder?.isMoving(),
     keys: Object.entries(bot.controlState || {}).filter(([, on]) => on).map(([k]) => k).join('+'),
@@ -3203,8 +3219,13 @@ async function clearHand () {
 const TRASH_ITEMS = new Set(['poisonous_potato', 'rotten_flesh', 'gunpowder'])
 // A printed page that cued an episode is trash once the episode ends (see
 // spendPrintouts): pages are told apart by their text, so the set holds the
-// text of each spent page until the last copy has left the pack.
-const spentPrintouts = new Set()
+// text of each spent page until the last copy has left the pack. Kept on disk,
+// so a page spent before a restart is still trash after it.
+const SPENT_PAGES_FILE = path.join(__dirname, 'data', 'spent-pages.json')
+const spentPrintouts = new Set((() => { try { return JSON.parse(fs.readFileSync(SPENT_PAGES_FILE, 'utf8')) } catch { return [] } })())
+function saveSpentPrintouts () {
+  try { fs.writeFileSync(SPENT_PAGES_FILE, JSON.stringify([...spentPrintouts])) } catch (e) { logEvent('printout', `spent pages not saved: ${e.message}`) }
+}
 const isSpentPrintout = (it) => { if (!spentPrintouts.size) return false; const page = readPrintout(it); return !!page && spentPrintouts.has(printoutKey(page)) }
 // Modded trash, told apart by item type and metadata: IC2 Fertilizer
 // (ic2:crop_res meta 2), which the crop sticks drop.
@@ -12765,6 +12786,117 @@ async function tryFoodSafety () {
   }
 }
 
+// ── Meals: Pam's HarvestCraft food left in the kitchen chest or the studio fridge
+// A bot at the farm or in the studio kitchen with no meal in its pack takes
+// one, and eats it as soon as
+// the hunger bar drops. Saturation is spent by then, so none of the meal's is
+// wasted. Baked potatoes stay in the pack as the reserve. See meals.js.
+function moddedItemNames () {
+  try { return readFileCached(path.join(__dirname, 'data', 'forge-registry.json'), JSON.parse).items || {} } catch { return {} }
+}
+function mealOf (item) { return mealOfItem(item, moddedItemNames()) }
+function packMeals (items = bot.inventory.items()) { return sortMeals(items, moddedItemNames()) }
+function noteMealEaten (meal) {
+  logEvent('meal', `ate a ${meal.label}: food=${bot.food} saturation=${bot.foodSaturation}`)
+  noteLately(`ate a ${meal.label}`)
+  noteMoment(`ate a ${meal.label}`)
+}
+// What the last look in each place found.
+const kitchenMeals = { count: 0, at: 0 }
+const fridgeMeals = { count: 0, at: 0 }
+const MEAL_LOOK_MS = 60 * 60_000 // a reading older than this earns a fresh look
+const MEAL_BACKOFF_MS = 10 * 60_000
+let mealCooldownUntil = 0
+let mealTakenAt = 0
+function noteKitchenMeals (target, win) {
+  const p = target?.position
+  if (!p || p.x !== KITCHEN_CHEST.x || p.y !== KITCHEN_CHEST.y || p.z !== KITCHEN_CHEST.z) return
+  recordMeals(kitchenMeals, win)
+}
+function recordMeals (place, win) {
+  const meals = sortMeals(containerSlots(win).filter(Boolean), moddedItemNames())
+  place.count = meals.reduce((n, m) => n + m.item.count, 0)
+  place.at = Date.now()
+  return meals
+}
+// Takes one meal out of an open container. A meal someone asked for skips the
+// sharing rule.
+async function takeOneMeal (win, { place, where, asked = false }) {
+  const meals = recordMeals(place, win)
+  const count = place.count
+  if (!count) return { ok: false, error: `no meal in ${where}` }
+  if (!asked && !mayTakeMeal({ inChest: count, inPack: packMeals().length, lastTakenAt: mealTakenAt })) return { ok: false, error: 'left for the others' }
+  const { item, meal } = meals[0]
+  const dest = findEmptyInvSlotInWindow(win, win.slots.length - 36)
+  if (!dest) return { ok: false, error: 'pack is full' }
+  // Lift the stack, put one down with a right click, and return the rest.
+  await benignClick('meal', 'pick up', () => bot.clickWindow(item.slot, 0, 0))
+  await sleep(400)
+  await benignClick('meal', 'put one in the pack', () => bot.clickWindow(dest.windowSlot, 1, 0))
+  await sleep(400)
+  if (win.selectedItem) {
+    await benignClick('meal', 'return the rest', () => bot.clickWindow(item.slot, 0, 0))
+    await sleep(400)
+  }
+  recordMeals(place, win)
+  if (win.slots[dest.windowSlot]?.type !== item.type) return { ok: false, error: 'the click did not take' }
+  mealTakenAt = Date.now()
+  logEvent('meal', `took a ${meal.label} from ${where} (${place.count} left)`)
+  return { ok: true, meal: meal.label, left: place.count }
+}
+async function fetchMeal ({ asked = false } = {}) {
+  const win = await openChest()
+  try {
+    return await takeOneMeal(win, { place: kitchenMeals, where: 'the kitchen chest', asked })
+  } finally {
+    try { await emptyCursor(win) } catch (_) {}
+    try { win.close() } catch (_) {}
+  }
+}
+const mealSay = (r, where) => r.ok ? `A ${r.meal}. Thank you to whoever made it.`
+  : r.error === 'pack is full' ? 'My pack is full. I have no room for a meal.'
+    : /^no meal/.test(r.error) ? `There is no meal in ${where}.` : `I could not get a meal out of ${where}.`
+async function runFetchMeal () {
+  if (officeZone()) {
+    const r = await runStudioFridge({ take: 0, meal: 'asked' })
+    if (r.meal) say(mealSay(r.meal, 'the fridge'))
+    return r
+  }
+  if (distanceFromHome() > HOME_RADIUS) { say('I am too far from the kitchen chest for that.'); return { ok: false, error: 'too far' } }
+  const task = beginTask('fetch_meal', null, { busyLine: BUSY_LINE })
+  if (!task.allowed) return task.busyReply
+  try {
+    const r = await fetchMeal({ asked: true })
+    say(mealSay(r, 'the kitchen chest'))
+    return r
+  } finally { task.end() }
+}
+async function tryFetchMeal () {
+  if (heldForShow()) return
+  if (!foodSafetyEnabled || foodSafetyBusy || restockBusy) return
+  if (taskBusy() || goInsideBusy || autoSleepBusy || penTraversalBusy || coffeeAutoBusy || eggStashBusy) return
+  if (beeState.inRound || reinasState.inRound || rpsCurrentRival || followTarget) return
+  if (!bot.entity || !bot.world || bot.isSleeping || bot.vehicle || bot.currentWindow) return
+  if (!bot.time?.isDay || isBedtime()) return
+  if (Date.now() < mealCooldownUntil || Date.now() < foodSafetyWindowCooldownUntil) return
+  const inStudioKitchen = officeZone() === 'two' && !officeTraversalBusy
+  if (bot.pathfinder?.isMoving?.() || inPen() || (!inStudioKitchen && distanceFromHome() > HOME_RADIUS)) return
+  if (packMeals().length || bot.inventory.emptySlotCount() === 0) return
+  const place = inStudioKitchen ? fridgeMeals : kitchenMeals
+  const stale = Date.now() - place.at > MEAL_LOOK_MS
+  const worthIt = mayTakeMeal({ inChest: place.count, inPack: 0, lastTakenAt: mealTakenAt })
+  if (!worthIt && !(stale && (inStudioKitchen || insideHouse()))) return
+
+  foodSafetyBusy = true
+  mealCooldownUntil = Date.now() + MEAL_BACKOFF_MS
+  try {
+    const r = inStudioKitchen ? await runStudioFridge({ take: 0 }) : await fetchMeal()
+    if (!r.ok) logEvent('meal', `${inStudioKitchen ? 'studio fridge' : 'kitchen chest'}: ${r.error}`)
+  } catch (e) {
+    if (e.name !== 'AbortError') logEvent('meal', `fetch failed: ${e.message}`)
+  } finally { foodSafetyBusy = false }
+}
+
 async function tryFoodSafetyFieldHarvest () {
   if (isBedtime() || !(bot.time?.isDay)) {
     logEvent('food-safety', 'field harvest skipped — not daytime')
@@ -14181,9 +14313,9 @@ const EDIBLE_FOODS = [
 async function eatSomething () {
   if ((bot.food ?? 20) >= 20) return `Already full (${bot.food}/20).`
   const before = bot.food
-  for (const name of EDIBLE_FOODS) {
-    const item = bot.inventory.items().find(i => i.name === name)
-    if (!item) continue
+  const vanilla = EDIBLE_FOODS.map(name => bot.inventory.items().find(i => i.name === name)).filter(Boolean)
+  for (const item of [...packMeals().map(m => m.item), ...vanilla]) {
+    const meal = mealOf(item)
     await bot.equip(item, 'hand')
     const start = bot.food
     bot.activateItem() // hold right-click; server consumes after the use duration
@@ -14191,7 +14323,8 @@ async function eatSomething () {
     try { bot.deactivateItem() } catch (_) {}
     if ((bot.food ?? 0) > start) {
       await clearHand().catch(() => {})
-      return `Ate ${item.displayName || name}. Food ${before}→${bot.food}/20.`
+      if (meal) noteMealEaten(meal)
+      return `Ate ${meal ? meal.label : item.displayName || item.name}. Food ${before}→${bot.food}/20.`
     }
     // Didn't register (interrupted or refused) — try the next food type.
   }
@@ -14519,6 +14652,7 @@ async function runStashAll () {
       if (isTrash(it)) continue // skip trash; tossed when outside
       if (it.type === BEE_DRONE_TYPE) continue // the bee keeper's drone slot; it manages its own stack
       if (isApiaristPiece(it)) continue // the bee suit stays with the bot
+      if (mealOf(it)) continue // its own meal, to eat when hungry
       if (it.name === 'wheat' || it.name === 'wheat_seeds') continue // already routed to hopper above
 
       const keepLimit = STASH_ALL_KEEP[it.name] ?? 0
@@ -14642,7 +14776,7 @@ function knownItemName (item) {
   if (!item || item.name !== 'unknown') return null
   const rec = MODDED_RECORD_TYPES[item.type]
   if (rec) return `${RECORD_INFO[rec].title} disc`
-  return KNOWN_MODDED_ITEMS[item.type] || null
+  return KNOWN_MODDED_ITEMS[item.type] || mealOf(item)?.label || null
 }
 // The name to show for any item: the known name for a modded item, otherwise
 // the registry name with underscores as spaces.
@@ -16442,7 +16576,7 @@ const CHAT_RELEVANCE_MIN = Math.max(0, parseInt(process.env.CHAT_RELEVANCE_MIN |
 const ORDER_INTENTS = new Set([
   'harvest_wheat', 'go_to_field', 'harvest_potatoes', 'bake_potatoes',
   'stash_wheat', 'unjam_hopper', 'stash_unknown', 'stash_junk', 'deposit_items', 'stash_eggs',
-  'go_outside', 'go_inside', 'enter_pen', 'leave_pen', 'shear_sheep', 'go_to_bee_cabin', 'look_in_chest',
+  'go_outside', 'go_inside', 'enter_pen', 'leave_pen', 'shear_sheep', 'go_to_bee_cabin', 'look_in_chest', 'fetch_meal',
 ])
 // Intents that run only when the speaker named this bot: a hint or a line to
 // someone else never sends it off on fire duty or up to the office.
@@ -16599,6 +16733,10 @@ const CHAT_INTENTS = {
   look_in_chest: {
     hint: 'walk over to a chest and look inside WITHOUT taking or putting anything, so you know what is in it now; args.chest one of kitchen|coffee (default kitchen). Use when asked to check, peek or look in a chest, or when someone asks what is in a chest and your Heath reading of it is old or missing',
     run: (user, args) => runLookInChest({ chest: args.chest }),
+  },
+  fetch_meal: {
+    hint: "take one prepared meal (a sandwich, a pie, any Pam's HarvestCraft dish) out of the kitchen chest at the farm, or the fridge when in the studio, to eat when hungry. Use when someone says they left food, a treat or a sandwich there for you",
+    run: () => runFetchMeal(),
   },
   enter_pen: { hint: 'go into the sheep pen / visit the sheep', run: () => { abortGen++; return runEnterPen() } },
   leave_pen: { hint: 'leave the sheep pen', run: () => { abortGen++; return runLeavePen() } },
@@ -18953,7 +19091,9 @@ async function takeFromStudioFridge (max) {
 // The fridge run: from anywhere in the studio building down (or up) to floor
 // two, into the lane, take food, eat to full, and back to the floor it
 // started on.
-async function runStudioFridge ({ take = STUDIO_FRIDGE_TAKE, user = null } = {}) {
+// meal: 'share' takes one meal if the pack has none, 'asked' takes one anyway,
+// 'look' takes none. take: how many potatoes (or other cooked food), 0 for none.
+async function runStudioFridge ({ take = STUDIO_FRIDGE_TAKE, user = null, meal = 'share' } = {}) {
   const start = officeZone()
   if (!start) return { ok: false, error: 'not in the studio building' }
   const task = beginTask('studio-fridge', user ? `for ${user}` : null)
@@ -18966,8 +19106,24 @@ async function runStudioFridge ({ take = STUDIO_FRIDGE_TAKE, user = null } = {})
     else if (inOfficeElevator()) await officeLeaveElevator(myGen)
     if (officeZone() !== 'two') throw new Error(`not on floor two (at ${posStr(bot.entity.position)})`)
     await studioFridgeLaneIn(myGen)
-    const r = await takeFromStudioFridge(take)
-    if (r.pulled > 0) {
+    let contents = []
+    let mealGot = null
+    const win = await openStudioFridge()
+    try {
+      contents = containerSlots(win).filter(Boolean).map(it => `${it.count} ${itemLabel(it)}`)
+      logEvent('studio-fridge', `inside: ${contents.join(', ') || 'nothing'}`)
+      recordMeals(fridgeMeals, win)
+      if (meal !== 'look') mealGot = await takeOneMeal(win, { place: fridgeMeals, where: 'the fridge', asked: meal === 'asked' })
+    } finally {
+      try { await emptyCursor(win) } catch (_) {}
+      bot.closeWindow(win)
+    }
+    await sleep(400)
+    const r = take > 0 ? await takeFromStudioFridge(take) : { pulled: 0, names: [], seen: null, error: null }
+    if (mealGot?.ok) await eatToFull()
+    if (take <= 0) {
+      // a meal run or a look: potatoes stay where they are
+    } else if (r.pulled > 0) {
       logEvent('studio-fridge', `took ${r.pulled} ${r.names.join('/')} from the fridge (${r.seen} food was inside)`)
       await eatToFull()
     } else {
@@ -18976,8 +19132,9 @@ async function runStudioFridge ({ take = STUDIO_FRIDGE_TAKE, user = null } = {})
     await studioFridgeLaneOut(myGen)
     if (start !== 'two') await officeRide(myGen, 'two', start === 'lobby' ? 'one' : 'three')
     logEvent('studio-fridge', `back at ${posStr(bot.entity.position)} (${officeZone() || 'outside the studio'})`)
-    if (!r.pulled) return { ok: false, error: r.error || 'the fridge has no food', seen: r.seen }
-    return { ok: true, pulled: r.pulled, names: r.names, seen: r.seen, baked: countBakedPotatoes() }
+    if (take <= 0) return { ok: meal === 'look' || !!mealGot?.ok, contents, meal: mealGot, error: mealGot?.error }
+    if (!r.pulled && !mealGot?.ok) return { ok: false, error: r.error || 'the fridge has no food', seen: r.seen, contents }
+    return { ok: true, contents, meal: mealGot, pulled: r.pulled, names: r.names, seen: r.seen, baked: countBakedPotatoes() }
   } catch (e) {
     if (!(e instanceof AbortError)) logEvent('studio-fridge', `stopped at ${posStr(bot.entity.position)}: ${e.message}`)
     return { ok: false, error: e.message }
@@ -21211,6 +21368,16 @@ registerCommand('heath', (args, cmd) => {
 // Walk to the kitchen (default) or coffee chest and look inside without
 // touching anything; the look refreshes that chest's heath entry.
 registerCommand('look_in_chest', (args, cmd) => runLookInChest({ chest: args.chest }))
+// Take one Pam's HarvestCraft meal from the kitchen chest, or from the fridge
+// when in the studio (see meals.js).
+registerCommand('fetch_meal', () => runFetchMeal())
+registerCommand('meal_status', () => ({
+  ok: true,
+  pack: packMeals().map(m => ({ slot: m.item.slot, count: m.item.count, ...m.meal })),
+  kitchen: { count: kitchenMeals.count, seenAt: kitchenMeals.at ? new Date(kitchenMeals.at).toISOString() : null },
+  fridge: { count: fridgeMeals.count, seenAt: fridgeMeals.at ? new Date(fridgeMeals.at).toISOString() : null },
+  takenAt: mealTakenAt ? new Date(mealTakenAt).toISOString() : null,
+}))
 registerCommand('deaths', (args, cmd) => {
   return { ok: true, count: deathCount }
 })
@@ -21410,7 +21577,9 @@ registerCommand('botcast', (args) => {
 // THE MINE CLUB host: the jingle, from the studio desk. args.which: west (the
 // show's jingle, at the open and the close) or east (a segment marker).
 // The studio fridge run: floor two, take food, eat, back. args.take (default 32).
-registerCommand('studio_fridge', (args) => runStudioFridge({ take: Number(args?.take) || STUDIO_FRIDGE_TAKE, user: 'ctl' }))
+registerCommand('studio_fridge', (args) => runStudioFridge({
+  take: args?.look ? 0 : Number(args?.take ?? STUDIO_FRIDGE_TAKE), user: 'ctl', meal: args?.look ? 'look' : args?.meal || 'share',
+}))
 // Answer the studio signal again from where she stands, as if the button had
 // been pressed: the walk up and the cue page. For a summons that stopped on
 // the way. args: { which?, by? }
@@ -22235,6 +22404,7 @@ function spendPrintouts () {
     spentPrintouts.add(key)
     logEvent('printout', `spent: "${e.page.title || 'untitled'}" (${e.count}) goes out with the trash`)
   }
+  saveSpentPrintouts()
 }
 // A page is new when the pack holds more of it than it has held lately. A
 // container window can hide pages from the pack for a while and then show
@@ -22242,6 +22412,7 @@ function spendPrintouts () {
 // PRINTOUT_FORGET_MS after the count drops, so pages coming back into view
 // are not new.
 const PRINTOUT_FORGET_MS = 10 * 60_000
+const spentMissingSince = new Map() // spent page → when it was last found gone from the pack
 setInterval(() => {
   if (!rawState.spawned || !bot.inventory) return
   const pages = printoutsInPack()
@@ -22249,7 +22420,15 @@ setInterval(() => {
   const high = printoutCounts.byKey || new Map() // key → { n, lowSince }
   printoutCounts.byKey = high
   const now = Date.now()
-  for (const key of spentPrintouts) if (!pages.has(key)) spentPrintouts.delete(key)
+  for (const key of spentPrintouts) {
+    if (pages.has(key)) { spentMissingSince.delete(key); continue }
+    if (!spentMissingSince.has(key)) spentMissingSince.set(key, now)
+    else if (now - spentMissingSince.get(key) > PRINTOUT_FORGET_MS) {
+      spentPrintouts.delete(key)
+      spentMissingSince.delete(key)
+      saveSpentPrintouts()
+    }
+  }
   for (const [key, h] of high) {
     const n = pages.get(key)?.count || 0
     if (n >= h.n) continue

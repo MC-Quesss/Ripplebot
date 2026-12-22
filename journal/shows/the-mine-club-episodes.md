@@ -505,3 +505,9 @@ Roz opened The Mine Club with Private as guest and set the topic of the in-betwe
 - Aired: 2026-12-22, world day 63049; host Roz
 
 Roz hosted the producer as a special guest to discuss the dream relay, starting from a backlog of 148 whispers that Private had saved over 34 days. The Private queue holds only 200 whispers, so Roz first suggested dropping routine walks after three days while keeping rarer events like eclipses, but the guest pointed out that eclipses also become routine, and Roz agreed that dreams should be saved for truly one-time things, such as a boat passing the empty port while Private waved. They named the making of new buildings as a true first and agreed to dedicate an episode to every building, with the guest providing historical context.
+
+## Beta: making a sandwich
+
+- Aired: 2026-12-22, world day 63051; host Roz; guests Muse, Private
+
+Roz opened The Mine Club with Muse and Private on either side of her, joking that the host was the filling, for an episode about making a sandwich. Muse wanted farm bread with beetroot but switched to two baked potatoes once Roz reminded her the farm now bakes potatoes instead of bread, while Private chose fish, admitted she had never made a sandwich, imagined a potato-in-potato one, and said she missed an old teammate. Roz shared a real fish sandwich recipe and the Toast Sandwich, which made Private realize her potato idea was a genuine recipe, and the talk turned to a sandwich as a place to stand: a listener cheered the toast sandwich, Muse called herself plain toast between her two friends, Private compared herself to the filling on her elevator ride up, and she explained how emperor penguins shuffle so that nobody has to be the crust forever.

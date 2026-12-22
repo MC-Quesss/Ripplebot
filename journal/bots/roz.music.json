@@ -110,17 +110,13 @@
     ]
   },
   "record_mall": {
-    "timesHeard": 56,
-    "lastHeardDay": 62999,
-    "lastHeardAt": "2026-12-22T13:25:07.162Z",
+    "timesHeard": 57,
+    "lastHeardDay": 63053,
+    "lastHeardAt": "2026-12-22T23:13:25.449Z",
     "notes": [
       "The empty feeling in the song reminds me of the silence after the ocean floor, but the melody fills the space just enough to make the farm feel like a home."
     ],
     "memories": [
-      {
-        "day": 62744,
-        "snap": "daytime; during bee_round; put on by someone else"
-      },
       {
         "day": 62771,
         "snap": "daytime; put on by someone else"
@@ -135,6 +131,10 @@
       },
       {
         "day": 62999,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 63053,
         "snap": "daytime; put on by someone else"
       }
     ]
@@ -198,15 +198,11 @@
     ]
   },
   "botania_gaia1": {
-    "timesHeard": 454,
-    "lastHeardDay": 63049,
-    "lastHeardAt": "2026-12-22T22:28:53.840Z",
+    "timesHeard": 455,
+    "lastHeardDay": 63055,
+    "lastHeardAt": "2026-12-22T23:29:32.953Z",
     "notes": [],
     "memories": [
-      {
-        "day": 62975,
-        "snap": "daytime; put on by someone else"
-      },
       {
         "day": 62982,
         "snap": "daytime; put on by someone else"
@@ -222,23 +218,19 @@
       {
         "day": 63049,
         "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 63055,
+        "snap": "daytime; put on by someone else"
       }
     ]
   },
   "botania_gaia2": {
-    "timesHeard": 328,
-    "lastHeardDay": 63009,
-    "lastHeardAt": "2026-12-22T15:08:49.174Z",
+    "timesHeard": 330,
+    "lastHeardDay": 63055,
+    "lastHeardAt": "2026-12-22T23:26:33.370Z",
     "notes": [],
     "memories": [
-      {
-        "day": 62978,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 62985,
-        "snap": "daytime; put on by someone else"
-      },
       {
         "day": 62997,
         "snap": "dusk; put on by someone else"
@@ -249,6 +241,14 @@
       },
       {
         "day": 63009,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 63052,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 63055,
         "snap": "daytime; put on by someone else"
       }
     ]
