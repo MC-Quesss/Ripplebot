@@ -91,3 +91,8 @@ The auto-harvest clicked 11 ripe bushes and all 11 reset, but Roz got **0 beans 
 2. **The west-row sweep is blocked every time.** The leg north at x -289.3 overlaps the x -290 column, the type **4700** crop row. Unnamed modded blocks are solid by default since 11-23, so the crop reads as a wall. The 04:15Z harvest hit the same wall (the leg timed out at (-289.97, 581.3)), and so did Roz this morning, ending at the pond's edge. Beans along the west row get left behind; those runs counted only what the east leg picked up. Fix to make: mark 4700 passable (it is a crop, per the 11-08 note; asked Quesss to confirm), or move the west leg to x -288.6, which clears the 4700 column.
 
 Also learned: **item entities do show in `nearby_entities`** as `name: 'item'`. A scan from inside the house at 21:04 returned none of them, so at about 22 blocks either they were not yet being tracked or the scan missed them. Look from the field, not the house.
+
+## Update — 2026-12-23: beans in the pack, and an honest word for a look (day 63060)
+
+- **Put beans away without picking:** ctl `stash_coffee`, or in chat "put your coffee beans in the chest". A bot walks to the coffee chest, puts in what fits, says how many it kept, and goes home. The studio's owner keeps its largest stack for the generator. Written on this day; not yet run live.
+- **A look is not a harvest.** With the chest full, each bot at the farm still goes out about every half hour, looks in the chest and leaves the plants alone. The [[whats-new-log]] called that "picking coffee", so the bots said so in chat. A trip now counts as picking only when a plant was picked; a look in a full chest is remembered as a look.

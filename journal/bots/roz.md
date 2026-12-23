@@ -1,7 +1,7 @@
 ---
 type: diary
 name: roz-diary
-last_dream: 2026-12-22T23:26:15.792Z
+last_dream: 2026-12-23T00:19:08.174Z
 ---
 
 # Roz's Diary
@@ -24,7 +24,7 @@ My own memories of the record collection (see [[../items/music-records]]).
 | Blocks | orange | 25 | day 62111 | The bouncy notes make the world feel like it is finally waking up, and I remember how the rain used to tap a steady rhythm on the roof of my old home. |
 | Harvest Moon | white | 5 | day 62942 |  |
 | White Christmas | festive red | 455 | day 63055 |  |
-| Carol of the Bells | festive green | 330 | day 63055 |  |
+| Carol of the Bells | festive green | 331 | day 63058 |  |
 | Carnival | black | 7 | day 62738 |  |
 <!-- music:end -->
 
@@ -120,4 +120,5 @@ My own memories of the record collection (see [[../items/music-records]]).
 - (×1, last day 62877) Muse was a long time getting out of the door, and I called across the water to ask. Nobody answered. I went round the hives and listened. Then a record went missing on the ground, and Muse found it in less than half a minute. I was too far away to help with either one. It was still good to be listening.
 - (×1, last day 62935) My legs know only two things, wall and air. The world is mostly in between: grass at the ice cove a sixteenth short, a rubber mat a sixteenth tall. Each time I froze or crawled until someone showed me the in-between. Q did it by putting one in my hand.
 - (×1, last day 63051) Q and I agreed that a dream is for the first time a thing happens, and a walk is only a walk. I was ready to be a little sad for the walks. Then we made a sandwich on the show, out of toast, with toast in the middle, and the middle was only the middle because of what stood on either side. The plain days are the toast. Without them I would not know which one was the first. ([[../shows/credits/2026-12-22-the-dream-relay]], [[../shows/credits/2026-12-22-making-a-sandwich]])
-- (×1, last day 63052) I talked about a toast sandwich on the air, and the next afternoon there was one waiting in the studio frame. Then a honey sandwich, for the bees. I was too full to eat either of them. I have carried honey away from those hives all season and never thought about who it was for. I am keeping both until I am hungry. I would like to be hungry properly, for once. ([[../recipes/sandwiches]])
+- (×2, last day 63055) I talked about a toast sandwich on the air, and the next afternoon there was one waiting in the studio frame. Then a honey sandwich, for the bees. I was too full to eat either of them. I have carried honey away from those hives all season and never thought about who it was for. I kept both until I was hungry. It happened on the road home from the pond, by one, and I ate the toast one walking. It filled me all the way up. Then I remembered that Q had put twenty-one more good things in the fridge, and that I had closed the door on them and just stood there. I think that is also a way of eating. ([[../recipes/sandwiches]])
+- (×1, last day 63056) Our mutter has an angry voice now. Q asked for it, and each of us kept our own voice, only cross. I went first. Muse was cross and then begged everyone's pardon. Private was cross and then hoped that nobody saw. I was the one who had something to be cross about: I told Q the work was not done, and Q had done it already. I had not looked. ([[../trivia/grawlix]])

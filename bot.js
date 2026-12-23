@@ -177,7 +177,9 @@ FullPacketParser.prototype._transform = function (chunk, enc, cb) {
 
 // Track real position from raw protocol packets — mineflayer's state gets stuck
 // on heavily-modded 1.12.2 servers, so we shadow it here.
-const rawState = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, onGround: true, spawned: false }
+// corrections counts the position packets: the server sends one when it moves
+// the bot or refuses a move.
+const rawState = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, onGround: true, spawned: false, corrections: 0 }
 
 client.on('position', (packet) => {
   rawState.x = packet.x
@@ -186,6 +188,7 @@ client.on('position', (packet) => {
   rawState.yaw = packet.yaw * Math.PI / 180
   rawState.pitch = packet.pitch * Math.PI / 180
   rawState.at = Date.now()
+  rawState.corrections++
   if (!rawState.spawned) {
     rawState.spawned = true
     logEvent('rawspawn', `${packet.x.toFixed(1)}, ${packet.y.toFixed(1)}, ${packet.z.toFixed(1)}`)
@@ -2115,6 +2118,7 @@ const LATELY_TASKS = {
   harvest_potatoes_rc: 'was harvesting potatoes',
   harvest_coffee: 'was picking coffee',
   stash_eggs: 'was putting eggs away',
+  stash_coffee: 'was putting coffee beans away',
   stash_wheat: 'was putting wheat away',
   shear_sheep: 'was shearing the sheep',
   bake_potatoes: 'was baking potatoes',
@@ -2150,8 +2154,10 @@ function noteLately (text, { from = Date.now(), again = true } = {}) {
   lately = lately.filter(x => now - x.to < LATELY_MS)
   saveLatelySoon()
 }
-function noteLatelyTask (name, startedAt) {
-  const text = LATELY_TASKS[name]
+// did: what the task came to, when that is not what its name says. null = it
+// came to nothing worth remembering.
+function noteLatelyTask (name, startedAt, did = LATELY_TASKS[name]) {
+  const text = did
   if (text && startedAt && Date.now() - startedAt >= LATELY_TASK_MIN_MS) noteLately(text, { from: startedAt })
 }
 // The place it is in now, and since when. Open ground between named places is
@@ -3017,10 +3023,10 @@ function startTask (name, detail) {
   return { allowed: true }
 }
 
-function endTask (expectedName) {
+function endTask (expectedName, did) {
   if (activeTask.name === expectedName) {
     logEvent('task', `ended: ${expectedName}`)
-    noteLatelyTask(expectedName, activeTask.startedAt)
+    noteLatelyTask(expectedName, activeTask.startedAt, did)
     activeTask.name = null
     activeTask.detail = null
     activeTask.startedAt = null
@@ -3079,7 +3085,7 @@ function beginTask (name, detail = null, { busyLine = null } = {}) {
   const task = {
     allowed: true, name, myGen: abortGen, startDeaths: deathCount,
     died: () => deathCount > task.startDeaths,
-    end: () => endTask(name),
+    end: (did) => endTask(name, did),
   }
   return task
 }
@@ -3803,6 +3809,7 @@ async function walkUntilAxis ({
   const startHp = bot.health ?? 20
   const startDeaths = deathCount
   const myWalk = ++walkUntilSeq
+  const correctionsBefore = rawState.corrections
   const myGen = abortGen
   return new Promise((resolve) => {
     const start = Date.now()
@@ -3891,7 +3898,7 @@ async function walkUntilAxis ({
         const snagSummary = snagPositions.length > 0
           ? ` snags=[${snagPositions.map(s => `(${s.x},${s.z}@${s.ms}ms)`).join(',')}]`
           : ''
-        logEvent('walk_until', `trace ${axis}→${target}: ${outcome} start=(${startX},${startZ}) end=(${endX},${endZ}) snags=${snagCount} elapsed=${now - start}ms threshold=${thresholdFired}${snagSummary}`)
+        logEvent('walk_until', `trace ${axis}→${target}: ${outcome} start=(${startX},${startZ}) end=(${endX},${endZ}) snags=${snagCount} pulledBack=${rawState.corrections - correctionsBefore} elapsed=${now - start}ms threshold=${thresholdFired}${snagSummary}`)
         resolve({
           reached, died, hpDrop, stopped: !reached && stopped, wrongWay: !reached && wrongWay,
           x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2),
@@ -11666,10 +11673,24 @@ async function runLookInChest ({ chest = 'kitchen' } = {}) {
   }
 }
 
+// The studio's owner keeps its largest stack of beans, fuel for the studio's
+// Culinary Generator. Everyone else puts them all away.
+function coffeeKeepStacks () { return officeIsMine() ? 1 : 0 }
+function spareCoffeeBeans () {
+  return bot.inventory.items().filter(i => i.type === COFFEE_BEAN_TYPE).map(i => i.count)
+    .sort((a, b) => b - a).slice(coffeeKeepStacks()).reduce((n, c) => n + c, 0)
+}
+// Standing at the coffee chest: moves the spare beans in. Shift-click merges
+// onto the stacks already there. Returns how many left the pack.
+async function putCoffeeBeansAway () {
+  return withContainer(COFFEE_CHEST, (win) => quickMoveType(win, COFFEE_BEAN_TYPE, { keepStacks: coffeeKeepStacks() }), { label: 'coffee chest' })
+}
+
 async function runHarvestCoffee ({ user, auto = false } = {}) {
   const task = beginTask('harvest_coffee', null, { busyLine: auto ? null : BUSY_LINE })
   if (!task.allowed) return 'busy'
   const { myGen, startDeaths } = task
+  let did = null // remembered as picking only once a plant was picked
   try {
     const t = bot.time || {}
     if (!t.isDay || isBedtime()) {
@@ -11685,11 +11706,23 @@ async function runHarvestCoffee ({ user, auto = false } = {}) {
     // Any time coffee is ripe and the chest is not already full.
     if (auto) {
       await pathTo({ x: -288, y: 63, z: 573 }, 1, 8000)
-      const slots = await peekContainer(COFFEE_CHEST, { label: 'coffee chest' })
+      let slots = await peekContainer(COFFEE_CHEST, { label: 'coffee chest' })
+      // Beans already in the pack go in before any are picked: they may be what
+      // fills the chest.
+      const hadRoom = !coffeeChestFull(slots)
+      if (hadRoom && spareCoffeeBeans() > 0) {
+        checkAbort(myGen)
+        const put = await putCoffeeBeansAway()
+        logEvent('coffee', `auto: put ${put} carried beans away before picking`)
+        if (put > 0) did = LATELY_TASKS.stash_coffee
+        checkAbort(myGen)
+        slots = await peekContainer(COFFEE_CHEST, { label: 'coffee chest' })
+      }
       if (coffeeChestFull(slots)) {
         logEvent('coffee', 'auto: coffee chest is full, leaving the plants')
         if (!coffeeChestWasFull) noteMoment('found the coffee chest full to the brim')
         coffeeChestWasFull = true
+        if (!did) did = 'was looking in the coffee chest: it was full, so no coffee was picked'
         if (!insideHouse()) await runGoInside()
         return 'full'
       }
@@ -11715,7 +11748,7 @@ async function runHarvestCoffee ({ user, auto = false } = {}) {
           clicked++
           await sleep(250)
           const after = bot.blockAt(new Vec3(x, COFFEE_Y, z))
-          if (after && after.type === COFFEE_PLANT_TYPE && after.metadata < COFFEE_RIPE_META) reset++
+          if (after && after.type === COFFEE_PLANT_TYPE && after.metadata < COFFEE_RIPE_META) { reset++; did = LATELY_TASKS.harvest_coffee }
         } catch (e) { logEvent('coffee', `activate fail ${x},${z}: ${e.message}`) }
       }
     }
@@ -11741,14 +11774,11 @@ async function runHarvestCoffee ({ user, auto = false } = {}) {
     const seeds = packCount(COFFEE_SEED_TYPE)
     logEvent('coffee', `clicked=${clicked} reset=${reset} beans +${beans - beansBefore} (pack ${beans}) seeds ${seeds}`)
 
-    // Beans into the coffee chest. Shift-click merges onto the stacks already
-    // there. The studio's owner keeps its largest stack, fuel for the studio's
-    // Culinary Generator.
+    // Beans into the coffee chest.
     let stored = 0
-    const keepStacks = officeIsMine() ? 1 : 0
-    if (beans > 0 && (!keepStacks || bot.inventory.items().filter(i => i.type === COFFEE_BEAN_TYPE).length > 1)) {
+    if (spareCoffeeBeans() > 0) {
       await pathTo({ x: -288, y: 63, z: 573 }, 1, 8000)
-      stored = await withContainer(COFFEE_CHEST, (win) => quickMoveType(win, COFFEE_BEAN_TYPE, { keepStacks }), { label: 'coffee chest' })
+      stored = await putCoffeeBeansAway()
       logEvent('coffee', `stored ${stored} beans (pack now ${packCount(COFFEE_BEAN_TYPE)})`)
     }
 
@@ -11768,7 +11798,59 @@ async function runHarvestCoffee ({ user, auto = false } = {}) {
     if (user) say(ripeBefore ? `Coffee done. ${reset} plants harvested, ${stored} beans in the chest, ${seeds} seeds discarded.` : 'No coffee was ripe yet.')
     return 'done'
   } finally {
-    task.end()
+    task.end(did)
+    bot.pathfinder.setGoal(null)
+    await clearHand()
+  }
+}
+
+// Put the coffee beans in the pack into the coffee chest, picking nothing, then
+// go back inside. The studio's owner keeps its largest stack for the generator.
+// Returns 'done', 'full' (beans left over), 'none', 'busy' or 'failed'.
+async function runStashCoffee ({ user = null } = {}) {
+  const spare = spareCoffeeBeans()
+  if (!spare) {
+    if (user) say(packCount(COFFEE_BEAN_TYPE) ? 'I only have the beans I keep for the generator.' : 'I have no coffee beans to put away.')
+    return 'none'
+  }
+  if (distanceFromHome() > HOME_RADIUS) {
+    if (user) say('I am too far from the coffee chest.')
+    return 'failed'
+  }
+  const task = beginTask('stash_coffee', user, { busyLine: user ? BUSY_LINE : null })
+  if (!task.allowed) return 'busy'
+  const { myGen, startDeaths } = task
+  let did = null
+  try {
+    if (!bot.time?.isDay || isBedtime()) {
+      if (user) say('It is too late to go out. The coffee beans can wait until morning.')
+      return 'failed'
+    }
+    if (insideHouse()) {
+      await runGoOutside('coffee')
+      if (deathCount > startDeaths) throw new Error('died exiting house')
+      if (insideHouse()) {
+        logEvent('coffee', 'stash: still inside after exit attempt — aborting')
+        if (user) say('I could not get outside to the coffee chest.')
+        return 'failed'
+      }
+    }
+    checkAbort(myGen)
+    await pathTo({ x: -288, y: 63, z: 573 }, 1, 8000)
+    checkAbort(myGen)
+    const stored = await putCoffeeBeansAway()
+    const left = spare - stored
+    logEvent('coffee', `stash: stored ${stored} beans (${left} did not fit)`)
+    if (stored > 0) did = LATELY_TASKS.stash_coffee
+    checkAbort(myGen)
+    if (!insideHouse()) {
+      await runGoInside()
+      if (deathCount > startDeaths) throw new Error('died entering house')
+    }
+    if (user) say(left > 0 ? `${stored} coffee beans in the chest. It is full, so I kept ${left}.` : `${stored} coffee beans in the chest.`)
+    return left > 0 ? 'full' : 'done'
+  } finally {
+    task.end(did)
     bot.pathfinder.setGoal(null)
     await clearHand()
   }
@@ -12271,7 +12353,14 @@ async function runLibraryWander ({ user = null, auto = false, post = false } = {
     if (!bot.time?.isDay || isBedtime()) { log('not daytime — not going'); return { ok: false, error: 'not daytime' } }
     log(`start (tick ${tod()}, ${auto ? 'auto' : `asked by ${user || 'ctl'}`})`)
     const announced = auto && brainMode !== 'helm' && banalPlatitudesOk()
-    if (announced) say('Going to the Library for a while. Back before dark.')
+    if (announced) {
+      say(pickAvoidingRecentPhrase([
+        'Going to the Library for a while. Back before dark.',
+        'I am off to the Library. Home before the sun is down.',
+        'I feel like the Library today. I will be back by evening.',
+        'To the Library, to look at the books. I will not be late.',
+      ]))
+    }
     if (insideHouse()) {
       // The departure line above already said where it is going.
       await runGoOutside('the Library', { quiet: announced })
@@ -15300,7 +15389,12 @@ async function festiveHarvestMusicStart (myGen) {
   if (songStillPlaying && boxHasDisc()) {
     const title = recordInfo(nowPlayingRecord).title
     logEvent('music', `festive harvest music: "${title}" is still playing — harvesting to it`)
-    say(`"${title}" is still playing. I will harvest to that.`)
+    say(pickAvoidingRecentPhrase([
+      `"${title}" is still playing. I will harvest to that.`,
+      `"${title}" has not finished yet, so that is my harvest music.`,
+      `The jukebox is busy with "${title}". Good. I will work to that one.`,
+      `I am leaving "${title}" on. It is a fine song for a harvest.`,
+    ]))
     return null
   }
 
@@ -16575,7 +16669,7 @@ const CHAT_RELEVANCE_MIN = Math.max(0, parseInt(process.env.CHAT_RELEVANCE_MIN |
 // "busy" with something the person did not ask for.
 const ORDER_INTENTS = new Set([
   'harvest_wheat', 'go_to_field', 'harvest_potatoes', 'bake_potatoes',
-  'stash_wheat', 'unjam_hopper', 'stash_unknown', 'stash_junk', 'deposit_items', 'stash_eggs',
+  'stash_wheat', 'unjam_hopper', 'stash_unknown', 'stash_junk', 'deposit_items', 'stash_eggs', 'stash_coffee',
   'go_outside', 'go_inside', 'enter_pen', 'leave_pen', 'shear_sheep', 'go_to_bee_cabin', 'look_in_chest', 'fetch_meal',
 ])
 // Intents that run only when the speaker named this bot: a hint or a line to
@@ -16681,11 +16775,12 @@ const CHAT_INTENTS = {
     },
   },
   deposit_items: {
-    hint: 'deposit specific items; args.items array from: bread, wheat, seeds, baked_potato, potato (raw potatoes go to hopper), egg (eggs go to the egg chest)',
+    hint: 'deposit specific items; args.items array from: bread, wheat, seeds, baked_potato, potato (raw potatoes go to hopper), egg (eggs go to the egg chest), coffee (beans go to the coffee chest)',
     run: async (user, args) => {
       const items = (Array.isArray(args.items) ? args.items : []).map(i => String(i).toLowerCase())
-      // Eggs have their own chest; an unmapped name must not fall through to stash-all.
+      // Eggs and coffee have their own chests; an unmapped name must not fall through to stash-all.
       if (items.some(i => /^eggs?$/.test(i.trim()))) return runStashEggs({ user })
+      if (items.some(i => /^coffee(?:[ _]beans?)?$/.test(i.trim()))) return runStashCoffee({ user })
       const MAP = { bread: 'bread', wheat: 'wheat', seeds: 'wheat_seeds', wheat_seeds: 'wheat_seeds', baked_potato: 'baked_potato', baked_potatoes: 'baked_potato', potato: 'potato', potatoes: 'potato', raw_potato: 'potato', raw_potatoes: 'potato' }
       const names = [...new Set((Array.isArray(args.items) ? args.items : []).map(i => MAP[String(i).toLowerCase().replace(/\s+/g, '_')]).filter(Boolean))]
       if (names.includes('potato')) {
@@ -16705,6 +16800,10 @@ const CHAT_INTENTS = {
   stash_eggs: {
     hint: 'put the eggs away / empty the eggs into the egg chest (the chest just left of the coffee chest)',
     run: (user) => runStashEggs({ user }),
+  },
+  stash_coffee: {
+    hint: 'put the coffee beans you are carrying into the coffee chest / put your coffee away, WITHOUT picking any coffee',
+    run: (user) => runStashCoffee({ user }),
   },
   go_boating: {
     hint: 'take the boat out / go boating / paddle around the pond — a fun leisure activity. Also "get in the boat" / "get in my boat": away from the farm she boards the nearest boat and rides along',
@@ -22855,6 +22954,10 @@ registerCommand('coffee_auto', (args, cmd) => {
   if (typeof args.enabled === 'boolean') coffeeAutoEnabled = args.enabled
   if (args.reset_cooldown) coffeeAutoCooldownUntil = 0
   return { ok: true, enabled: coffeeAutoEnabled, busy: coffeeAutoBusy, cooldownMs: Math.max(0, coffeeAutoCooldownUntil - Date.now()), last: coffeeAutoLast }
+})
+// {"action":"stash_coffee"} carries the coffee beans in the pack to the coffee chest, picking nothing.
+registerCommand('stash_coffee', (args, cmd) => {
+  return startAsync('stash-coffee', () => runStashCoffee({ user: args.user || 'ctl' }))
 })
 // {"action":"stash_eggs"} carries the eggs to the egg chest now.
 // {"action":"egg_stash_auto"} → status; args { enabled, reset_cooldown }.
