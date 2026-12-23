@@ -198,15 +198,11 @@
     ]
   },
   "botania_gaia1": {
-    "timesHeard": 455,
-    "lastHeardDay": 63055,
-    "lastHeardAt": "2026-12-22T23:29:32.953Z",
+    "timesHeard": 456,
+    "lastHeardDay": 63061,
+    "lastHeardAt": "2026-12-23T00:31:19.038Z",
     "notes": [],
     "memories": [
-      {
-        "day": 62982,
-        "snap": "daytime; put on by someone else"
-      },
       {
         "day": 62987,
         "snap": "daytime; put on by someone else"
@@ -222,19 +218,19 @@
       {
         "day": 63055,
         "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 63061,
+        "snap": "daytime; put on by someone else"
       }
     ]
   },
   "botania_gaia2": {
-    "timesHeard": 331,
-    "lastHeardDay": 63058,
-    "lastHeardAt": "2026-12-22T23:58:48.430Z",
+    "timesHeard": 332,
+    "lastHeardDay": 63061,
+    "lastHeardAt": "2026-12-23T00:36:20.626Z",
     "notes": [],
     "memories": [
-      {
-        "day": 63006,
-        "snap": "daytime; put on by someone else"
-      },
       {
         "day": 63009,
         "snap": "daytime; put on by someone else"
@@ -249,6 +245,10 @@
       },
       {
         "day": 63058,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 63061,
         "snap": "daytime; put on by someone else"
       }
     ]

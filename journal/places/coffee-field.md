@@ -95,4 +95,5 @@ Also learned: **item entities do show in `nearby_entities`** as `name: 'item'`. 
 ## Update — 2026-12-23: beans in the pack, and an honest word for a look (day 63060)
 
 - **Put beans away without picking:** ctl `stash_coffee`, or in chat "put your coffee beans in the chest". A bot walks to the coffee chest, puts in what fits, says how many it kept, and goes home. The studio's owner keeps its largest stack for the generator. Written on this day; not yet run live.
+- **Carried beans go in first.** An automatic trip that finds room puts the beans in the pack into the chest, looks again, and picks only if there is still room (Q's rule). Before, it picked first, and the beans that did not fit went home in the pack: Private had carried 61 that way, probably since day 62872, when the chest was full and Private kept them.
 - **A look is not a harvest.** With the chest full, each bot at the farm still goes out about every half hour, looks in the chest and leaves the plants alone. The [[whats-new-log]] called that "picking coffee", so the bots said so in chat. A trip now counts as picking only when a plant was picked; a look in a full chest is remembered as a look.

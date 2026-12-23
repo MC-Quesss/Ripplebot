@@ -1608,13 +1608,29 @@ function tryMorningExclamation () {
   }
 }
 
-// Eclipse announcements: the day before, and just before noon on the day.
+// Eclipse announcements: the day before, and as it begins on the day.
 // Every bot is armed; each waits a random moment and stays quiet if anyone has
-// already mentioned the eclipse in chat since, so the crew says it once.
+// already said it, so the crew says each of the two once. When it was last said
+// is kept in data/eclipse-said.json, so a restarted bot still knows.
 // In helm the operator announces.
-const eclipseAnnouncedDay = { eve: -1, noon: -1 }
+const eclipseAnnouncedDay = { eve: -1, start: -1 }
 let eclipseAnnouncePending = false
+const ECLIPSE_SAID_FILE = path.join(__dirname, 'data', 'eclipse-said.json')
+const ECLIPSE_TALK_RE = /\beclipse|\bmoon\b.{0,30}\b(?:cross|cover|hid|block|front of)\w*\b.{0,20}\bsun\b/i
+const ECLIPSE_START_TICK = 3600
 let lastEclipseChatAt = 0
+try { lastEclipseChatAt = Number(JSON.parse(fs.readFileSync(ECLIPSE_SAID_FILE, 'utf8')).at) || 0 } catch {}
+function noteEclipseTalk (message) {
+  if (!ECLIPSE_TALK_RE.test(message)) return
+  lastEclipseChatAt = Date.now()
+  fs.promises.writeFile(ECLIPSE_SAID_FILE, JSON.stringify({ at: lastEclipseChatAt })).catch(e => logEvent('eclipse', `save failed: ${e.message}`))
+}
+// Has anyone spoken of it since this tick of the present day? The clock runs 20
+// ticks a second from tick 0 at dawn.
+function eclipseSaidSince (tick) {
+  const t = bot.time?.timeOfDay
+  return typeof t === 'number' && t >= tick && lastEclipseChatAt > Date.now() - (t - tick) * 50
+}
 function tryEclipseAnnounce () {
   if (brainMode === 'helm' || quietMode || eclipseAnnouncePending || bot.isSleeping) return
   const day = bot.time?.day
@@ -1623,24 +1639,22 @@ function tryEclipseAnnounce () {
   const m = eclipseDayMod(day)
   let kind = null
   if (m === (ECLIPSE_DAY_MOD + ECLIPSE_CYCLE_DAYS - 1) % ECLIPSE_CYCLE_DAYS && t >= 1000 && t < 12000 && eclipseAnnouncedDay.eve !== day) kind = 'eve'
-  else if (m === ECLIPSE_DAY_MOD && t >= 5000 && t < 6500 && eclipseAnnouncedDay.noon !== day) kind = 'noon'
+  else if (m === ECLIPSE_DAY_MOD && t >= ECLIPSE_START_TICK && t < ECLIPSE_START_TICK + 1200 && eclipseAnnouncedDay.start !== day) kind = 'start'
   if (!kind) return
   eclipseAnnouncedDay[kind] = day
   eclipseAnnouncePending = true
-  const armedAt = Date.now()
-  // Anyone's eclipse line since this game day began counts as the announcement
-  // (the clock runs 20 ticks a second from tick 0 at dawn).
-  const dayBeganAt = armedAt - t * 50
   setTimeout(async () => {
     try {
-      if (lastEclipseChatAt > dayBeganAt) { logEvent('eclipse', `${kind} announce: already said in chat`); return }
+      // Any line about it today covers the eve. On the day, "it is starting" is
+      // news of its own: only a line said since it began covers that.
+      if (eclipseSaidSince(kind === 'eve' ? 0 : ECLIPSE_START_TICK)) { logEvent('eclipse', `${kind} announce: already said in chat`); return }
       const fact = kind === 'eve'
         ? `Tomorrow, day ${day + 1}, there is a solar eclipse at noon.`
-        : `The solar eclipse is today, day ${day}, right around noon, any moment now.`
+        : `The solar eclipse is starting now, today, day ${day}. It darkens slowly and is total at noon.`
       const spoken = await impulseExpressive('eclipse',
         `${fact} You know it by counting days: one comes every ${ECLIPSE_CYCLE_DAYS} days. Tell everyone in ONE short line, and use the word "eclipse". Leave the day number out; give it only if someone asks.`,
         { skipGate: true })
-      if (!spoken) say(kind === 'eve' ? 'Solar eclipse tomorrow at noon.' : 'Solar eclipse around noon today.')
+      if (!spoken) say(kind === 'eve' ? 'Solar eclipse tomorrow at noon.' : 'The solar eclipse is starting.')
       logEvent('eclipse', `${kind} announce for day ${kind === 'eve' ? day + 1 : day}`)
     } catch (e) {
       logEvent('eclipse', `announce failed: ${e.message}`)
@@ -2082,7 +2096,7 @@ function eclipseWorldFact () {
   const when = inDays === 0 ? `Today, day ${day}, is an eclipse day: the sun darkens around noon.`
     : inDays === 1 ? `The next one is tomorrow, day ${next}, at noon.`
     : `The next one is on day ${next}, in ${inDays} days, at noon.`
-  return `SOLAR ECLIPSE\n- Astral Sorcery brings a solar eclipse every ${ECLIPSE_CYCLE_DAYS} days, centred on noon. ${when} It is gradual: through the late morning the moon bites into the sun (a partial eclipse, a growing crescent), it is total around noon, then the sun comes out the other side through the early afternoon. The bots know the day by counting, not by seeing the sun; nobody should claim the sun looks whole or dark without having seen it.`
+  return `SOLAR ECLIPSE\n- Astral Sorcery brings a solar eclipse every ${ECLIPSE_CYCLE_DAYS} days, centred on noon. ${when} It is gradual: through the late morning the moon bites into the sun (a partial eclipse, a growing crescent), it is total around noon, then the sun comes out the other side through the early afternoon. The bots know the day by counting, not by seeing the sun; nobody should claim the sun looks whole or dark without having seen it.${inDays <= 1 && eclipseSaidSince(0) ? ' Everyone here has already been told about it today: do not bring it up again. Speak of it only if someone asks or talks to you about it.' : ''}`
 }
 
 // ── Bot journal page ─────────────────────────────────────────────────────────
@@ -17735,6 +17749,7 @@ bot.on('chat', (username, message) => {
     rememberRecentChat(username, message) // own lines still belong in LLM context
     noteConversation(username, message, { mine: true })
     logEvent('chat', `<${username}> ${message}`) // ripple narrates the log, own lines included
+    noteEclipseTalk(message)
     if (FAREWELL_WORDS_RE.test(message)) lastFarewellChatAt = Date.now()
     return
   }
@@ -17745,7 +17760,7 @@ bot.on('chat', (username, message) => {
   // Another bot's voyage trace ("[voyage] leg 3/7 …") is for the humans
   // debugging it — never route it, answer it, or let it spend reply depth.
   // It still goes to bot.log, so a helm operator can follow another bot's voyage.
-  if (/eclipse/i.test(message)) lastEclipseChatAt = Date.now()
+  noteEclipseTalk(message)
   if (FAREWELL_WORDS_RE.test(message)) lastFarewellChatAt = Date.now()
   if (lastPlayerLeftAt && looksLikeBot(username)) botSpokeSinceLeaveAt = Date.now()
   if (/^\[voyage\]/.test(message)) { logEvent('chat', `<${username}> ${message}`); return }

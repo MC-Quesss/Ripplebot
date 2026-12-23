@@ -40,6 +40,7 @@ data/mind.json
 data/dream-outbox.json
 data/dream-known.json
 data/spent-pages.json
+data/eclipse-said.json
 data/dream-inbox.jsonl
 data/told-facts.json
 data/wheat-pun.json
