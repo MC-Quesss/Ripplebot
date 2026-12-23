@@ -53,6 +53,7 @@ The crew's journal pages are kept here, on Roz's machine, so the other bots whis
 | `a` adventure | free play: the Library, a float on the pond, the Christmas tree, a squirrel or butterfly (an hour apart per kind) | what it did |
 | `l` learned | it learns a modded block can be walked through | the block type and where |
 | `w` whereabouts | it stays a minute in a part of the world it has not whispered about before | the region and coordinates |
+| `b` story | it first reads a book from the Library's shelves ([[library-story-time]]) | the title, the author, and the story in one line of its own words. Roz files it in [[abbyos-library]], not on the bot's page |
 | `t` on its mind | it notes a thought, something it is excited about, a question or a hope (ten minutes apart at least) | the kind and the note, in its own words |
 | `z` bedtime | the first time it lies down in a place | where, what it carries, hostiles cleared |
 

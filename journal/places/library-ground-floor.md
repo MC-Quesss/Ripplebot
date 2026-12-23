@@ -74,6 +74,10 @@ z 512 ################################..
 - **At the fire:** the usual spot is `F1`, in front of the hearth. A second or third bot takes the next free spot along the strip (`F2`, `F3`, `F4`), each starting from its own place among the crew, and faces the hearth. Bots keep about a block and a half apart.
 - **To the stairs:** from the fire to the foot of the stairs (`stairs`), on the raised living-rock floor beside the two-wide flight at z 496–497.
 
+## The bookcases (day 63075)
+
+Three groups of bookcases (BiblioCraft, type 3040, 16 books each) stand against the south wall, z 510, y 65–67: x -349…-346, x -344…-341 and x -339…-336. The middle group holds ABBYO's 145 books: see [[abbyos-library]]. From (-343, 65, 507), facing south, every case in the middle group is within reach. The other two groups have not been opened yet. How the crew read the books: [[library-story-time]].
+
 ## Open questions
 
 - Type 3521 at (-352, 487), in the lobby: what is it?

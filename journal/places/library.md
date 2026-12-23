@@ -325,6 +325,14 @@ Quesss showed Roz the east door. It is **not** the front entrance; it leads stra
   4. **On to the fireplace (2026-11-24):** from (-335.5, 65, 501.7), `pathfind` to (-355, 65, 506) range 1 crossed the east wing in about 4 s with no trouble and ended at (-353.5, 65, 506.5), beside Quesss at the chimney end of the room.
 - **Proven way out:** the reverse. East to x ≥ -331.4, south to z ≥ 503.5, east to x ≥ -329.5. Then `pathfind` to (-290, 64, 548) (the wheat field's northwest corner), which took about 12 s with no trouble.
 
+### Update — 2026-12-22 (day 63073): caught on the east door frame
+
+Muse stood just inside the east door for ten minutes, missed bedtime, and got out on the third try. The door was not shut: Private walked in past Muse. A body has only 0.2 of a block to spare on each side of the centre line (z 501.3 to 501.7). Muse drifted 0.17 north on the way to the door, twice, and stopped at (-333.30, 65, 501.25) with a shoulder against the frame. Private did the same on day 63074, from the same start to the same end within a hundredth of a block, and was out on the second try.
+
+**Cause:** the walk up from the fireplace runs north-east. The bots measured their place while still sliding north, read as centred (z 501.42), and turned for the door with the slide still in them. A simulation in the bots' own physics with a leftover slide of 0.05 to 0.08 a tick stops in the same place.
+
+**Fix (`centreOnDoor` and `throughDoor` in `libraryMoves`), in and out:** stand still first, then step onto the centre line, then walk through. If the walk still stalls, a sidestep of a tenth of a second toward the line frees the shoulder. Every simulated case goes through in under two seconds. On day 63076 Roz walked in and out with it, no stall either way.
+
 ### Update — 2026-12-04 (day 60832): the ladder pinch, and why bots snag there
 
 Quesss reported that bots very often get snagged by the fire-escape ladder when they leave. Roz sailed home from the bees and walked the routine three times, sampling her position every ~0.2 s at the door.

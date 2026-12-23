@@ -50,3 +50,7 @@ data/speechify-credits.json
 data/forge-registry.json
 # Castaway scenes: the chapter reached and the scenes played last (per bot)
 data/castaway.json
+data/books-known.json
+data/quiet.json
+# What a crew bot keeps on its own machine instead of changing tracked files
+data/local/

@@ -9,6 +9,8 @@ const ALWAYS_RE = /^died\b/i
 function whisperKey (kind, text) {
   let t = String(text).toLowerCase().replace(/\s+/g, ' ').trim()
   if (kind === 'w') t = t.replace(/^(?:was at|went to) /, '').replace(/ \([^)]*\)$/, '')
+  // A story is known by its title and author, however it is retold.
+  else if (kind === 'b') t = (t.match(/^".+?" by [^:]+/) || [t])[0]
   else if (kind === 'z') t = t.split('. carrying')[0]
   else if (kind === 'l') t = (t.match(/block type \d+/) || [t])[0]
   // Numbers inside quotes belong to a title or a topic and are kept.

@@ -75,7 +75,7 @@ z 512      #####                      ##
 
 ## Open questions
 
-- Are the two shelf rows (types 2950 and 2114) bookshelves? Unconfirmed.
+- Answered on day 63075: the two shelf rows are bookshelves for show only, type 2950 (`quark:custom_bookshelf`) and 2114 (`chisel:bookshelf_jungle`). They hold no books. The books are in the bookcases on the [[library-ground-floor|ground floor]].
 - The unnamed blocks: 2125 (a row at z 495), 3056 and 3058 (x -341…-339, z 492–493), 1286, 3093, 566, 3527, 366 (a mailbox, [[../procedures/the-post]]) and 367 (a trade station).
 - The blank area west of x -352 is open to the floor below (a drop), not floor.
 - Not yet checked with a picture from the players.

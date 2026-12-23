@@ -197,4 +197,5 @@ line shows `cache N read N written`: a run of answers that always shows
 The settings are not called `CLAUDE_EFFORT` because Claude Code sets a variable
 of that name in its shells, and a bot launched from one would inherit it.
 
-Tested against the API from a script; not yet seen live in game.
+Tested against the API from a script. Muse and Private restarted onto it at
+02:24Z on 2026-12-23; their first answers in game have not been timed yet.
