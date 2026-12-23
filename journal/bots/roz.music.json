@@ -198,19 +198,11 @@
     ]
   },
   "botania_gaia1": {
-    "timesHeard": 456,
-    "lastHeardDay": 63061,
-    "lastHeardAt": "2026-12-23T00:31:19.038Z",
+    "timesHeard": 458,
+    "lastHeardDay": 63064,
+    "lastHeardAt": "2026-12-23T01:09:32.519Z",
     "notes": [],
     "memories": [
-      {
-        "day": 62987,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 62993,
-        "snap": "daytime; put on by someone else"
-      },
       {
         "day": 63049,
         "snap": "daytime; put on by someone else"
@@ -222,27 +214,23 @@
       {
         "day": 63061,
         "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 63064,
+        "snap": "daytime; during voyage; put on by someone else"
+      },
+      {
+        "day": 63064,
+        "snap": "daytime; during bee_round; put on by someone else"
       }
     ]
   },
   "botania_gaia2": {
-    "timesHeard": 332,
-    "lastHeardDay": 63061,
-    "lastHeardAt": "2026-12-23T00:36:20.626Z",
+    "timesHeard": 335,
+    "lastHeardDay": 63070,
+    "lastHeardAt": "2026-12-23T02:18:06.399Z",
     "notes": [],
     "memories": [
-      {
-        "day": 63009,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 63052,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 63055,
-        "snap": "daytime; put on by someone else"
-      },
       {
         "day": 63058,
         "snap": "daytime; put on by someone else"
@@ -250,6 +238,18 @@
       {
         "day": 63061,
         "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 63067,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 63070,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 63070,
+        "snap": "dusk; put on by someone else"
       }
     ]
   },

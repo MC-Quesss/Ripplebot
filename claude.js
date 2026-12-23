@@ -3,6 +3,14 @@
 const CLAUDE_API_KEY = process.env.CLAUDE_API_KEY || process.env.ANTHROPIC_API_KEY || process.env.BOT_API_KEY || ''
 const CLAUDE_MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-5'
 const CLAUDE_SUPER_MODEL = process.env.CLAUDE_SUPER_MODEL || 'claude-opus-5-5'
+// How much the model thinks before it answers: low, medium, high, xhigh or max.
+// Lower is quicker and cheaper. Chat replies and single lines use BRAIN_EFFORT;
+// stories and summaries use STORY_EFFORT. Set either one empty in .env to
+// leave the field out, for a model that does not take it. The names avoid
+// CLAUDE_EFFORT, which Claude Code sets in its shells and a bot started from one
+// would inherit.
+const BRAIN_EFFORT = process.env.BRAIN_EFFORT ?? 'low'
+const STORY_EFFORT = process.env.STORY_EFFORT ?? 'medium'
 const CLAUDE_API_URL = 'https://api.anthropic.com/v1/messages'
 const CLAUDE_TIMEOUT_MS = 30_000
 
@@ -14,12 +22,12 @@ function init ({ logFn } = {}) {
   if (!CLAUDE_API_KEY) {
     log('claude', 'no API key (CLAUDE_API_KEY / ANTHROPIC_API_KEY) — claude brain unavailable')
   } else {
-    log('claude', `ready: model=${CLAUDE_MODEL}, super=${CLAUDE_SUPER_MODEL}`)
+    log('claude', `ready: model=${CLAUDE_MODEL}, super=${CLAUDE_SUPER_MODEL}, effort=${BRAIN_EFFORT || 'unset'}, story effort=${STORY_EFFORT || 'unset'}`)
   }
 }
 
 function status () {
-  return { healthy, model: CLAUDE_MODEL, superModel: CLAUDE_SUPER_MODEL, hasKey: !!CLAUDE_API_KEY }
+  return { healthy, model: CLAUDE_MODEL, superModel: CLAUDE_SUPER_MODEL, effort: BRAIN_EFFORT, storyEffort: STORY_EFFORT, hasKey: !!CLAUDE_API_KEY }
 }
 
 function parseJson (text) {
@@ -41,10 +49,11 @@ function parseJson (text) {
 // (401/403 — a bad key won't fix itself), which then gates ALL further calls so
 // timer-driven impulses don't hammer a doomed endpoint; revive() re-arms after
 // the operator fixes the key (called on a `brain` ctl mode switch).
-async function callApi ({ system, messages, maxTokens, temperature, model, timeoutMs = CLAUDE_TIMEOUT_MS, tag = 'api' }) {
+async function callApi ({ system, messages, maxTokens, temperature, model, effort = BRAIN_EFFORT, timeoutMs = CLAUDE_TIMEOUT_MS, cacheSystem = false, tag = 'api' }) {
   if (!CLAUDE_API_KEY || !healthy) return null
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const startedAt = Date.now()
   try {
     const res = await fetch(CLAUDE_API_URL, {
       method: 'POST',
@@ -57,7 +66,13 @@ async function callApi ({ system, messages, maxTokens, temperature, model, timeo
         model: model || CLAUDE_MODEL,
         max_tokens: maxTokens,
         ...(temperature != null ? { temperature } : {}),
-        system,
+        ...(effort ? { output_config: { effort } } : {}),
+        // The API keeps the instructions for an hour after each use, and reading
+        // them back costs a twentieth of sending them again. Writing them costs
+        // double, so only calls that repeat the same instructions ask for it.
+        system: cacheSystem
+          ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral', ttl: '1h' } }]
+          : system,
         messages,
       }),
       signal: controller.signal,
@@ -76,7 +91,7 @@ async function callApi ({ system, messages, maxTokens, temperature, model, timeo
     const data = await res.json()
     // One usage line per billed call, whatever happens to the text below.
     const u = data?.usage || {}
-    log('claude', `${tag} ok (${u.input_tokens ?? '?'}+${u.output_tokens ?? '?'} tokens)`)
+    log('claude', `${tag} ok (${u.input_tokens ?? '?'}+${u.output_tokens ?? '?'} tokens, cache ${u.cache_read_input_tokens ?? 0} read ${u.cache_creation_input_tokens ?? 0} written, ${((Date.now() - startedAt) / 1000).toFixed(1)}s)`)
     if (data?.stop_reason === 'refusal') {
       log('claude', `${tag} response refused by model (stop_reason=refusal)`)
       return null
@@ -107,6 +122,7 @@ async function brainChat ({ systemPrompt, userMessage, chatHistory = [], maxToke
     system: systemPrompt,
     messages: [...chatHistory, { role: 'user', content: userMessage }],
     maxTokens,
+    cacheSystem: true,
     tag: 'brainChat',
   })
   if (!r) return null
@@ -129,7 +145,7 @@ const { buildSystemPrompt, buildStorySystem, sanitize, cleanStoryLines } = requi
 const VOICE_TIMEOUT_MS = 45_000
 let voiceBusy = false // single-flight, like llm.generateLine's `generating` lock
 
-async function callVoice ({ systemPrompt, context, maxTokens }) {
+async function callVoice ({ systemPrompt, context, maxTokens, effort }) {
   if (voiceBusy) return null // concurrent impulse — drop before spending tokens
   voiceBusy = true
   try {
@@ -138,6 +154,7 @@ async function callVoice ({ systemPrompt, context, maxTokens }) {
       messages: [{ role: 'user', content: context }],
       maxTokens,
       model: CLAUDE_SUPER_MODEL,
+      effort,
       timeoutMs: VOICE_TIMEOUT_MS,
       tag: 'voice',
     })
@@ -162,6 +179,7 @@ async function generateStory ({ system, exemplars, context, maxChars = 200, line
     systemPrompt: buildStorySystem(system, exemplars, maxChars, lines),
     context,
     maxTokens: 1024,
+    effort: STORY_EFFORT,
   })
   return raw == null ? null : cleanStoryLines(raw, maxChars, lines)
 }

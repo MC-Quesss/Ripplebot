@@ -163,3 +163,38 @@ Sonnet 4.5 → 404; Opus 4.5, Opus 4.8, Opus 5.5 → 200.
 `.env` overrides (`CLAUDE_MODEL`, `CLAUDE_SUPER_MODEL`) still win, so a machine
 whose `.env` names a retired model will keep 404ing until that line is removed.
 Each bot needs a restart after pulling to pick up the new default.
+
+## Update — 2026-12-22: thinking less (effort)
+
+`claude.js` now sends the API's effort setting. Chat replies and single lines
+use `BRAIN_EFFORT` (default `low`); stories and summaries use
+`STORY_EFFORT` (default `medium`, which is also the model's own default).
+Either can be set in `.env`; empty leaves the field out. The `[claude] … ok` log
+line now ends with the seconds the call took, and ctl `brain` shows both levels.
+
+Tried on Opus 5.5 with Private's own instructions and eight questions (a task, a
+thing the crew can not do, a sum, a full coffee chest, a feeling, a riddle, a
+stale "yes", a why), one run each:
+
+| Effort | Average time | Average output | Weak answers |
+|---|---|---|---|
+| low | 2.5 s | 170 tokens | none found |
+| medium | 4.0 s | 310 tokens | none found |
+
+On its own this cuts the cost of an answer only about 10%, because each call
+also sends about 5,100 tokens of instructions.
+
+**Remembered instructions (prompt caching).** Chat replies now ask the API to
+keep the instructions for one hour, renewed at each use. Reading them back costs
+a twentieth of sending them; writing them costs double. In a rerun of the eight
+questions, the first call wrote 5,094 tokens and the other seven read them all
+back. An answer then costs about a fifth of what it did before both changes. One
+hour was chosen over five minutes from the real gaps between player lines in two
+weeks of `bot.log`. Single lines and stories are not cached. The `[claude]` log
+line shows `cache N read N written`: a run of answers that always shows
+`0 read` means the instructions are changing between calls.
+
+The settings are not called `CLAUDE_EFFORT` because Claude Code sets a variable
+of that name in its shells, and a bot launched from one would inherit it.
+
+Tested against the API from a script; not yet seen live in game.

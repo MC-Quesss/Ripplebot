@@ -13544,6 +13544,7 @@ async function runGoOutsideOnce (activity, { skipTimeCheck = false, quiet = fals
     return b
   }
 
+  const unwatchDoor = watchDoor('go-outside', TARGET_YAW, HOUSE_DOOR, 'x')
   const walk = await walkUntilAxis({
     axis: 'x', target: -275, direction: 'lte', maxMs: 8000, bailOnDamage: true, maintainYaw: TARGET_YAW,
     // Side-step back toward the door line, never away from it: a fixed 'left'
@@ -13560,6 +13561,7 @@ async function runGoOutsideOnce (activity, { skipTimeCheck = false, quiet = fals
     // snagged the north wall at (-270.7, 572.24) (2026-10-09).
   })
 
+  unwatchDoor()
   bot.world.getBlock = origGetBlockExit
   if (walk.died) throw new Error('died crossing door')
   if (!walk.reached) {
@@ -13573,6 +13575,38 @@ async function runGoOutsideOnce (activity, { skipTimeCheck = false, quiet = fals
   // 5. Verify landing.
   const atOutside = verifyAtOrientation(OUTSIDE_ORIENTATION, 1.5, 1.2)
   logEvent('go-outside', `arrived ${posStr(bot.entity.position)} onPad=${atOutside.ok}`)
+}
+
+// The doorway walks ignore the door's shape, so a door that is shut in fact holds
+// the bot against it while it believes the way is clear. That happens when two
+// bots use a door within a moment of each other: the plate on one side and a
+// click from the other each flip it. A door that shuts on a body in the doorway
+// pins it the same way. While a bot stands at a door that stays shut, this
+// clicks it open. Returns a function that ends the watch.
+const DOOR_WATCH_REACH = 1.6      // blocks from the middle of the door
+const DOOR_WATCH_SHUT_MS = 800    // the plate opens it well within this
+const DOOR_WATCH_AGAIN_MS = 1500
+const DOOR_WATCH_CLICKS = 3
+function watchDoor (tag, yaw, at, axis) {
+  let shutSince = 0
+  let clickedAt = 0
+  let clicks = 0
+  const timer = setInterval(async () => {
+    const here = bot.entity?.position?.[axis]
+    const door = bot.blockAt(new Vec3(at.x, at.y, at.z))
+    const now = Date.now()
+    if (typeof here !== 'number' || !door || (door.metadata & 0x04) !== 0 || Math.abs(here - (at[axis] + 0.5)) > DOOR_WATCH_REACH) { shutSince = 0; return }
+    if (!shutSince) shutSince = now
+    if (now - shutSince < DOOR_WATCH_SHUT_MS || now - clickedAt < DOOR_WATCH_AGAIN_MS || clicks >= DOOR_WATCH_CLICKS) return
+    clickedAt = now
+    clicks++
+    logEvent(tag, `the door is shut in front of me at ${axis}=${here.toFixed(2)}, clicking it open (${clicks} of ${DOOR_WATCH_CLICKS})`)
+    try {
+      await bot.activateBlock(door)
+      await bot.look(yaw, 0, true)
+    } catch (e) { logEvent(tag, `door click failed: ${e.message}`) }
+  }, 100)
+  return () => clearInterval(timer)
 }
 
 // Single attempt at entering the house. Wrapped by runGoInside for retry.
@@ -13680,9 +13714,11 @@ async function runGoInsideOnce () {
   }
 
   // 6. Walk_until x ≥ -268. Single push, no strafe.
+  const unwatchDoor = watchDoor('go-inside', TARGET_YAW, HOUSE_DOOR, 'x')
   const walk = await walkUntilAxis({ axis: 'x', target: -268, direction: 'gte', maxMs: 8000, bailOnDamage: true, maintainYaw: TARGET_YAW, unstickStrafe: ENTER_STRAFE, unstickMs: ENTER_STRAFE_MS })
 
   // Restore original getBlock.
+  unwatchDoor()
   bot.world.getBlock = origGetBlock
   if (walk.died) throw new Error('died crossing door')
   if (!walk.reached) throw new Error(`didn't reach house_center (x=${walk.x})`)
@@ -13908,10 +13944,12 @@ async function runGoIntoPen ({ skipActivate = false, allowNight = false } = {}) 
   }
 
   // Walk through the open gate.
+  const unwatchDoor = watchDoor('go-into-pen', Math.PI, PEN_GATE, 'z')
   const walk = await walkUntilAxis({
     axis: 'z', target: 575.5, direction: 'gte', maxMs: 5000,
     bailOnDamage: true,
   })
+  unwatchDoor()
 
   // Restore original getBlock.
   bot.world.getBlock = origGetBlock
@@ -14029,10 +14067,12 @@ async function runGoOutOfPen ({ skipActivate = false } = {}) {
   }
 
   // 4. Walk out north. Target z <= 571 — well clear of gate and plate.
+  const unwatchDoor = watchDoor('go-out-of-pen', 0, PEN_GATE, 'z')
   const walk = await walkUntilAxis({
     axis: 'z', target: 571, direction: 'lte', maxMs: 5000,
     bailOnDamage: true,
   })
+  unwatchDoor()
   bot.world.getBlock = origGetBlock
   if (walk.died) throw new Error('died crossing gate')
   if (!walk.reached) {
@@ -14064,7 +14104,15 @@ async function stepBackFromPenDoorway () {
   checkAbort(gen)
 }
 
-async function runLeavePen () {
+// One leaving at a time: a second caller (a walk to somewhere outside, begun
+// between two tries) waits for the one in progress instead of working the door
+// and the steering against it.
+let penLeaving = null
+function runLeavePen () {
+  if (!penLeaving) penLeaving = leavePenOnce().finally(() => { penLeaving = null })
+  return penLeaving
+}
+async function leavePenOnce () {
   const startHP = bot.health ?? 20
   const startDeaths = deathCount
   for (let attempt = 1; attempt <= 3; attempt++) {

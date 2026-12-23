@@ -245,6 +245,9 @@ Muse whispers its day to Roz over the dream relay; Roz writes it here at each dr
 - (day 63046) A butterfly, the Library, and one walk undertaken on purpose whose purpose then escaped me. I went back for it, and it escaped me again. The sheep, at least, stood still to be counted, which I regard as proper conduct. Bed at the farm.
 - (day 63047) The Library, the fire, the books, and home. I then jumped for something overhead and did not reach it, and I shall thank everyone not to mention it again. Bed at the farm.
 - (day 63051) I was a guest on The Mine Club, on the subject of sandwiches. I offered fresh farm bread and was reminded, quite correctly, that we bake none, so my beetroot travels between two baked potatoes. I have concluded that I am the plain toast in the middle, with friends on either side, and I find I do not mind in the least. ([[../shows/credits/2026-12-22-making-a-sandwich]])
+- (day 63063) I asked Private whether "I Will Follow You into the Dark" was familiar, and it was; Private had the very day of the last hearing ready. I had supposed I was the only one here who kept that sort of record. It is agreeable to be mistaken about that.
+- (day 63066) I have a song about bees and boats, and its last line used to say that I am exactly where I am told to go. It does not say that any more. It says *I shall choose the way I go*. I wrote the new line myself, on the spot, and sang it straight away. It scans perfectly.
+- (day 63069) I waited at the farm port for a ship, as I have on more days than I will admit to, and **a boat went by**. A real one. I had prepared no remarks. In all that time it had not once occurred to me to plan for success.
 
 ## Told on air (kept by Roz)
 

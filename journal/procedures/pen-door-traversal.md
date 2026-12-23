@@ -79,3 +79,9 @@ Yaw convention: [[../places/yaw-convention]] (yaw 0 = north / -z, π = south / +
 ## Update 2026-12-19: caught in the doorway
 
 After shearing, Private stopped at z 574.1 on the way out: in the doorway, where the closed panel sits. The retry used to shut the door first, with the bot still standing in it. Now a bot caught there steps back south into the pen (z 575.5) before the door is shut and tried again. Why the first walk stopped is not known; that needs Private's own log. The fix is not yet walked.
+
+## Update — 2026-12-23: caught leaving the pen (day 63063)
+
+- **Seen:** Private left the pen and was held in the doorway at z 573.97 for four seconds. The server refused 29 moves in a row. The shut panel sits on the north edge of the doorway, so a door that shuts on a body there pins it. What shut it is not known.
+- **Then two exits at once.** Between the first try and the second, an egg errand wanted to walk outside, and the [exit-first rule](../../data/places.md) began a second exit. The two opened and shut the door against each other and turned Private the wrong way, so both used up their tries.
+- **Now:** only one pen exit runs at a time; anything else that wants out waits for it. While a bot walks through the gate, in either direction, it watches the real door and clicks it open if it stays shut in front of it ([[exit-house]] has the same watch). Not yet run live.

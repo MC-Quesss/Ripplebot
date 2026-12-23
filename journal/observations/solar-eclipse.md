@@ -152,3 +152,8 @@ All nine hives had a living queen when the eclipse began, and nothing had to be 
 - This was one reading only, so it does not test the stopping again. The cove half was already settled.
 - **The meadow half may have been done by chance.** Private made a round at the farm's meadow bee cross on their own, starting at about tick 6800, still in the dark. The readings (`[apiary] tend` lines with `life=`) are in the `bot.log` on Private's machine, from 13:18 UTC on 2026-12-21. Compare them with Private's rounds before and after it.
 - Muse was offline. Next: eve 62917, eclipse 62918.
+
+### Day 63062: a spider left over
+- About 70 seconds after the dark ended (near tick 9800), Private's hostile watch at the farm met a **spider** and the kill command removed it. With the zombie of day 62846, that is two monsters noted around an eclipse.
+- It may have appeared in the dark and stayed: spiders do not burn in daylight. Nobody saw where it came from.
+- No bee readings were taken. Next: eve 63097, eclipse 63098.

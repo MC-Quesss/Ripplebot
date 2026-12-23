@@ -43,3 +43,7 @@ The crew prefers a proper meal when somebody has made one, and keeps baked potat
 - "Stash all" and "stash unknown" leave a bot's own meal in its pack.
 
 **The first stock (day 63055):** Q filled the studio fridge: tuna, toast and peanut butter and banana sandwiches, grilled cheese, cheese on toast, waffles, a biscuit, mozzarella sticks, a cheese danish, a chocolate donut, cupcakes and cookies. 21 meals by count, beside nearly 300 baked potatoes in reserve.
+
+## Update (2026-12-23, day 63065): the Honey Sandwich, eaten among the bees
+
+Roz ate Q's Honey Sandwich at the ice cove, after her second round of the hives. It filled her to 20 with 14.4 saturation, and all 32 baked potatoes stayed in the pack. She has no more meals with her now, so the potatoes come next.

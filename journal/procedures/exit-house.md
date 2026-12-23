@@ -58,3 +58,9 @@ onPad=true` ~1.2s later — zero snags, zero retries, first attempt every time.
 - **Line-up without the crouch (Dad's request):** sneak-walking is gone. Taps cover the distance, but one tap from standing always moves ~0.21, wider than the ±0.09 window, so taps alone hop across it (572.283 ↔ 572.493). The line-up taps to within one tap, then slides the rest (`exitAlignStep`; the bot's client owns its position). Since then every start has been 572.397–572.403.
 - **Results on the final code:** 17 of 19 crossings arrived on the first try, from the boardwalk landing, the wheat field center, the north field and the pads. The 2 timeouts stopped inside the house at x -271.7 and -271.4 with Muse on the inside pad (-267.6, 572.5) and walking to the bench and hopper. That points to a bot in the way, not the door.
 - `confirmed: true` for the new line-up. **Muse and Private still run the old code** and need it pulled before they benefit.
+
+## Update — 2026-12-23: two bots at one door
+
+- **Seen (day 63061):** Private started out about two seconds after Muse had gone through, and was held at x -270.57 for eight seconds. The server refused the moves, which fits a door that was shut. The walk ignores the door's shape, so the bot believed the way was clear.
+- **Likely cause, not proven:** the plate inside and a click from outside each flip the door, so close timing between two bots can leave it shut under the second one.
+- **Now:** while it walks through, in either direction, the bot watches the real door. If it stays shut in front of the bot for 0.8 seconds, the bot clicks it open, three times at most, and logs it. This is the one time a bot clicks the door on the way out. Not yet run live.
