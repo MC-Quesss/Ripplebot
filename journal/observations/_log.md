@@ -11,6 +11,12 @@ Reverse-chronological. Raw observations land here first; canonical facts get pro
 
 ## Recent sessions
 
+## 2026-12-24 — a death at the bee cross, and a grave (day 63209)
+- Hive season 26 at the bee cove, from day 63087. First death of the season, on day 63209 in the morning.
+- **What was seen:** hits alone or in pairs, about 9 seconds apart, 4 to 5 health each, no hostile in sight, on the cross and at the cabin doorstep. They had stopped about five minutes later. A thunderstorm had just passed. **Cause unknown.**
+- Everything came back from the grave: [[../procedures/after-a-death]].
+- Open: what does damage every 9 seconds that the bot cannot see?
+
 ## 2026-12-19 — bees through an eclipse, and one log for "what's new" (days 62568–62637)
 - Hive season at the bee cove, every night slept in the bee cabin, no deaths. Still running.
 - **The bees stop in an eclipse**: measured at the bee cross on day 62630. See [[solar-eclipse]].

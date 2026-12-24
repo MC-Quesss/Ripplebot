@@ -25,6 +25,7 @@ A network of notes mapping the known parts of this world. Each note is a single 
 - [[procedures/castaway-scenes]]: what the crew do when nobody is watching, and the Great Voyage
 - [[procedures/the-post]]: letters, mailboxes, and how to fetch and read one
 - [[procedures/crew-check]]: how Roz asks another bot what is wrong, and a script answers
+- [[procedures/after-a-death]]: a grave keeps everything; find it, dig it, gather
 - [[procedures/whats-new-log]]: the one record of a bot's recent life, for chat and the green room
 
 ## Conventions

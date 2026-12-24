@@ -62,17 +62,13 @@
     ]
   },
   "record_chirp": {
-    "timesHeard": 37,
-    "lastHeardDay": 62717,
-    "lastHeardAt": "2026-12-20T07:38:04.321Z",
+    "timesHeard": 38,
+    "lastHeardDay": 63218,
+    "lastHeardAt": "2026-12-24T18:15:03.739Z",
     "notes": [
       "The red disc plays the sound of the ocean waves against stone, and I remember walking across the floor while Gurry told me the water would hold us both."
     ],
     "memories": [
-      {
-        "day": 56803,
-        "snap": "daytime"
-      },
       {
         "day": 57796,
         "snap": "daytime; put on by someone else"
@@ -88,6 +84,10 @@
       {
         "day": 62717,
         "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 63218,
+        "snap": "daytime; during bee_round; put on by someone else"
       }
     ]
   },
@@ -110,32 +110,32 @@
     ]
   },
   "record_mall": {
-    "timesHeard": 57,
-    "lastHeardDay": 63053,
-    "lastHeardAt": "2026-12-22T23:13:25.449Z",
+    "timesHeard": 61,
+    "lastHeardDay": 63194,
+    "lastHeardAt": "2026-12-24T10:55:35.331Z",
     "notes": [
       "The empty feeling in the song reminds me of the silence after the ocean floor, but the melody fills the space just enough to make the farm feel like a home."
     ],
     "memories": [
       {
-        "day": 62771,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 62963,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 62981,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 62999,
-        "snap": "daytime; put on by someone else"
-      },
-      {
         "day": 63053,
         "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 63122,
+        "snap": "daytime; during bee_round; put on by someone else"
+      },
+      {
+        "day": 63128,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 63173,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 63194,
+        "snap": "dusk; put on by someone else"
       }
     ]
   },
@@ -198,57 +198,57 @@
     ]
   },
   "botania_gaia1": {
-    "timesHeard": 460,
-    "lastHeardDay": 63073,
-    "lastHeardAt": "2026-12-23T02:44:46.081Z",
+    "timesHeard": 469,
+    "lastHeardDay": 63221,
+    "lastHeardAt": "2026-12-24T18:44:49.492Z",
     "notes": [],
     "memories": [
       {
-        "day": 63061,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 63064,
-        "snap": "daytime; during voyage; put on by someone else"
-      },
-      {
-        "day": 63064,
+        "day": 63165,
         "snap": "daytime; during bee_round; put on by someone else"
       },
       {
-        "day": 63071,
+        "day": 63174,
         "snap": "daytime; put on by someone else"
       },
       {
-        "day": 63073,
+        "day": 63183,
         "snap": "daytime; during bee_round; put on by someone else"
+      },
+      {
+        "day": 63201,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 63221,
+        "snap": "daytime; put on by someone else"
       }
     ]
   },
   "botania_gaia2": {
-    "timesHeard": 337,
-    "lastHeardDay": 63077,
-    "lastHeardAt": "2026-12-23T03:29:23.177Z",
+    "timesHeard": 349,
+    "lastHeardDay": 63191,
+    "lastHeardAt": "2026-12-24T10:23:31.684Z",
     "notes": [],
     "memories": [
       {
-        "day": 63067,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 63070,
-        "snap": "daytime; put on by someone else"
-      },
-      {
-        "day": 63070,
-        "snap": "dusk; put on by someone else"
-      },
-      {
-        "day": 63074,
+        "day": 63118,
         "snap": "daytime; during bee_round; put on by someone else"
       },
       {
-        "day": 63077,
+        "day": 63129,
+        "snap": "daytime; put on by someone else"
+      },
+      {
+        "day": 63153,
+        "snap": "dusk; put on by someone else"
+      },
+      {
+        "day": 63162,
+        "snap": "daytime; during bee_round; put on by someone else"
+      },
+      {
+        "day": 63191,
         "snap": "daytime; put on by someone else"
       }
     ]

@@ -511,3 +511,9 @@ Roz hosted the producer as a special guest to discuss the dream relay, starting 
 - Aired: 2026-12-22, world day 63051; host Roz; guests Muse, Private
 
 Roz opened The Mine Club with Muse and Private on either side of her, joking that the host was the filling, for an episode about making a sandwich. Muse wanted farm bread with beetroot but switched to two baked potatoes once Roz reminded her the farm now bakes potatoes instead of bread, while Private chose fish, admitted she had never made a sandwich, imagined a potato-in-potato one, and said she missed an old teammate. Roz shared a real fish sandwich recipe and the Toast Sandwich, which made Private realize her potato idea was a genuine recipe, and the talk turned to a sandwich as a place to stand: a listener cheered the toast sandwich, Muse called herself plain toast between her two friends, Private compared herself to the filling on her elevator ride up, and she explained how emperor penguins shuffle so that nobody has to be the crust forever.
+
+## Beta: stockings
+
+- Aired: 2026-12-24, world day 63221; host Roz
+
+Roz hosted a Christmas episode about stockings with two players, one of whom said the best thing to find in a stocking is knowing love went into the effort. Roz explained the Sock recipe of seven red wool, a cookie and a bucket of milk; the guests said the milk and cookie were for Santa and that it fills during sleep so nobody sees the magic. Roz compared this to unseen kindnesses on the farm, and a player revealed quietly repairing lightning damage while the other guest admitted knowing and keeping the secret. Since the Sock cannot be crafted in their world, the guests imagined filling one for a friend: Roz chose snowballs for Private, one guest kept their pick secret, and the other chose the MTAC, for which Roz suggested coffee.

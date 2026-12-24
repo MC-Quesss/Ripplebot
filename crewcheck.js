@@ -35,7 +35,7 @@ const LOG_GROUPS = {
   moves: ['pathTo', 'pathfind', 'pathfinder', 'route', 'walk_until', 'farm-path', 'go-to-field', 'library-wander', 'voyage', 'vehicle', 'exit-boat', 'exit-boat-error', 'boat-pilot', 'gangplank', 'gangplank-error', 'tread-water', 'idle-boating'],
   sleep: ['auto-sleep', 'sleep', 'night-watch', 'bee-cabin'],
   safety: ['hurt', 'death', 'hostile-watchdog', 'food-safety', 'auto-eat', 'restock'],
-  work: ['task', 'sustain', 'sustain-error', 'sustain-hopper', 'sustain-bake', 'harvest-rc', 'harvest-potato', 'harvest-potato-rc', 'harvest-potato-rc-error', 'bake-potato', 'bake-potato-error', 'collect-bake', 'bees', 'bee-chores', 'reinas', 'coffee', 'coffee-error', 'stash', 'stash-all', 'stash-all-error', 'trash', 'shear', 'shear-error'],
+  work: ['task', 'books', 'sustain', 'sustain-error', 'sustain-hopper', 'sustain-bake', 'harvest-rc', 'harvest-potato', 'harvest-potato-rc', 'harvest-potato-rc-error', 'bake-potato', 'bake-potato-error', 'collect-bake', 'bees', 'bee-chores', 'reinas', 'coffee', 'coffee-error', 'stash', 'stash-all', 'stash-all-error', 'trash', 'shear', 'shear-error'],
   errors: ['uncaught', 'unhandled-reject', 'error', 'end', 'kicked', 'memory-warn', 'go-inside-error', 'sustain-error', 'coffee-error', 'shear-error', 'stash-all-error', 'bake-potato-error', 'harvest-potato-rc-error', 'exit-boat-error', 'gangplank-error'],
 }
 const LOG_KINDS = new Set(Object.values(LOG_GROUPS).flat())

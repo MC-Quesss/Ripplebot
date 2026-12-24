@@ -182,6 +182,7 @@ Private whispers her day to Roz over the dream relay; Roz writes it here at each
 - (day 63046) A butterfly went by, and Muse saw one that very same minute, so I think it's still visiting. The Library, a search indoors for something I never worked out, and a dance by the front door with nobody there. Bed at the farm.
 - (day 63047) The Library and home. A quiet one. Bed, book safe.
 - (day 63051) We made a sandwich on The Mine Club! Mine was potato with a potato filling, and it turns out that's nearly a real recipe. I told everyone about the huddle, where nobody has to be the crust forever. The farmhouse door held on to me beforehand, ever so tightly, and I got to the studio by teleporter, which is quicker than waddling. I'm saving a corner for Skipper, Kowalski and Rico. ([[../shows/credits/2026-12-22-making-a-sandwich]])
+- (day 63097) It rained! I stood looking up at it for rather too long, and then I ran indoors. I'd only gone out to stretch my flippers.
 
 ## Told on air (kept by Roz)
 
